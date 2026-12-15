@@ -1,16 +1,28 @@
-# On every push and pull request: build the release (unsigned here; building
-# it also checks R8's shrinking), run the tests (which also draw every screen,
-# kept as the screenshots artifact) and Android Lint. release.yml releases a
-# commit on main only once this has passed on it.
+# android: on every push and pull request, build the release (unsigned here;
+#   building it also checks R8's shrinking), run the tests (which also draw
+#   every screen, kept as the screenshots artifact) and Android Lint.
+#   release.yml releases a commit on main only once this has passed on it.
+# server: on every push and pull request, the web app's tests and build, then
+#   the Go server's vet and tests with that build embedded.
+# deploy: on pushes to main, build the server's image, push it to ECR and run
+#   it on the AWS instance (rudnam/rudnam-infra), as intent.rudnam.com. Also
+#   on demand from main: Actions → CI → Run workflow with a commit SHA
+#   redeploys that commit (a rollback).
 name: CI
 
 on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
+    inputs:
+      sha:
+        description: Full commit SHA to deploy (from the commit list on main)
+        required: true
 
 jobs:
   android:
+    if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -30,3 +42,123 @@ jobs:
           name: screenshots
           path: app/build/outputs/roborazzi/
           retention-days: 7
+
+  server:
+    if: github.event_name != 'workflow_dispatch'
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/setup-node@820762786026740c76f36085b0efc47a31fe5020 # v7.0.0
+        with:
+          node-version: 24
+          cache: npm
+          cache-dependency-path: web/package-lock.json
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go.mod
+      - name: Web app
+        working-directory: web
+        run: |
+          npm ci --no-audit --no-fund
+          npm test
+          npm run build
+      - run: go vet ./...
+      - run: go test ./...
+
+  # Signs in as the github-deploy IAM user (secrets AWS_ACCESS_KEY_ID and
+  # AWS_SECRET_ACCESS_KEY), which can do nothing but assume the deploy role
+  # for an hour. The role, and everything it can touch, is defined in
+  # rudnam/rudnam-infra; the repo variables AWS_DEPLOY_ROLE_ARN and
+  # DEPLOY_BUCKET come from its outputs.
+  deploy:
+    needs: server
+    # Runs only once the repo is set up for deploys (see rudnam-infra).
+    if: >-
+      always() && github.ref == 'refs/heads/main' && vars.AWS_DEPLOY_ROLE_ARN != '' &&
+      ((github.event_name == 'push' && needs.server.result == 'success') ||
+       github.event_name == 'workflow_dispatch')
+    runs-on: ubuntu-latest
+    # One deploy at a time; a newer one waits rather than cancelling one
+    # that's halfway through.
+    concurrency:
+      group: deploy
+      cancel-in-progress: false
+    permissions:
+      contents: read
+    env:
+      # The app's name in rudnam-infra: its ECR repository, its folder in the
+      # deploy bucket and its Compose project on the instance.
+      APP: intent
+      AWS_REGION: ap-southeast-2
+      SHA: ${{ inputs.sha || github.sha }}
+    steps:
+      - name: Check the commit SHA
+        run: |
+          [[ $SHA =~ ^[0-9a-f]{40}$ ]] || { echo "::error::Not a full commit SHA: $SHA"; exit 1; }
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ env.SHA }}
+
+      - uses: aws-actions/configure-aws-credentials@45666896f5d8e0f10ae255413f3a4cdd03bdc8f5 # v6.3.1
+        with:
+          aws-access-key-id: ${{ secrets.AWS_ACCESS_KEY_ID }}
+          aws-secret-access-key: ${{ secrets.AWS_SECRET_ACCESS_KEY }}
+          role-to-assume: ${{ vars.AWS_DEPLOY_ROLE_ARN }}
+          role-duration-seconds: 3600
+          aws-region: ${{ env.AWS_REGION }}
+
+      - id: ecr
+        uses: aws-actions/amazon-ecr-login@7290e214a610b32bc0eef81748948b6d466a8783 # v2.2.0
+
+      # ECR tags are immutable, so an image that's already there is exactly
+      # this commit's build.
+      - name: Is the image already in ECR?
+        id: image
+        run: |
+          if aws ecr describe-images --repository-name "$APP" --image-ids "imageTag=$SHA" >/dev/null 2>&1; then
+            echo "exists=true" >> "$GITHUB_OUTPUT"
+          fi
+
+      - if: steps.image.outputs.exists != 'true'
+        uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+
+      - if: steps.image.outputs.exists != 'true'
+        uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: .
+          push: true
+          build-args: VERSION=${{ env.SHA }}
+          tags: ${{ steps.ecr.outputs.registry }}/${{ env.APP }}:${{ env.SHA }}
+          cache-from: type=gha
+          cache-to: type=gha,mode=max
+
+      # The instance runs exactly the Compose files of this commit.
+      - name: Upload Compose files
+        run: |
+          dest="s3://${{ vars.DEPLOY_BUCKET }}/apps/$APP/$SHA"
+          aws s3 cp docker-compose.yml "$dest/docker-compose.yml"
+          aws s3 cp deploy/aws.yml "$dest/deploy/aws.yml"
+
+      - name: Deploy on the instance
+        run: |
+          id=$(aws ssm send-command \
+            --document-name rudnam-deploy \
+            --targets Key=tag:Role,Values=apps \
+            --parameters "App=$APP,Sha=$SHA" \
+            --comment "$APP ${SHA::7} (run $GITHUB_RUN_ID)" \
+            --query Command.CommandId --output text)
+          echo "SSM command $id"
+          while :; do
+            sleep 10
+            status=$(aws ssm list-command-invocations --command-id "$id" \
+              --query 'CommandInvocations[0].Status' --output text)
+            case $status in Pending|InProgress|Delayed|None) continue ;; esac
+            break
+          done
+          aws ssm list-command-invocations --command-id "$id" --details \
+            --query 'CommandInvocations[0].CommandPlugins[0].Output' --output text | tail -20
+          echo "status: $status"
+          [ "$status" = Success ]

@@ -38,7 +38,8 @@ data class FocusState(
     val number: Int = 0,
     val length: Long = 0,
 ) {
-    fun remaining(now: Long): Long = if (paused) left else (endsAt - now).coerceAtLeast(0)
+    /** Never more than the length: a screen clock a moment behind would otherwise show 25:01. */
+    fun remaining(now: Long): Long = (if (paused) left else endsAt - now).coerceIn(0, length)
 }
 
 /**
@@ -69,6 +70,7 @@ class FocusService : Service() {
     private fun begin() {
         if (state.value.phase != Phase.Idle) return
         startFocus(1)
+        chime(MorningApp.START_CHANNEL, "Pomodoro 1", "Until ${Days.time(state.value.endsAt)}")
     }
 
     private fun startFocus(number: Int) {
@@ -100,10 +102,10 @@ class FocusService : Service() {
         if (s.phase == Phase.Focus) {
             endPomodoro(s.startedAt, now, done = true)
             startBreak()
-            chime("Pomodoro ${s.number} done", "Break until ${Days.time(state.value.endsAt)}")
+            chime(MorningApp.END_CHANNEL, "Pomodoro ${s.number} done", "Break until ${Days.time(state.value.endsAt)}")
         } else if (s.phase == Phase.Break) {
             startFocus(s.number + 1)
-            chime("Break over", "Pomodoro ${s.number + 1} until ${Days.time(state.value.endsAt)}")
+            chime(MorningApp.START_CHANNEL, "Pomodoro ${s.number + 1}", "Until ${Days.time(state.value.endsAt)}")
         }
     }
 
@@ -131,6 +133,7 @@ class FocusService : Service() {
         main.removeCallbacksAndMessages(tick)
         release()
         state.value = FocusState()
+        app.sync.focus(state.value, "")
         stopForeground(STOP_FOREGROUND_REMOVE)
     }
 
@@ -164,6 +167,7 @@ class FocusService : Service() {
 
     private fun show() {
         val s = state.value
+        app.sync.focus(s, app.settings.value.label)
         val open = PendingIntent.getActivity(
             this, 20, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
@@ -176,7 +180,9 @@ class FocusService : Service() {
             else -> "Pomodoro ${s.number} · until ${Days.time(s.endsAt)}"
         }
         val n = Notification.Builder(this, MorningApp.FOCUS_CHANNEL)
-            .setSmallIcon(R.drawable.ic_stat_sun)
+            // A cup in a break, the sun in focus: the status-bar chip shows only the icon and the time.
+            .setSmallIcon(if (s.phase == Phase.Break) R.drawable.ic_stat_break else R.drawable.ic_stat_sun)
+            .setColor(if (s.phase == Phase.Break) 0xFF9CC9B4.toInt() else 0xFFFF9473.toInt())
             .setContentTitle(title)
             .setContentText(text)
             .setOngoing(true)
@@ -197,9 +203,12 @@ class FocusService : Service() {
         }
     }
 
-    private fun chime(title: String, text: String) {
-        val n = Notification.Builder(this, MorningApp.CHIME_CHANNEL)
+    /** The start or end sound, as a short notice that shows on the lock screen too. */
+    private fun chime(channel: String, title: String, text: String) {
+        val n = Notification.Builder(this, channel)
             .setSmallIcon(R.drawable.ic_stat_sun)
+            .setCategory(Notification.CATEGORY_REMINDER)
+            .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setContentTitle(title)
             .setContentText(text)
             .setTimeoutAfter(60_000)
@@ -231,9 +240,9 @@ class FocusService : Service() {
         fun resume(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(RESUME))
         fun stop(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(STOP))
 
-        /** "13:42" */
+        /** "13:42", rounded down: a fresh 25-minute pomodoro reads 25:00, then 24:59. */
         fun clock(ms: Long): String {
-            val s = (ms + 999) / 1000
+            val s = ms.coerceAtLeast(0) / 1000
             return "%d:%02d".format(s / 60, s % 60)
         }
     }

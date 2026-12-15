@@ -1,0 +1,24 @@
+# The Intent server, with its SQLite database on a volume.
+#
+# Where it runs is a layer in deploy/, chosen with COMPOSE_FILE:
+#   deploy/local.yml  http://localhost:8080, for development (.env.example)
+#   deploy/aws.yml    production on AWS, set by the deploy (README.md)
+services:
+  app:
+    image: ${APP_IMAGE:-intent:local}
+    build:
+      context: .
+      args:
+        VERSION: ${APP_VERSION:-dev}
+    restart: unless-stopped
+    volumes:
+      - intent_data:/data
+    environment:
+      PUBLIC_ORIGIN: https://${DOMAIN:-localhost}
+      GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
+      GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
+      ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
+      DEV_SIGNIN_EMAIL: ${DEV_SIGNIN_EMAIL:-}
+
+volumes:
+  intent_data:

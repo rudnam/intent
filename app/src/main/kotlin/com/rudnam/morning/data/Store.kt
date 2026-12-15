@@ -3,6 +3,8 @@ package com.rudnam.morning.data
 import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
+import androidx.datastore.preferences.core.longPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.rudnam.morning.model.Days
@@ -24,6 +26,10 @@ class Store(private val context: Context) {
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = false }
     private val settingsKey = stringPreferencesKey("settings")
     private val morningsKey = stringPreferencesKey("mornings")
+    /** Days changed here and not yet sent to the server. */
+    private val dirtyKey = stringSetPreferencesKey("dirty")
+    private val revKey = longPreferencesKey("rev")
+    private val settingsSentKey = longPreferencesKey("settingsSent")
 
     private fun settingsOf(p: Preferences): Settings =
         p[settingsKey]?.let { runCatching { json.decodeFromString<Settings>(it) }.getOrNull() } ?: Settings()
@@ -39,7 +45,10 @@ class Store(private val context: Context) {
     suspend fun updateSettings(change: (Settings) -> Settings): Settings {
         var next = Settings()
         context.store.edit { p ->
-            next = change(settingsOf(p))
+            val before = settingsOf(p)
+            next = change(before)
+            val synced = next.label != before.label || next.focusMinutes != before.focusMinutes || next.breakMinutes != before.breakMinutes
+            if (synced && next.updatedAt == before.updatedAt) next = next.copy(updatedAt = System.currentTimeMillis())
             p[settingsKey] = json.encodeToString(next)
         }
         return next
@@ -50,10 +59,65 @@ class Store(private val context: Context) {
         context.store.edit { p ->
             val list = morningsOf(p)
             val current = list.firstOrNull { it.day == day } ?: Morning(day)
-            val next = change(current)
+            var next = change(current)
+            if (next == current) return@edit
+            val walkChanged = next.walkStart != current.walkStart || next.walkEnd != current.walkEnd || next.walkSkipped != current.walkSkipped
+            if (walkChanged) next = next.copy(walkAt = System.currentTimeMillis())
             val rest = list.filterNot { it.day == day }
             p[morningsKey] = json.encodeToString((rest + next).sortedBy { it.day })
+            p[dirtyKey] = p[dirtyKey].orEmpty() + day
         }
+    }
+
+    // ---------- For Sync ----------
+
+    data class Pending(val mornings: List<Morning>, val settings: Settings?, val rev: Long)
+
+    /** What to send: the changed mornings, the settings if they changed, and the last rev seen. */
+    suspend fun pending(): Pending {
+        val p = context.store.data.first()
+        val dirty = p[dirtyKey].orEmpty()
+        val s = settingsOf(p)
+        return Pending(
+            morningsOf(p).filter { it.day in dirty },
+            s.takeIf { it.updatedAt > (p[settingsSentKey] ?: 0) },
+            p[revKey] ?: 0,
+        )
+    }
+
+    /** The server's merged copy of a morning that was sent; still dirty if it changed here meanwhile. */
+    suspend fun sent(sent: Morning, merged: Morning) = context.store.edit { p ->
+        val list = morningsOf(p)
+        if (list.firstOrNull { it.day == sent.day } != sent) return@edit
+        p[morningsKey] = json.encodeToString((list.filterNot { it.day == sent.day } + merged).sortedBy { it.day })
+        p[dirtyKey] = p[dirtyKey].orEmpty() - sent.day
+    }
+
+    suspend fun settingsSent(updatedAt: Long) = context.store.edit { it[settingsSentKey] = updatedAt }
+
+    /** Takes in what the server has, except days changed here that are still to send. */
+    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?) = context.store.edit { p ->
+        val dirty = p[dirtyKey].orEmpty()
+        val theirs = mornings.filter { it.day !in dirty }.associateBy { it.day }
+        if (theirs.isNotEmpty()) {
+            val list = morningsOf(p).filterNot { it.day in theirs } + theirs.values
+            p[morningsKey] = json.encodeToString(list.sortedBy { it.day })
+        }
+        val mine = settingsOf(p)
+        if (settings != null && settings.updatedAt > mine.updatedAt) {
+            p[settingsKey] = json.encodeToString(
+                mine.copy(label = settings.label, focusMinutes = settings.focusMinutes, breakMinutes = settings.breakMinutes, updatedAt = settings.updatedAt),
+            )
+            p[settingsSentKey] = settings.updatedAt
+        }
+        p[revKey] = rev
+    }
+
+    /** After signing out, or into another account: everything here is sent again next time. */
+    suspend fun forgetServer() = context.store.edit { p ->
+        p[dirtyKey] = morningsOf(p).map { it.day }.toSet()
+        p[revKey] = 0
+        p[settingsSentKey] = 0
     }
 
     /** Changes the morning that [millis] falls in. */

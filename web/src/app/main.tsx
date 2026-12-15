@@ -1,0 +1,17 @@
+import { StrictMode } from 'react';
+import { createRoot } from 'react-dom/client';
+import { App } from './App.tsx';
+import './styles.css';
+
+// Back to the page that sent you to sign in (e.g. an MCP client's Connect page).
+const after = sessionStorage.getItem('after-signin');
+if (after && location.pathname === '/app/' && !location.search) {
+  sessionStorage.removeItem('after-signin');
+  history.replaceState(null, '', after);
+}
+
+createRoot(document.getElementById('root')!).render(
+  <StrictMode>
+    <App />
+  </StrictMode>,
+);

@@ -3,8 +3,13 @@ package com.rudnam.morning.model
 import java.time.LocalDate
 import java.time.ZoneId
 
-/** One row of the log: a morning as plain text. Empty strings mean nothing to show. */
-data class LogRow(val date: LocalDate, val walk: String, val focus: String, val label: String?)
+/** A stretch of a morning's timeline, in minutes after midnight. */
+data class Span(val from: Int, val to: Int, val kind: Kind) {
+    enum class Kind { Walk, Pomodoro, Stopped }
+}
+
+/** One row of the log: a morning as plain text and a timeline. Empty strings mean nothing to show. */
+data class LogRow(val date: LocalDate, val walk: String, val focus: String, val label: String?, val spans: List<Span> = emptyList())
 
 object LogRows {
     /**
@@ -20,11 +25,20 @@ object LogRows {
         while (!d.isAfter(today)) {
             val m = byDay[d]
             val label = m?.label?.takeIf { it.isNotBlank() && m.pomodoros.isNotEmpty() }
-            rows += LogRow(d, walk(m, d == today, zone), focus(m, zone), label?.takeIf { it != lastLabel })
+            rows += LogRow(d, walk(m, d == today, zone), focus(m, zone), label?.takeIf { it != lastLabel }, spans(m, zone))
             if (label != null) lastLabel = label
             d = d.plusDays(1)
         }
         return rows.asReversed()
+    }
+
+    fun spans(m: Morning?, zone: ZoneId): List<Span> {
+        if (m == null) return emptyList()
+        fun min(t: Long) = java.time.Instant.ofEpochMilli(t).atZone(zone).let { z -> z.hour * 60 + z.minute + if (z.hour < Days.START_HOUR) 24 * 60 else 0 }
+        val out = ArrayList<Span>()
+        if (m.walkStart != null && m.walkEnd != null) out += Span(min(m.walkStart), min(m.walkEnd), Span.Kind.Walk)
+        for (p in m.pomodoros) if (p.end != null) out += Span(min(p.start), min(p.end), if (p.done) Span.Kind.Pomodoro else Span.Kind.Stopped)
+        return out
     }
 
     fun walk(m: Morning?, today: Boolean, zone: ZoneId): String = when {

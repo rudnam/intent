@@ -18,6 +18,8 @@ data class Morning(
     val walkStart: Long? = null,
     val walkEnd: Long? = null,
     val walkSkipped: Boolean = false,
+    /** When the walk was last changed, so the newer of two devices' walks wins a sync. */
+    val walkAt: Long = 0,
     /** What the focus was on that morning: the label in Settings when the first pomodoro started. */
     val label: String? = null,
     val pomodoros: List<Pomodoro> = emptyList(),
