@@ -1,0 +1,220 @@
+package mcp
+
+import (
+	"context"
+	"encoding/json"
+	"fmt"
+	"strings"
+	"time"
+
+	"github.com/rudnam/morning/internal/sync"
+)
+
+type toolError struct{ msg string }
+
+func (e *toolError) Error() string { return e.msg }
+
+func fail(format string, a ...any) error { return &toolError{fmt.Sprintf(format, a...)} }
+
+type tool struct {
+	def map[string]any
+	run func(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error)
+}
+
+var tools = map[string]tool{}
+var toolList []map[string]any
+
+func add(name, title, description string, readOnly bool, props map[string]any, required []string,
+	run func(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error)) {
+	schema := map[string]any{"type": "object", "properties": props}
+	if len(required) > 0 {
+		schema["required"] = required
+	}
+	def := map[string]any{
+		"name": name, "title": title, "description": description, "inputSchema": schema,
+		"annotations": map[string]any{"readOnlyHint": readOnly, "destructiveHint": false, "openWorldHint": false},
+	}
+	tools[name] = tool{def: def, run: run}
+	toolList = append(toolList, def)
+}
+
+var todayProp = map[string]any{"type": "string", "description": "The user's local date, YYYY-MM-DD (days start at 04:00)."}
+
+func init() {
+	add("get_today", "Today's morning",
+		"Today's walk and pomodoros, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
+		true, map[string]any{"today": todayProp}, []string{"today"}, getToday)
+	add("get_history", "Recent mornings",
+		"One entry per day for the last days, newest first: walk times, pomodoros and their label. A day with nothing recorded says so.",
+		true, map[string]any{"today": todayProp, "days": map[string]any{"type": "integer", "minimum": 1, "maximum": 90, "description": "How many days back, today included (default 14)."}},
+		[]string{"today"}, getHistory)
+	add("set_focus_label", "Set what to focus on",
+		`Changes what the user's pomodoros are on, e.g. "Full Stack Open". The phone and web pick it up on their next sync.`,
+		false, map[string]any{"label": map[string]any{"type": "string", "maxLength": 200}}, []string{"label"}, setLabel)
+}
+
+// zone is the user's time zone from their settings, or UTC.
+func (h *Handler) zone(ctx context.Context, userID int64) (*time.Location, sync.Settings, error) {
+	s, _, err := sync.Doc[sync.Settings](ctx, h.sync, userID, "settings")
+	if err != nil {
+		return nil, s, err
+	}
+	loc, err := time.LoadLocation(s.TimeZone)
+	if err != nil || s.TimeZone == "" {
+		loc = time.UTC
+	}
+	return loc, s, nil
+}
+
+func parseDay(s string) (time.Time, error) {
+	d, err := time.Parse("2006-01-02", s)
+	if err != nil {
+		return d, fail("today must be YYYY-MM-DD")
+	}
+	return d, nil
+}
+
+type pomodoroOut struct {
+	Start    string `json:"start"`
+	End      string `json:"end,omitempty"`
+	Finished bool   `json:"finished"`
+}
+
+type dayOut struct {
+	Day       string        `json:"day"`
+	Recorded  bool          `json:"recorded"`
+	Walk      string        `json:"walk,omitempty"`
+	Label     string        `json:"label,omitempty"`
+	Finished  int           `json:"finished_pomodoros"`
+	Pomodoros []pomodoroOut `json:"pomodoros,omitempty"`
+}
+
+func describe(day string, m *sync.Morning, loc *time.Location) dayOut {
+	out := dayOut{Day: day}
+	if m == nil {
+		return out
+	}
+	clock := func(ms int64) string { return time.UnixMilli(ms).In(loc).Format("15:04") }
+	out.Recorded = true
+	switch {
+	case m.WalkSkipped:
+		out.Walk = "skipped"
+	case m.WalkStart != nil && m.WalkEnd != nil:
+		out.Walk = clock(*m.WalkStart) + "–" + clock(*m.WalkEnd)
+	case m.WalkStart != nil:
+		out.Walk = "since " + clock(*m.WalkStart)
+	}
+	if m.Label != nil {
+		out.Label = *m.Label
+	}
+	for _, p := range m.Pomodoros {
+		po := pomodoroOut{Start: clock(p.Start), Finished: p.Done}
+		if p.End != nil {
+			po.End = clock(*p.End)
+		}
+		if p.Done {
+			out.Finished++
+		}
+		out.Pomodoros = append(out.Pomodoros, po)
+	}
+	return out
+}
+
+func getToday(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct{ Today string }
+	if err := json.Unmarshal(args, &in); err != nil {
+		return nil, fail("arguments must be {today}")
+	}
+	if _, err := parseDay(in.Today); err != nil {
+		return nil, err
+	}
+	loc, settings, err := h.zone(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.sync.Recent(ctx, userID, in.Today)
+	if err != nil {
+		return nil, err
+	}
+	var m *sync.Morning
+	if len(list) > 0 && list[0].Day == in.Today {
+		m = &list[0]
+	}
+	out := map[string]any{"today": describe(in.Today, m, loc), "focus_label": settings.Label, "pomodoro_minutes": settings.FocusMinutes}
+	if f, ok, err := sync.Doc[sync.Focus](ctx, h.sync, userID, "focus"); err != nil {
+		return nil, err
+	} else if ok && f.Phase != "idle" && (f.Paused || time.UnixMilli(f.EndsAt).After(time.Now())) {
+		running := map[string]any{"phase": f.Phase, "on": f.Device, "number": f.Number, "paused": f.Paused}
+		if !f.Paused {
+			running["ends"] = time.UnixMilli(f.EndsAt).In(loc).Format("15:04")
+		}
+		out["running"] = running
+	}
+	return out, nil
+}
+
+func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct {
+		Today string
+		Days  int
+	}
+	if err := json.Unmarshal(args, &in); err != nil {
+		return nil, fail("arguments must be {today, days}")
+	}
+	today, err := parseDay(in.Today)
+	if err != nil {
+		return nil, err
+	}
+	if in.Days == 0 {
+		in.Days = 14
+	}
+	if in.Days < 1 || in.Days > 90 {
+		return nil, fail("days must be 1 to 90")
+	}
+	loc, _, err := h.zone(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	from := today.AddDate(0, 0, 1-in.Days).Format("2006-01-02")
+	list, err := h.sync.Recent(ctx, userID, from)
+	if err != nil {
+		return nil, err
+	}
+	byDay := map[string]*sync.Morning{}
+	for i := range list {
+		byDay[list[i].Day] = &list[i]
+	}
+	days := make([]dayOut, 0, in.Days)
+	for i := 0; i < in.Days; i++ {
+		d := today.AddDate(0, 0, -i)
+		day := d.Format("2006-01-02")
+		out := describe(day, byDay[day], loc)
+		out.Day = d.Format("Mon ") + day
+		days = append(days, out)
+	}
+	return map[string]any{"days": days}, nil
+}
+
+func setLabel(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct{ Label string }
+	if err := json.Unmarshal(args, &in); err != nil {
+		return nil, fail("arguments must be {label}")
+	}
+	label := strings.TrimSpace(in.Label)
+	if label == "" || len(label) > 200 {
+		return nil, fail("label must be 1 to 200 characters")
+	}
+	_, s, err := h.zone(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if s.FocusMinutes == 0 {
+		s.FocusMinutes, s.BreakMinutes = 25, 5
+	}
+	s.Label = label
+	s.UpdatedAt = time.Now().UnixMilli()
+	if _, err := h.sync.PutSettings(ctx, userID, s); err != nil {
+		return nil, err
+	}
+	return map[string]string{"focus_label": label}, nil
+}

@@ -1,8 +1,10 @@
-# Morning
+# Intent
 
-An Android app for one purposeful hour each morning. A fixed alarm, a walk, then
-pomodoros on one thing, with a plain log of what happened. No account, no server,
-no streaks.
+Start each morning with intent: a fixed alarm, a walk, then pomodoros on one
+thing, with a plain log of what happened. No streaks. An Android app (the Play
+package stays `com.rudnam.morning`) and a web app at https://intent.rudnam.com
+for pomodoros at the laptop, kept in step when you sign in with Google. The
+phone works without signing in.
 
 - **Alarm:** a time for each weekday (or off). No snooze. It rings as an alarm
   (through silent mode and Do Not Disturb), rising from quiet over 30 seconds, and
@@ -11,20 +13,63 @@ no streaks.
   and turns itself back off.
 - **Walk:** Start and Done stamp the times; Skip today for rain. While it lasts, a
   notification counts up, with Done on it (a Live Update on Android 16).
-- **Focus:** 25/5 pomodoros (lengths in Settings) that repeat until Stop, with a
-  chime at the end of each focus and break. One pomodoro is the floor. They're
-  labelled with what you're working on, e.g. "Full Stack Open". On Android 16 the
-  countdown is a Live Update: a chip in the status bar, as Maps shows a route.
-- **Log:** one row per morning, newest first. A day with nothing shows a dash.
-  Tap a row to fix its walk.
+- **Focus:** 25/5 pomodoros that repeat until Stop (held, so a stray tap can't end
+  one). The label chip opens a sheet to pick what you're working on (recent
+  labels a tap away) and the length. A running pomodoro opens full screen. One
+  dry marimba note marks each start and a lower one each end, with a buzz and a
+  lock-screen notice (`sounds/make.py` makes both; the channels "Pomodoro
+  starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
+  a Live Update: a chip in the status bar.
+- **Log:** one row per morning, newest first, with a 5:00–7:30 timeline (walk in
+  green, pomodoros in orange). A day with nothing shows a dash. Tap a row to fix
+  its walk.
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It
   stays away during a pomodoro, which an update would end. `update/Updates.kt`.
 
 Days run from 04:00 to 04:00, so a pomodoro at 00:30 belongs to the day before.
-Everything is kept on the phone in one DataStore file, which Android's Auto Backup
-copies to your Google account. The design and its reasons are in the spec:
-https://claude.ai/artifact/TvDMpFUrV5uryg44qwNa5W
+The phone keeps everything in one DataStore file, which Android's Auto Backup
+copies to your Google account (the sign-in token is left out). The design and
+its reasons are in the spec: https://claude.ai/artifact/TvDMpFUrV5uryg44qwNa5W
+
+## Web app and sync
+
+The server (`cmd/server`, `internal/`) is Go with SQLite (`/data/intent.db`,
+copied hourly to `/data/backup/intent.db`); the React app (`web/`) is built into
+the binary. `/` is the landing page and `/app/` the app: Today (the label, the
+length, Start, this morning and this week), a bare full-screen timer while a
+pomodoro runs (the tab title counts down; Space pauses) and the Log.
+
+- **Sign-in:** Google. The web gets a cookie; the phone opens the browser and
+  comes back through `com.rudnam.morning://auth` with a one-time code it trades
+  (with its PKCE secret) for a token. `ALLOWED_EMAILS` limits who may sign in.
+- **Sync:** each device sends a morning when it changes (`PUT
+  /api/mornings/{day}`) and asks for what changed since its last revision (`GET
+  /api/sync?after=N`). The server merges: pomodoros are a union by start time,
+  the walk goes to the newest change (`walkAt`). The label and lengths (`PUT
+  /api/settings`) and the running pomodoro (`PUT /api/focus`) go to the newest
+  write. Alarms stay on the phone. A pomodoro running on one device shows on
+  the other, which can't stop it.
+- **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
+  client registration), for Claude: `get_today`, `get_history` and
+  `set_focus_label`.
+
+```sh
+cd web && npm ci && npm test && npm run build && cd ..
+go test ./...
+cp .env.example .env && docker compose up -d --build   # http://localhost:8080
+```
+
+`DEV_SIGNIN_EMAIL` turns on `POST /api/auth/dev` (localhost only) to sign in
+without Google. For the web app's dev server, `go run ./cmd/server` and `npm run
+dev` in `web/` (it proxies the API to :8080).
+
+**Production** runs on the rudnam-infra instance as the app `intent`: every push
+to main that passes CI builds the image, pushes it to ECR and deploys it
+(`.github/workflows/ci.yml`, `deploy/aws.yml`), once the repo variables
+`AWS_DEPLOY_ROLE_ARN` and `DEPLOY_BUCKET` are set. Its settings are the SSM
+parameter `/rudnam/intent/env`: `DOMAIN=intent.rudnam.com`, `GOOGLE_CLIENT_ID`,
+`GOOGLE_CLIENT_SECRET` and `ALLOWED_EMAILS`.
 
 ## Building
 
@@ -62,7 +107,7 @@ internal testing track, where the app offers it a few minutes later.
   `GCP_WORKLOAD_IDENTITY_PROVIDER` (the `rudnam-morning` provider of the `github`
   pool, which only lets in this repo's `android-release` jobs on main) and
   `PLAY_SERVICE_ACCOUNT` say which; the
-  service account needs release rights on Morning in the Play Console's
+  service account needs release rights on the app in the Play Console's
   Users and permissions. Until those are set, CI makes the GitHub release and
   warns that the .aab needs uploading by hand.
 - **What's new** in each release is the first line of each commit that changed

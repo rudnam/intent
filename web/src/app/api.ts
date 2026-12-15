@@ -1,0 +1,72 @@
+// The server's API, in the same JSON the phone keeps.
+
+export type Pomodoro = { start: number; end?: number; done?: boolean };
+
+export type Morning = {
+  day: string;
+  alarmAt?: number;
+  dismissedAt?: number;
+  walkStart?: number;
+  walkEnd?: number;
+  walkSkipped?: boolean;
+  walkAt?: number;
+  label?: string;
+  pomodoros: Pomodoro[];
+};
+
+export type Settings = {
+  label: string;
+  focusMinutes: number;
+  breakMinutes: number;
+  timeZone?: string;
+  updatedAt: number;
+};
+
+export type Phase = 'idle' | 'focus' | 'break';
+
+export type Focus = {
+  phase: Phase;
+  startedAt: number;
+  endsAt: number;
+  paused?: boolean;
+  left?: number;
+  number: number;
+  length: number;
+  label?: string;
+  device: 'phone' | 'web';
+  updatedAt: number;
+};
+
+export type Changes = { rev: number; mornings: Morning[]; settings?: Settings; focus?: Focus };
+
+export class Unauthorized extends Error {}
+
+async function request<T>(method: string, path: string, body?: unknown): Promise<T> {
+  const res = await fetch(path, {
+    method,
+    headers: body === undefined ? {} : { 'Content-Type': 'application/json' },
+    body: body === undefined ? undefined : JSON.stringify(body),
+    credentials: 'same-origin',
+  });
+  if (res.status === 401) throw new Unauthorized();
+  if (!res.ok) {
+    const e = await res.json().catch(() => ({ error: res.statusText }));
+    throw new Error(e.error ?? res.statusText);
+  }
+  return res.status === 204 ? (undefined as T) : res.json();
+}
+
+export const api = {
+  me: () => request<{ email: string }>('GET', '/api/me'),
+  sync: (after: number) => request<Changes>('GET', `/api/sync?after=${after}`),
+  putMorning: (m: Partial<Morning> & { day: string }) =>
+    request<Morning>('PUT', `/api/mornings/${m.day}`, { pomodoros: [], ...m }),
+  putSettings: (s: Settings) => request<Settings>('PUT', '/api/settings', s),
+  putFocus: (f: Focus) => request<Focus>('PUT', '/api/focus', f),
+  signOut: () => request<void>('POST', '/api/auth/signout'),
+  describeClient: (q: string) => request<{ client_name: string; redirect_host: string }>('GET', `/api/mcp/authorize?${q}`),
+  decideClient: (body: Record<string, unknown>) => request<{ redirect_to: string }>('POST', '/api/mcp/authorize', body),
+};
+
+export const DEFAULT_SETTINGS: Settings = { label: '', focusMinutes: 25, breakMinutes: 5, updatedAt: 0 };
+export const IDLE: Focus = { phase: 'idle', startedAt: 0, endsAt: 0, number: 0, length: 0, device: 'web', updatedAt: 0 };

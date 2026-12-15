@@ -111,6 +111,7 @@ private val Scheme = darkColorScheme(
 
 /** The spec's radii: 20 for cards, 12 for day tiles. */
 private val Shape = Shapes(
+    extraSmall = RoundedCornerShape(9.dp),
     small = RoundedCornerShape(12.dp),
     medium = RoundedCornerShape(16.dp),
     large = RoundedCornerShape(20.dp),

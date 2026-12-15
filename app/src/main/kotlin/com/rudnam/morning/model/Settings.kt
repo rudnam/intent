@@ -11,6 +11,8 @@ data class Settings(
     val label: String = "",
     val focusMinutes: Int = 25,
     val breakMinutes: Int = 5,
+    /** When the label or the pomodoro length last changed: these sync with the web, newest wins. */
+    val updatedAt: Long = 0,
     /** The date (yyyy-MM-dd) whose alarm is skipped once, or null. */
     val skip: String? = null,
     /** The versionCode "Later" was chosen for: its update isn't offered again, a newer one is. */

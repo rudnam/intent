@@ -10,6 +10,10 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.background
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.size
+import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -62,6 +66,8 @@ data class TodayState(
     val issues: List<Issue> = emptyList(),
     /** The version Play can update to ("1.4"), when it's worth offering now. */
     val update: String? = null,
+    /** A pomodoro running in the web app: shown here, controlled there. */
+    val web: FocusState? = null,
 )
 
 class TodayActions(
@@ -74,7 +80,10 @@ class TodayActions(
     val resume: () -> Unit = {},
     val stop: () -> Unit = {},
     val fix: (Issue) -> Unit = {},
-    val setLabel: () -> Unit = {},
+    /** Opens the sheet to change what you focus on and for how long. */
+    val choose: () -> Unit = {},
+    /** Opens the running pomodoro full screen. */
+    val open: () -> Unit = {},
     val updateNow: () -> Unit = {},
     val updateLater: () -> Unit = {},
 )
@@ -110,9 +119,9 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
 @Composable
 private fun UpdateCard(version: String, onUpdate: () -> Unit, onLater: () -> Unit) {
     Panel {
-        Text("Morning $version is ready", style = MaterialTheme.typography.titleMedium)
+        Text("Intent $version is ready", style = MaterialTheme.typography.titleMedium)
         Text(
-            "Play installs it and opens Morning again. Your alarms stay set.",
+            "Play installs it and opens Intent again. Your alarms stay set.",
             style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp),
         )
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -146,6 +155,19 @@ private fun <S> stateChange(): androidx.compose.animation.AnimatedContentTransit
 private fun WalkCard(s: TodayState, a: TodayActions) {
     val m = s.morning
     val walk = walkOf(m)
+    // Once it's done, the walk folds into one quiet line: the morning has moved on to focus.
+    if (walk == Walk.Done) {
+        Panel {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text("Walk", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(
+                    "${Days.time(m!!.walkStart!!)} – ${Days.time(m.walkEnd!!)} · ${minutes(m.walkEnd - m.walkStart)}",
+                    style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
+                )
+            }
+        }
+        return
+    }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Walk", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
@@ -195,13 +217,15 @@ private fun minutes(ms: Long): String {
 
 @Composable
 private fun FocusCard(s: TodayState, a: TodayActions) {
-    val f = s.focus
-    val finished = s.morning?.finished ?: 0
+    val web = s.web?.takeIf { s.focus.phase == Phase.Idle }
+    val f = web ?: s.focus
     val running = f.phase != Phase.Idle
-    Panel {
+    val finished = s.morning?.finished ?: 0
+    Panel(if (running && web == null) Modifier.clickable(onClick = a.open) else Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text("Focus", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             val tag = when {
+                web != null -> "On the web"
                 f.phase == Phase.Break -> "Break"
                 running -> "Pomodoro ${f.number}"
                 finished > 0 -> "$finished done today"
@@ -211,16 +235,8 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
                 Text(t, style = MaterialTheme.typography.bodySmall, color = if (t.endsWith("today")) Palette.Done else Palette.Dim)
             }
         }
-        val label = s.settings.label
-        if (label.isNotBlank()) {
-            Text(label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
-        } else {
-            Text(
-                "Set what you're focusing on",
-                style = MaterialTheme.typography.bodySmall, color = Palette.Accent,
-                modifier = Modifier.padding(top = 2.dp).clickable(onClick = a.setLabel),
-            )
-        }
+        if (!running) LabelChip(s.settings.label, Modifier.padding(top = 10.dp), a.choose)
+        else if (s.settings.label.isNotBlank()) Text(s.settings.label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
         val left = if (running) f.remaining(s.now) else s.settings.focusMinutes * 60_000L
         RollingText(
             FocusService.clock(left),
@@ -229,27 +245,60 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
             modifier = Modifier.padding(top = 6.dp),
         )
         AnimatedVisibility(running, enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically()) {
-            Column {
-                val fraction = if (f.length > 0) 1f - left.toFloat() / f.length else 0f
-                Progress(fraction, if (f.phase == Phase.Break) Palette.Done else Palette.Accent, Modifier.padding(top = 10.dp))
-                Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text("Started ${Days.time(f.startedAt)}", style = MaterialTheme.typography.labelSmall, color = Palette.Dim, modifier = Modifier.weight(1f))
-                    if (!f.paused) Text("Ends ${Days.time(f.endsAt)}", style = MaterialTheme.typography.labelSmall, color = Palette.Dim)
-                    else Text("Paused", style = MaterialTheme.typography.labelSmall, color = Palette.Accent)
+            val fraction = if (f.length > 0) 1f - left.toFloat() / f.length else 0f
+            Progress(fraction, if (f.phase == Phase.Break) Palette.Done else Palette.Accent, Modifier.padding(top = 10.dp))
+        }
+        if (web == null) {
+            AnimatedContent(running to f.paused, transitionSpec = stateChange(), label = "focusButtons") { (on, paused) ->
+                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                    if (!on) {
+                        // Orange once the walk is behind you: then it's the next thing to do.
+                        val next = finished == 0 && walkOf(s.morning).let { it == Walk.Done || it == Walk.Skipped }
+                        ActionButton(if (finished > 0) "Start another" else "Start focus", next, Modifier.weight(1f), a.focusStart)
+                    } else {
+                        SideButton(if (paused) "Resume" else "Pause", Modifier.weight(1f), if (paused) a.resume else a.pause)
+                        HoldButton("Hold to stop", Modifier.weight(1f), onDone = a.stop)
+                    }
                 }
             }
         }
-        AnimatedContent(running to f.paused, transitionSpec = stateChange(), label = "focusButtons") { (on, paused) ->
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
-                if (!on) {
-                    // Orange once the walk is behind you: then it's the next thing to do.
-                    val next = finished == 0 && walkOf(s.morning).let { it == Walk.Done || it == Walk.Skipped }
-                    ActionButton(if (finished > 0) "Start another" else "Start", next, Modifier.weight(1f), a.focusStart)
-                } else {
-                    SideButton(if (paused) "Resume" else "Pause", Modifier.weight(1f), if (paused) a.resume else a.pause)
-                    SideButton("Stop", Modifier.weight(1f), a.stop)
-                }
-            }
+    }
+}
+
+/** What you're focusing on, as a chip that opens the start sheet. */
+@Composable
+fun LabelChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    Row(
+        modifier
+            .clip(androidx.compose.foundation.shape.CircleShape)
+            .background(Palette.CardHigh)
+            .border(1.dp, Palette.Edge, androidx.compose.foundation.shape.CircleShape)
+            .clickable(onClick = onClick)
+            .heightIn(min = 36.dp)
+            .padding(start = 14.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(6.dp),
+    ) {
+        Text(
+            label.ifBlank { "What are you working on?" },
+            style = MaterialTheme.typography.labelLarge,
+            color = if (label.isBlank()) Palette.Dim else Palette.Ink,
+            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            modifier = Modifier.weight(1f, fill = false),
+        )
+        Chevron()
+    }
+}
+
+/** A small down chevron. */
+@Composable
+fun Chevron(color: androidx.compose.ui.graphics.Color = Palette.Dim) {
+    androidx.compose.foundation.Canvas(Modifier.size(14.dp)) {
+        val p = androidx.compose.ui.graphics.Path().apply {
+            moveTo(size.width * .25f, size.height * .4f)
+            lineTo(size.width * .5f, size.height * .65f)
+            lineTo(size.width * .75f, size.height * .4f)
         }
+        drawPath(p, color, style = androidx.compose.ui.graphics.drawscope.Stroke(1.6.dp.toPx(), cap = androidx.compose.ui.graphics.StrokeCap.Round, join = androidx.compose.ui.graphics.StrokeJoin.Round))
     }
 }

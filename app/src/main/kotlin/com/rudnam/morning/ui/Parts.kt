@@ -7,7 +7,6 @@ import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInVertically
-import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -43,6 +42,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.TextStyle
@@ -132,7 +132,7 @@ fun Tag(text: String, color: Color = Palette.Dim) {
 
 /** A settings row: what it is on the left, dim; its value on the right; a hairline under it. */
 @Composable
-fun ListRow(name: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, value: @Composable () -> Unit) {
+fun ListRow(name: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, last: Boolean = false, value: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()) {
         Row(
             Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 14.dp),
@@ -141,7 +141,7 @@ fun ListRow(name: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? 
             Text(name, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(end = 16.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { value() }
         }
-        HorizontalDivider(color = Palette.Line)
+        if (!last) HorizontalDivider(color = Color(0xFF26343B))
     }
 }
 
@@ -169,7 +169,10 @@ fun Tabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     }
 }
 
-/** Text whose characters roll when they change, like a departure board: digits of a countdown slide down into place. */
+/**
+ * Text whose characters change softly: a changed digit fades through, drifting a few pixels
+ * down as it settles. Enough to see the countdown is alive, too little to pull the eye.
+ */
 @Composable
 fun RollingText(text: String, style: TextStyle, color: Color = Color.Unspecified, modifier: Modifier = Modifier) {
     Row(modifier) {
@@ -177,8 +180,8 @@ fun RollingText(text: String, style: TextStyle, color: Color = Color.Unspecified
             AnimatedContent(
                 targetState = ch,
                 transitionSpec = {
-                    (slideInVertically(Motion.slide) { -it / 2 } + fadeIn(Motion.enter(220))) togetherWith
-                        (slideOutVertically(Motion.slide) { it / 2 } + fadeOut(Motion.exit(140)))
+                    (slideInVertically(Motion.slide) { -it / 14 } + fadeIn(Motion.enter(200))) togetherWith
+                        fadeOut(Motion.exit(110))
                 },
                 label = "char$i",
             ) { c -> Text(c.toString(), style = style, color = color) }
@@ -206,4 +209,32 @@ fun Progress(fraction: Float, color: Color, modifier: Modifier = Modifier) {
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(bottom = 8.dp))
+}
+
+/**
+ * An outlined button that acts only when held, filling from the left as it goes, so a stray
+ * tap can't end a pomodoro. Lets go early and it empties again.
+ */
+@Composable
+fun HoldButton(text: String, modifier: Modifier = Modifier, holdMillis: Int = 900, onDone: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
+    val pressed by source.collectIsPressedAsState()
+    val fill by animateFloatAsState(
+        if (pressed) 1f else 0f,
+        if (pressed) androidx.compose.animation.core.tween(holdMillis, easing = androidx.compose.animation.core.LinearEasing) else Motion.soft(),
+        label = "hold",
+        finishedListener = { if (it == 1f) onDone() },
+    )
+    Box(
+        modifier
+            .heightIn(min = 46.dp)
+            .then(pressScale(source))
+            .clip(CircleShape)
+            .border(1.dp, Palette.Edge, CircleShape)
+            .clickable(interactionSource = source, indication = null, role = Role.Button, onClickLabel = text) {},
+        contentAlignment = Alignment.Center,
+    ) {
+        Box(Modifier.matchParentSize().drawBehind { drawRect(Palette.Accent.copy(alpha = 0.22f), size = size.copy(width = size.width * fill)) })
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Palette.Ink, modifier = Modifier.padding(horizontal = 22.dp))
+    }
 }

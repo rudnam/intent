@@ -1,0 +1,10 @@
+{
+  "name": "Intent",
+  "short_name": "Intent",
+  "start_url": "/app/",
+  "scope": "/app/",
+  "display": "standalone",
+  "background_color": "#0B1013",
+  "theme_color": "#0B1013",
+  "icons": [{ "src": "/icon.svg", "sizes": "any", "type": "image/svg+xml", "purpose": "any" }]
+}

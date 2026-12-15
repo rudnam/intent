@@ -110,7 +110,39 @@ class ScreensTest {
         LogScreen(LogRows.build(mornings, today, zone), today) {}
     }
 
-    @Test fun settings() = shot("7-settings") { SettingsScreen(settings, next = "We 16 Dec, 5:00", skipping = null, a = SettingsActions()) }
+    @Test fun settings() = shot("7-settings") { SettingsScreen(settings, next = "We 16 Dec, 5:00", skipping = null, a = SettingsActions(), email = "you@example.com") }
+
+    @Test fun timeSpent() = shot("14-time-spent") {
+        fun p(d: Int, h: Int, m: Int) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, true)
+        TimeSpentScreen(
+            listOf(
+                Morning("2026-12-10", label = "Full Stack Open", pomodoros = listOf(p(10, 5, 36), p(10, 6, 6), p(10, 6, 36))),
+                Morning("2026-12-11", label = "CS50x", pomodoros = listOf(p(11, 5, 12))),
+                Morning("2026-12-14", label = "Full Stack Open", pomodoros = listOf(p(14, 5, 33), p(14, 6, 3))),
+                Morning("2026-12-15", label = "Anki", pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 46), false))),
+            ),
+            today,
+        ) {}
+    }
+
+    @Test fun focusing() = shot("11-focusing") {
+        val start = t(15, 6, 12)
+        FocusingScreen(FocusState(Phase.Focus, startedAt = start, endsAt = start + 25 * 60_000, number = 2, length = 25 * 60_000), settings.label, t(15, 6, 18, 18), TodayActions()) {}
+    }
+
+    @Test fun todayWeb() = shot("12-today-web") {
+        val start = t(15, 6, 12)
+        TodayScreen(
+            TodayState(today, Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27)), settings, FocusState(), t(15, 6, 20), "Alarm 5:00",
+                web = FocusState(Phase.Focus, startedAt = start, endsAt = start + 25 * 60_000, number = 1, length = 25 * 60_000)),
+            TodayActions(),
+        )
+    }
+
+    @Test fun start() = shot("13-start") {
+        today(Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27)), now = t(15, 5, 40))
+        StartSheet("Full Stack Open", 25, listOf("Full Stack Open", "CS50x", "Anki"), {}, {}, {}, {})
+    }
 
     /** The alarm once the sun is up. */
     @Test fun alarm() {

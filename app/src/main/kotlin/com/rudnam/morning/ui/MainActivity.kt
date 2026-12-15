@@ -76,6 +76,7 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_DISMISS) RingService.dismiss(app)
+        intent?.data?.takeIf { it.scheme == packageName && it.host == "auth" }?.let { app.sync.finishSignIn(it) }
     }
 
     companion object {
@@ -95,7 +96,13 @@ private fun Main(app: MorningApp) {
     val settings by app.settings.collectAsStateWithLifecycle()
     val mornings by app.store.mornings.collectAsStateWithLifecycle(emptyList())
     val focus by FocusService.current.collectAsStateWithLifecycle()
+    val webFocus by app.sync.web.collectAsStateWithLifecycle()
+    val email by app.sync.email.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
+    var choosing by remember { mutableStateOf(false) }
+    var timeSpent by rememberSaveable { mutableStateOf(false) }
+    // The running pomodoro opens full screen; back (or "Today") goes to the tabs, the card opens it again.
+    var focusOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<LocalDate?>(null) }
 
     // A clock for the screen: every second while visible, which also moves the day on at 04:00.
@@ -113,6 +120,8 @@ private fun Main(app: MorningApp) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             issues = Issue.check(app)
             launch { app.updates.check() }
+            // While the app is open, it shows what the web did within seconds.
+            launch { while (true) { app.sync.now(); delay(15_000) } }
             Alarms.schedule(app, app.store.settingsNow())
         }
     }
@@ -120,6 +129,18 @@ private fun Main(app: MorningApp) {
     val activity = LocalActivity.current
 
     val today = Days.of(now)
+    val web = webFocus?.toState()?.takeIf { it.paused || it.endsAt > now - 120_000 }
+    val actions = todayActions(
+        app, today,
+        choose = { choosing = true },
+        open = { focusOpen = true },
+        started = { focusOpen = true },
+    ) { activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } } }
+
+    if (focus.phase != Phase.Idle && focusOpen) {
+        FocusingScreen(focus, settings.label, now, actions) { focusOpen = false }
+        return
+    }
     val zNow = ZonedDateTime.now()
     val next = Schedule.next(settings, zNow)
 
@@ -155,12 +176,18 @@ private fun Main(app: MorningApp) {
                             update = available
                                 ?.takeIf { it > settings.updateLater && focus.phase == Phase.Idle }
                                 ?.let(Updates::name),
+                            web = web,
                         ),
-                        todayActions(app, today, openSettings = { tab = Tab.Settings.ordinal }) {
-                            activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } }
-                        },
+                        actions,
                     )
-                    Tab.Log -> LogScreen(LogRows.build(mornings, today), today) { editing = it }
+                    Tab.Log -> AnimatedContent(
+                        timeSpent,
+                        transitionSpec = { (fadeIn(Motion.enter(260)) + slideInHorizontally(Motion.slide) { (if (targetState) 1 else -1) * it / 12 }) togetherWith fadeOut(Motion.exit(110)) },
+                        label = "timeSpent",
+                    ) { open ->
+                        if (open) TimeSpentScreen(mornings, today) { timeSpent = false }
+                        else LogScreen(LogRows.build(mornings, today), today, onTimeSpent = { timeSpent = true }) { editing = it }
+                    }
                     Tab.Settings -> SettingsScreen(
                         settings,
                         next = next?.let { "${Days.label(it.toLocalDate())}, ${Days.time(it.toInstant().toEpochMilli())}" },
@@ -171,11 +198,26 @@ private fun Main(app: MorningApp) {
                             focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
                             breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
                             skipNext = { on -> app.saveSettings { Schedule.skipNext(it, ZonedDateTime.now(), on) } },
+                            signIn = { activity?.let { app.sync.signIn(it) } },
+                            signOut = { app.sync.signOut() },
                         ),
+                        email = email,
                     )
                 }
             }
         }
+    }
+
+    if (choosing) {
+        StartSheet(
+            label = settings.label,
+            minutes = settings.focusMinutes,
+            recent = recentLabels(mornings),
+            onLabel = { l -> app.saveSettings { it.copy(label = l) } },
+            onMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
+            onStart = { choosing = false; actions.focusStart() },
+            onDismiss = { choosing = false },
+        )
     }
 
     editing?.let { day ->
@@ -192,7 +234,14 @@ private fun Activity.openPlayPage() {
     runCatching { startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$packageName".toUri())) }
 }
 
-private fun todayActions(app: MorningApp, today: LocalDate, openSettings: () -> Unit, updateNow: () -> Unit): TodayActions {
+private fun todayActions(
+    app: MorningApp,
+    today: LocalDate,
+    choose: () -> Unit,
+    open: () -> Unit,
+    started: () -> Unit,
+    updateNow: () -> Unit,
+): TodayActions {
     val day = today.toString()
     fun update(change: (com.rudnam.morning.model.Morning) -> com.rudnam.morning.model.Morning) =
         app.scope.launch { app.store.updateMorning(day, change) }
@@ -205,12 +254,13 @@ private fun todayActions(app: MorningApp, today: LocalDate, openSettings: () -> 
         walkDone = { val t = System.currentTimeMillis(); update { it.copy(walkEnd = t) }; WalkNotice.hide(app) },
         walkSkip = { update { it.copy(walkSkipped = true, walkStart = null, walkEnd = null) }; WalkNotice.hide(app) },
         walkUndo = { update { it.copy(walkSkipped = false) } },
-        focusStart = { FocusService.start(app) },
+        focusStart = { FocusService.start(app); started() },
         pause = { FocusService.pause(app) },
         resume = { FocusService.resume(app) },
         stop = { FocusService.stop(app) },
         fix = { Issue.fix(app, it) },
-        setLabel = openSettings,
+        choose = choose,
+        open = open,
         updateNow = updateNow,
         updateLater = {
             val version = app.updates.available.value ?: 0

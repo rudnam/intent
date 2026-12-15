@@ -46,6 +46,8 @@ class SettingsActions(
     val focusMinutes: (Int) -> Unit = {},
     val breakMinutes: (Int) -> Unit = {},
     val skipNext: (Boolean) -> Unit = {},
+    val signIn: () -> Unit = {},
+    val signOut: () -> Unit = {},
 )
 
 private enum class Editing { Label, Pomodoro }
@@ -56,7 +58,7 @@ private enum class Editing { Label, Pomodoro }
  * [skipping]: the date the next alarm is skipped on, as shown ("We 17 Dec"), or null.
  */
 @Composable
-fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsActions) {
+fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsActions, email: String? = null) {
     var day by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Editing?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
@@ -71,20 +73,34 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
             style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
         )
 
-        ListRow("Skip the next alarm", onClick = { a.skipNext(skipping == null) }) {
-            Value(skipping?.let { "Off on $it" } ?: "No", on = skipping != null)
+        Panel(Modifier.padding(top = 6.dp)) {
+            ListRow("Focus on", onClick = { editing = Editing.Label }) {
+                Value(s.label.ifBlank { "Set" }, on = s.label.isBlank())
+            }
+            ListRow("Pomodoro", onClick = { editing = Editing.Pomodoro }) {
+                Value("${s.focusMinutes} min · ${s.breakMinutes} min break")
+            }
+            ListRow("Skip the next alarm", onClick = { a.skipNext(skipping == null) }) {
+                Value(skipping?.let { "Off on $it" } ?: "No", on = skipping != null)
+            }
+            ListRow("Alarm sound", last = true) { Value("Phone's alarm, rising") }
         }
-        ListRow("Focus on", onClick = { editing = Editing.Label }) {
-            Value(s.label.ifBlank { "Set" }, on = s.label.isBlank())
+
+        SectionLabel("Sync", Modifier.padding(top = 28.dp))
+        Panel {
+            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+                if (email != null) {
+                    Column(Modifier.weight(1f)) {
+                        Text("Signed in with Google", style = MaterialTheme.typography.bodyMedium)
+                        Text(email, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                    }
+                    QuietButton("Sign out", onClick = a.signOut)
+                } else {
+                    Text("Use Intent on the web too", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    QuietButton("Sign in", Palette.Accent, a.signIn)
+                }
+            }
         }
-        ListRow("Pomodoro", onClick = { editing = Editing.Pomodoro }) {
-            Value("${s.focusMinutes} min · ${s.breakMinutes} min break")
-        }
-        ListRow("Alarm sound") { Value("Phone's alarm, rising") }
-        Text(
-            "Rises from quiet over 30 seconds, with vibration. Change the sound in your phone's Settings › Sound & vibration.",
-            style = MaterialTheme.typography.bodySmall, color = Palette.Faint, modifier = Modifier.padding(top = 10.dp),
-        )
     }
 
     day?.let { i ->

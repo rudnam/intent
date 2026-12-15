@@ -1,0 +1,19 @@
+# Run on the AWS instance managed by rudnam/rudnam-infra, behind its shared
+# Caddy and CloudFront. The deploy (ci.yml) sets
+#   COMPOSE_FILE=docker-compose.yml:deploy/aws.yml
+# and APP_IMAGE to the commit's image in ECR; the settings come from the SSM
+# parameter /rudnam/intent/env.
+#
+# No ports here: Caddy reaches the app as "intent" on the shared "edge" network.
+services:
+  app:
+    mem_limit: 128m
+    networks:
+      default:
+      edge:
+        aliases:
+          - intent
+
+networks:
+  edge:
+    external: true

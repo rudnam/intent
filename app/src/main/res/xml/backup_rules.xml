@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The sign-in token stays on this phone: a restored phone signs in again. -->
+<full-backup-content>
+    <exclude domain="sharedpref" path="account.xml" />
+</full-backup-content>

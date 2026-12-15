@@ -1,0 +1,186 @@
+package server
+
+import (
+	"context"
+	"crypto/sha256"
+	"encoding/base64"
+	"encoding/json"
+	"io"
+	"net/http"
+	"net/http/cookiejar"
+	"net/http/httptest"
+	"net/url"
+	"path/filepath"
+	"strings"
+	"testing"
+	"testing/fstest"
+
+	"github.com/rudnam/morning/internal/auth"
+	"github.com/rudnam/morning/internal/db"
+)
+
+func newServer(t *testing.T) (*httptest.Server, *http.Client) {
+	t.Helper()
+	d, err := db.Open(context.Background(), filepath.Join(t.TempDir(), "t.db"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	t.Cleanup(func() { d.Close() })
+	site := fstest.MapFS{
+		"index.html":     {Data: []byte("landing")},
+		"app/index.html": {Data: []byte("app")},
+	}
+	var srv *httptest.Server
+	srv = httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		New(d, site, Config{Version: "test", Auth: auth.Config{PublicOrigin: srv.URL, DevEmail: "me@example.com"}}).ServeHTTP(w, r)
+	}))
+	t.Cleanup(srv.Close)
+	jar, _ := cookiejar.New(nil)
+	c := &http.Client{Jar: jar, CheckRedirect: func(*http.Request, []*http.Request) error { return http.ErrUseLastResponse }}
+	return srv, c
+}
+
+func call(t *testing.T, c *http.Client, srv *httptest.Server, method, path, body string, out any) int {
+	t.Helper()
+	req, _ := http.NewRequest(method, srv.URL+path, strings.NewReader(body))
+	req.Header.Set("Origin", srv.URL)
+	if body != "" {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	res, err := c.Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	b, _ := io.ReadAll(res.Body)
+	if out != nil && len(b) > 0 {
+		if err := json.Unmarshal(b, out); err != nil {
+			t.Fatalf("%s %s: %v: %s", method, path, err, b)
+		}
+	}
+	return res.StatusCode
+}
+
+func TestPagesAndAuth(t *testing.T) {
+	srv, c := newServer(t)
+	for path, want := range map[string]string{"/": "landing", "/app/": "app", "/app/log": "app"} {
+		res, _ := c.Get(srv.URL + path)
+		b, _ := io.ReadAll(res.Body)
+		res.Body.Close()
+		if string(b) != want {
+			t.Errorf("%s = %q, want %q", path, b, want)
+		}
+	}
+	if code := call(t, c, srv, "GET", "/api/sync", "", nil); code != 401 {
+		t.Errorf("signed out sync = %d", code)
+	}
+	if code := call(t, c, srv, "POST", "/api/auth/dev", "", nil); code != 200 {
+		t.Fatalf("dev sign-in = %d", code)
+	}
+	// A cookie request from another site is refused.
+	req, _ := http.NewRequest("PUT", srv.URL+"/api/focus", strings.NewReader(`{"phase":"idle"}`))
+	req.Header.Set("Origin", "https://evil.example")
+	res, _ := c.Do(req)
+	if res.StatusCode != 403 {
+		t.Errorf("cross-site write = %d", res.StatusCode)
+	}
+}
+
+func TestSyncRoundTrip(t *testing.T) {
+	srv, c := newServer(t)
+	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"walkStart":1,"walkEnd":2,"walkAt":2,"pomodoros":[]}`, nil)
+	var m struct {
+		WalkStart *int64 `json:"walkStart"`
+		Pomodoros []struct{ Start int64 }
+	}
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"pomodoros":[{"start":5,"end":6,"done":true}]}`, &m)
+	if m.WalkStart == nil || len(m.Pomodoros) != 1 {
+		t.Fatalf("merged morning = %+v", m)
+	}
+	var ch struct {
+		Rev      int64
+		Mornings []json.RawMessage
+		Settings *struct{ Label string }
+	}
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"CS50x","focusMinutes":25,"breakMinutes":5,"updatedAt":10}`, nil)
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"older","focusMinutes":25,"breakMinutes":5,"updatedAt":5}`, nil)
+	call(t, c, srv, "GET", "/api/sync?after=0", "", &ch)
+	if len(ch.Mornings) != 1 || ch.Settings == nil || ch.Settings.Label != "CS50x" {
+		t.Fatalf("sync = %+v", ch)
+	}
+	rev := ch.Rev
+	ch.Mornings, ch.Settings = nil, nil
+	call(t, c, srv, "GET", "/api/sync?after="+itoa(rev), "", &ch)
+	if len(ch.Mornings) != 0 || ch.Settings != nil {
+		t.Errorf("nothing changed after rev %d, got %+v", rev, ch)
+	}
+}
+
+func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
+
+func TestMCPConnectAndTools(t *testing.T) {
+	srv, c := newServer(t)
+	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"walkStart":1765841280000,"walkEnd":1765843260000,"walkAt":1,"pomodoros":[{"start":1765845120000,"end":1765846620000,"done":true}]}`, nil)
+
+	// Unauthenticated /mcp points at the metadata.
+	res, _ := http.Post(srv.URL+"/mcp", "application/json", strings.NewReader(`{}`))
+	if res.StatusCode != 401 || !strings.Contains(res.Header.Get("WWW-Authenticate"), "resource_metadata") {
+		t.Fatalf("/mcp without token = %d %q", res.StatusCode, res.Header.Get("WWW-Authenticate"))
+	}
+	var reg struct {
+		ClientID string `json:"client_id"`
+	}
+	call(t, c, srv, "POST", "/oauth/register", `{"client_name":"Claude","redirect_uris":["https://claude.ai/cb"]}`, &reg)
+	verifier := "a-verifier-that-is-long-enough-for-pkce-0123456789"
+	sum := sha256.Sum256([]byte(verifier))
+	challenge := base64.RawURLEncoding.EncodeToString(sum[:])
+	q := url.Values{"client_id": {reg.ClientID}, "redirect_uri": {"https://claude.ai/cb"}, "response_type": {"code"},
+		"code_challenge": {challenge}, "code_challenge_method": {"S256"}, "state": {"s1"}}
+	res, _ = c.Get(srv.URL + "/oauth/authorize?" + q.Encode())
+	if loc := res.Header.Get("Location"); !strings.HasPrefix(loc, "/app/connect?") {
+		t.Fatalf("authorize went to %q", loc)
+	}
+	var dec struct {
+		RedirectTo string `json:"redirect_to"`
+	}
+	body, _ := json.Marshal(map[string]any{"client_id": reg.ClientID, "redirect_uri": "https://claude.ai/cb", "code_challenge": challenge, "state": "s1", "allow": true})
+	call(t, c, srv, "POST", "/api/mcp/authorize", string(body), &dec)
+	back, _ := url.Parse(dec.RedirectTo)
+	form := url.Values{"grant_type": {"authorization_code"}, "client_id": {reg.ClientID}, "code": {back.Query().Get("code")},
+		"code_verifier": {verifier}, "redirect_uri": {"https://claude.ai/cb"}}
+	res, _ = http.PostForm(srv.URL+"/oauth/token", form)
+	var tok struct {
+		AccessToken string `json:"access_token"`
+	}
+	json.NewDecoder(res.Body).Decode(&tok)
+	if tok.AccessToken == "" {
+		t.Fatalf("no access token (%d)", res.StatusCode)
+	}
+	rpc := func(body string) map[string]any {
+		req, _ := http.NewRequest("POST", srv.URL+"/mcp", strings.NewReader(body))
+		req.Header.Set("Authorization", "Bearer "+tok.AccessToken)
+		res, err := http.DefaultClient.Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		var out map[string]any
+		json.NewDecoder(res.Body).Decode(&out)
+		return out
+	}
+	if out := rpc(`{"jsonrpc":"2.0","id":1,"method":"initialize","params":{}}`); out["result"] == nil {
+		t.Fatalf("initialize: %v", out)
+	}
+	out := rpc(`{"jsonrpc":"2.0","id":2,"method":"tools/call","params":{"name":"get_today","arguments":{"today":"2026-12-16"}}}`)
+	text, _ := json.Marshal(out)
+	if !strings.Contains(string(text), `\"finished_pomodoros\":1`) {
+		t.Errorf("get_today: %s", text)
+	}
+	rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_focus_label","arguments":{"label":"Full Stack Open"}}}`)
+	var ch struct{ Settings struct{ Label string } }
+	call(t, c, srv, "GET", "/api/sync?after=0", "", &ch)
+	if ch.Settings.Label != "Full Stack Open" {
+		t.Errorf("label after set_focus_label = %q", ch.Settings.Label)
+	}
+}
