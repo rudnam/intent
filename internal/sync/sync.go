@@ -77,10 +77,13 @@ type Focus struct {
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
+func hasWalk(m Morning) bool { return m.WalkStart != nil || m.WalkEnd != nil || m.WalkSkipped }
+
 // Merge combines what the server has with what a device sends.
 func Merge(have, in Morning) Morning {
 	out := have
-	if in.WalkAt > have.WalkAt {
+	// A walk recorded before walks were stamped has WalkAt 0; it still beats no walk.
+	if in.WalkAt > have.WalkAt || (in.WalkAt == have.WalkAt && !hasWalk(have) && hasWalk(in)) {
 		out.WalkStart, out.WalkEnd, out.WalkSkipped, out.WalkAt = in.WalkStart, in.WalkEnd, in.WalkSkipped, in.WalkAt
 	}
 	if out.AlarmAt == nil {
@@ -206,6 +209,27 @@ func putDoc[T any](ctx context.Context, s *Store, userID int64, kind string, v T
 	return v, tx.Commit()
 }
 
+// SetZone remembers the zone a device last synced from. It is not part of
+// what devices sync (rev 0), so it never shows up in Since.
+func (s *Store) SetZone(ctx context.Context, userID int64, tz string) error {
+	data, _ := json.Marshal(tz)
+	_, err := s.db.ExecContext(ctx,
+		`INSERT INTO docs (user_id, kind, data, rev) VALUES (?, 'zone', ?, 0)
+		 ON CONFLICT (user_id, kind) DO UPDATE SET data = excluded.data WHERE docs.data <> excluded.data`,
+		userID, string(data))
+	return err
+}
+
+// Zone is the zone the person's devices last synced from, or their settings'.
+func (s *Store) Zone(ctx context.Context, userID int64) (string, error) {
+	tz, ok, err := Doc[string](ctx, s, userID, "zone")
+	if err != nil || ok {
+		return tz, err
+	}
+	set, _, err := Doc[Settings](ctx, s, userID, "settings")
+	return set.TimeZone, err
+}
+
 func (s *Store) PutSettings(ctx context.Context, userID int64, v Settings) (Settings, error) {
 	return putDoc(ctx, s, userID, "settings", v, func(x Settings) int64 { return x.UpdatedAt })
 }
@@ -317,7 +341,17 @@ func Register(mux *http.ServeMux, s *Store, requireUser func(http.Handler) http.
 
 func (s *Store) getSync(w http.ResponseWriter, r *http.Request) error {
 	after, _ := strconv.ParseInt(r.URL.Query().Get("after"), 10, 64)
-	c, err := s.Since(r.Context(), auth.UserFrom(r.Context()).ID, after)
+	userID := auth.UserFrom(r.Context()).ID
+	// Each device says where it is, so the server can tell times in the
+	// person's own zone (the MCP) even if the settings never changed.
+	if tz := r.URL.Query().Get("tz"); tz != "" {
+		if _, err := time.LoadLocation(tz); err == nil {
+			if err := s.SetZone(r.Context(), userID, tz); err != nil {
+				return err
+			}
+		}
+	}
+	c, err := s.Since(r.Context(), userID, after)
 	if err != nil {
 		return err
 	}

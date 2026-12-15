@@ -59,8 +59,12 @@ func (h *Handler) zone(ctx context.Context, userID int64) (*time.Location, sync.
 	if err != nil {
 		return nil, s, err
 	}
-	loc, err := time.LoadLocation(s.TimeZone)
-	if err != nil || s.TimeZone == "" {
+	tz, err := h.sync.Zone(ctx, userID)
+	if err != nil {
+		return nil, s, err
+	}
+	loc, err := time.LoadLocation(tz)
+	if err != nil || tz == "" {
 		loc = time.UTC
 	}
 	return loc, s, nil
@@ -108,6 +112,10 @@ func describe(day string, m *sync.Morning, loc *time.Location) dayOut {
 		out.Label = *m.Label
 	}
 	for _, p := range m.Pomodoros {
+		// A pomodoro stopped early isn't shown, as in the apps.
+		if !p.Done && p.End != nil {
+			continue
+		}
 		po := pomodoroOut{Start: clock(p.Start), Finished: p.Done}
 		if p.End != nil {
 			po.End = clock(*p.End)

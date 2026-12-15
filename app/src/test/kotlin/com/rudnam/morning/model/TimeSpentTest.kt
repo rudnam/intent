@@ -14,8 +14,8 @@ class TimeSpentTest {
             Morning("2026-12-01", label = "Full Stack Open", pomodoros = listOf(p(0, 25), p(30 * m, 10, done = false))),
             Morning("2026-12-02", label = "Full Stack Open", pomodoros = listOf(p(0, 25), Pomodoro(60 * m))),
         )
-        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 60), TimeSpent.Total("CS50x", 25)), TimeSpent.totals(mornings))
-        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 60)), TimeSpent.totals(mornings, LocalDate.of(2026, 12, 1)))
+        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 50), TimeSpent.Total("CS50x", 25)), TimeSpent.totals(mornings))
+        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 50)), TimeSpent.totals(mornings, LocalDate.of(2026, 12, 1)))
     }
 
     @Test fun format() {

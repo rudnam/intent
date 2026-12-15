@@ -89,7 +89,11 @@ class Store(private val context: Context) {
     suspend fun sent(sent: Morning, merged: Morning) = context.store.edit { p ->
         val list = morningsOf(p)
         if (list.firstOrNull { it.day == sent.day } != sent) return@edit
-        p[morningsKey] = json.encodeToString((list.filterNot { it.day == sent.day } + merged).sortedBy { it.day })
+        // Never let the server's copy drop a walk recorded here.
+        val walked = sent.walkStart != null || sent.walkEnd != null || sent.walkSkipped
+        val lost = merged.walkStart == null && merged.walkEnd == null && !merged.walkSkipped
+        val kept = if (walked && lost) merged.copy(walkStart = sent.walkStart, walkEnd = sent.walkEnd, walkSkipped = sent.walkSkipped, walkAt = sent.walkAt) else merged
+        p[morningsKey] = json.encodeToString((list.filterNot { it.day == sent.day } + kept).sortedBy { it.day })
         p[dirtyKey] = p[dirtyKey].orEmpty() - sent.day
     }
 

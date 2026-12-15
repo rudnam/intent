@@ -41,3 +41,17 @@ func TestMergeKeepsFirstLabel(t *testing.T) {
 		t.Errorf("label = %q", *got.Label)
 	}
 }
+
+func TestMergeKeepsUnstampedWalk(t *testing.T) {
+	start, end := int64(100), int64(200)
+	got := Merge(Morning{Day: "2026-12-10"}, Morning{Day: "2026-12-10", WalkStart: &start, WalkEnd: &end})
+	if got.WalkStart == nil || *got.WalkStart != start || got.WalkEnd == nil || *got.WalkEnd != end {
+		t.Fatalf("walk lost: %+v", got)
+	}
+	// An unstamped walk doesn't replace one the server already has.
+	other := int64(150)
+	got = Merge(Morning{Day: "2026-12-10", WalkStart: &other}, Morning{Day: "2026-12-10", WalkStart: &start})
+	if *got.WalkStart != other {
+		t.Fatalf("walk replaced: %+v", got)
+	}
+}

@@ -1,11 +1,15 @@
 package com.rudnam.morning.ui
 
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.heightIn
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
@@ -82,7 +86,7 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = 10.dp))
                         // Only beside the newest month: one way in is enough.
-                        if (item == list.first()) Box(Modifier.offset(x = 12.dp)) { QuietButton("Time spent", onClick = onTimeSpent) }
+                        if (item == list.first()) OpenPill("Time spent", onTimeSpent)
                     }
                     Axis()
                 }
@@ -105,7 +109,7 @@ private fun Axis() {
     }
 }
 
-/** A morning as a bar: the walk in green, pomodoros in orange (faded when stopped early). */
+/** A morning as a bar: the walk in green, finished pomodoros in orange. */
 @Composable
 private fun Timeline(spans: List<Span>, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
@@ -115,9 +119,24 @@ private fun Timeline(spans: List<Span>, modifier: Modifier = Modifier) {
             val l = ((s.from - FROM) / SPAN).coerceIn(0f, 1f)
             val w = ((s.to - FROM) / SPAN).coerceIn(0f, 1f) - l
             if (w <= 0f) continue
-            val c = when (s.kind) { Span.Kind.Walk -> Palette.Done; Span.Kind.Pomodoro -> Palette.Accent; Span.Kind.Stopped -> Palette.Accent.copy(alpha = 0.45f) }
+            val c = when (s.kind) { Span.Kind.Walk -> Palette.Done; Span.Kind.Pomodoro -> Palette.Accent }
             drawRoundRect(c, topLeft = Offset(l * size.width, 0f), size = Size(maxOf(w * size.width, 3.dp.toPx()), size.height), cornerRadius = r)
         }
+    }
+}
+
+/** A small outlined pill that opens another screen. */
+@Composable
+private fun OpenPill(text: String, onClick: () -> Unit) {
+    val shape = androidx.compose.foundation.shape.CircleShape
+    Row(
+        Modifier.clip(shape).border(1.dp, Palette.Edge, shape).clickable(onClick = onClick)
+            .heightIn(min = 36.dp).padding(start = 14.dp, end = 10.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(4.dp),
+    ) {
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+        Box(Modifier.rotate(-90f)) { Chevron() }
     }
 }
 

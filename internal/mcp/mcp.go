@@ -59,7 +59,7 @@ type rpcResponse struct {
 	Error   *rpcError       `json:"error,omitempty"`
 }
 
-const instructions = `Intent keeps the user's mornings: a fixed alarm, a walk, then 25-minute pomodoros on one thing they are learning (the focus label, e.g. "Full Stack Open"). Days run from 04:00 to 04:00, so 00:30 belongs to the day before; pass the user's local date as today. A day with nothing in it means nothing was recorded, not a failure. One finished pomodoro is the floor the user set for a morning. Be plain and encouraging; the app deliberately has no streaks or scores, so don't invent them. Change the focus label only when the user asks.`
+const instructions = `Intent keeps the user's mornings: a fixed alarm, a walk, then pomodoros on one thing they want to focus on (the focus label, e.g. "Full Stack Open"). Days run from 04:00 to 04:00, so 00:30 belongs to the day before; pass the user's local date as today. A day with nothing in it means nothing was recorded, not a failure. One finished pomodoro is the floor the user set for a morning. Be plain and encouraging; the app deliberately has no streaks or scores, so don't invent them. Change the focus label only when the user asks.`
 
 func (h *Handler) serve(w http.ResponseWriter, r *http.Request) {
 	if r.Method != http.MethodPost {

@@ -57,3 +57,6 @@ footer { border-top: 1px solid var(--line); display: flex; justify-content: spac
 footer .mark { color: var(--ink); font-size: 15px; }
 
 @media (prefers-reduced-motion: reduce) { .sun, .glow, .stars, .lead { animation: none; } }
+
+/* Selected text: a see-through wash of the accent, text stays light. */
+::selection { background: rgba(255, 148, 115, 0.32); color: #FFFFFF; }

@@ -58,7 +58,8 @@ async function request<T>(method: string, path: string, body?: unknown): Promise
 
 export const api = {
   me: () => request<{ email: string }>('GET', '/api/me'),
-  sync: (after: number) => request<Changes>('GET', `/api/sync?after=${after}`),
+  sync: (after: number) =>
+    request<Changes>('GET', `/api/sync?after=${after}&tz=${encodeURIComponent(Intl.DateTimeFormat().resolvedOptions().timeZone)}`),
   putMorning: (m: Partial<Morning> & { day: string }) =>
     request<Morning>('PUT', `/api/mornings/${m.day}`, { pomodoros: [], ...m }),
   putSettings: (s: Settings) => request<Settings>('PUT', '/api/settings', s),

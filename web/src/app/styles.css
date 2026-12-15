@@ -62,7 +62,18 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 
 .track { position: relative; height: 8px; border-radius: 4px; background: #131B1F; }
 .track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
-.track .walk { background: var(--done); } .track .pom { background: var(--accent); } .track .pom.stopped { opacity: .45; }
+.track .walk { background: var(--done); } .track .pom { background: var(--accent); }
+/* Hovering a bar says what it was. The hit area is taller than the bar. */
+.track i { transition: filter .15s; }
+.track i::before { content: ''; position: absolute; inset: -8px 0; }
+.track i::after {
+  content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 2px; z-index: 2;
+  white-space: nowrap; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--card-high);
+  border: 1px solid var(--edge); color: var(--ink); font-size: 13px; font-weight: 500; line-height: 16px;
+  opacity: 0; transition: opacity .15s, translate .15s;
+}
+.track i:hover { filter: brightness(1.12); }
+.track i:hover::after { opacity: 1; translate: -50% 0; }
 
 /* The label picker drops in under its button. */
 .picker { position: absolute; right: 0; top: calc(100% + 8px); z-index: 10; width: min(360px, 88vw); background: var(--card-high); border: 1px solid var(--edge); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 18px 48px rgba(0,0,0,.45); transform-origin: top right; animation: pop .18s var(--settle) both; }
@@ -108,6 +119,10 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .log .month h1 { margin: 0; }
 a.back { color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; transition: color .2s; }
 a.back:hover { color: var(--ink); }
+a.pill { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px 0 14px; border: 1px solid var(--edge); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; transition: border-color .2s, transform .2s var(--settle); }
+a.pill svg { color: var(--dim); }
+a.pill:hover { border-color: var(--dim); }
+a.pill:active { transform: scale(.97); }
 
 /* Time spent */
 .spent { max-width: 720px; padding-block: 40px; }
@@ -137,3 +152,6 @@ a.back:hover { color: var(--ink); }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }
 }
+
+/* Selected text: a see-through wash of the accent, text stays light. */
+::selection { background: rgba(255, 148, 115, 0.32); color: #FFFFFF; }

@@ -23,15 +23,14 @@ function walk(m?: Morning): string {
   if (!m) return '—';
   if (m.walkSkipped) return 'No walk';
   if (m.walkStart) return `${clock(m.walkStart)}–${m.walkEnd ? clock(m.walkEnd) : '…'}`;
-  return m.pomodoros.length ? '' : '—';
+  return m.pomodoros.some((x) => x.done || !x.end) ? '' : '—';
 }
 
 function focus(m?: Morning): string {
-  const p = m?.pomodoros ?? [];
+  const p = (m?.pomodoros ?? []).filter((x) => x.done || !x.end);
   if (p.length === 0) return '';
-  const finished = p.filter((x) => x.done).length;
   const end = p[p.length - 1].end;
-  return `${clock(p[0].start)}–${end ? clock(end) : '…'} · ${finished || 'not finished'}`;
+  return `${clock(p[0].start)}–${end ? clock(end) : '…'} · ${p.filter((x) => x.done).length}`;
 }
 
 export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string, Morning>; today: string; onTimeSpent: () => void }) {
@@ -57,8 +56,11 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
           <div className="month">
             <h1>{g.name}</h1>
             {i === 0 && (
-              <a className="back" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
+              <a className="pill" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
                 Time spent
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M5.6 3.5 9.1 7l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
               </a>
             )}
           </div>

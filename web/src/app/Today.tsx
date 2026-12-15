@@ -64,7 +64,8 @@ function MorningRows({ m }: { m?: Morning }) {
   const rows: [string, string][] = [];
   if (m?.walkSkipped) rows.push(['Walk', 'Skipped']);
   else if (m?.walkStart) rows.push(['Walk', `${clock(m.walkStart)} – ${m.walkEnd ? clock(m.walkEnd) : '…'}`]);
-  m?.pomodoros.forEach((p, i) => rows.push([`Pomodoro ${i + 1}`, `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}${p.end && !p.done ? ' · stopped' : ''}`]));
+  // A pomodoro stopped early isn't shown: only finished ones and the one running.
+  m?.pomodoros.filter((p) => p.done || !p.end).forEach((p, i) => rows.push([`Pomodoro ${i + 1}`, `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}`]));
   if (rows.length === 0) return <p className="dim empty">Nothing yet.</p>;
   return (
     <>

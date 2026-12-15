@@ -5,7 +5,7 @@ import java.time.ZoneId
 
 /** A stretch of a morning's timeline, in minutes after midnight. */
 data class Span(val from: Int, val to: Int, val kind: Kind) {
-    enum class Kind { Walk, Pomodoro, Stopped }
+    enum class Kind { Walk, Pomodoro }
 }
 
 /** One row of the log: a morning as plain text and a timeline. Empty strings mean nothing to show. */
@@ -37,7 +37,7 @@ object LogRows {
         fun min(t: Long) = java.time.Instant.ofEpochMilli(t).atZone(zone).let { z -> z.hour * 60 + z.minute + if (z.hour < Days.START_HOUR) 24 * 60 else 0 }
         val out = ArrayList<Span>()
         if (m.walkStart != null && m.walkEnd != null) out += Span(min(m.walkStart), min(m.walkEnd), Span.Kind.Walk)
-        for (p in m.pomodoros) if (p.end != null) out += Span(min(p.start), min(p.end), if (p.done) Span.Kind.Pomodoro else Span.Kind.Stopped)
+        for (p in m.pomodoros) if (p.end != null && p.done) out += Span(min(p.start), min(p.end), Span.Kind.Pomodoro)
         return out
     }
 
@@ -45,15 +45,15 @@ object LogRows {
         m == null -> "—"
         m.walkSkipped -> "No walk"
         m.walkStart != null -> "Walk ${Days.time(m.walkStart, zone)}–${m.walkEnd?.let { Days.time(it, zone) } ?: if (today) "…" else "?"}"
-        m.pomodoros.isEmpty() -> "—"
+        m.pomodoros.none { it.done || it.end == null } -> "—"
         else -> ""
     }
 
     fun focus(m: Morning?, zone: ZoneId): String {
-        val p = m?.pomodoros.orEmpty()
+        // A pomodoro stopped early isn't shown: only finished ones and the one running.
+        val p = m?.pomodoros.orEmpty().filter { it.done || it.end == null }
         if (p.isEmpty()) return ""
         val end = p.last().end?.let { Days.time(it, zone) } ?: "…"
-        val count = if (m!!.finished == 0) "not finished" else m.finished.toString()
-        return "Focus ${Days.time(p.first().start, zone)}–$end · $count"
+        return "Focus ${Days.time(p.first().start, zone)}–$end · ${p.count { it.done }}"
     }
 }

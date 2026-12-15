@@ -2,7 +2,7 @@ package com.rudnam.morning.model
 
 import java.time.LocalDate
 
-/** Minutes of pomodoros per label, most first. Stopped pomodoros count for the time they ran. */
+/** Minutes of finished pomodoros per label, most first. */
 object TimeSpent {
     data class Total(val label: String?, val minutes: Long)
 
@@ -11,7 +11,7 @@ object TimeSpent {
         mornings
             .filter { from == null || !LocalDate.parse(it.day).isBefore(from) }
             .groupBy { it.label?.takeIf(String::isNotBlank) }
-            .map { (label, ms) -> Total(label, ms.sumOf { m -> m.pomodoros.sumOf { p -> p.end?.let { (it - p.start).coerceAtLeast(0) } ?: 0 } } / 60_000) }
+            .map { (label, ms) -> Total(label, ms.sumOf { m -> m.pomodoros.filter { it.done }.sumOf { p -> p.end?.let { (it - p.start).coerceAtLeast(0) } ?: 0 } } / 60_000) }
             .filter { it.minutes > 0 }
             .sortedByDescending { it.minutes }
 
