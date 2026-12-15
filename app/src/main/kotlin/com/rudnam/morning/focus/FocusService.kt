@@ -1,0 +1,238 @@
+package com.rudnam.morning.focus
+
+import android.app.Notification
+import android.app.NotificationManager
+import android.app.PendingIntent
+import android.app.Service
+import android.content.Context
+import android.content.Intent
+import android.content.pm.ServiceInfo
+import android.os.Build
+import android.os.Handler
+import android.os.IBinder
+import android.os.Looper
+import android.os.PowerManager
+import android.os.SystemClock
+import androidx.core.content.ContextCompat
+import com.rudnam.morning.MorningApp
+import com.rudnam.morning.R
+import com.rudnam.morning.model.Days
+import com.rudnam.morning.model.Pomodoro
+import com.rudnam.morning.ui.MainActivity
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
+import kotlinx.coroutines.launch
+
+enum class Phase { Idle, Focus, Break }
+
+/** The running timer. [number] counts the pomodoros of this session, from 1. Times are epoch millis. */
+data class FocusState(
+    val phase: Phase = Phase.Idle,
+    val startedAt: Long = 0,
+    val endsAt: Long = 0,
+    val paused: Boolean = false,
+    /** Time left when paused. */
+    val left: Long = 0,
+    val number: Int = 0,
+    val length: Long = 0,
+) {
+    fun remaining(now: Long): Long = if (paused) left else (endsAt - now).coerceAtLeast(0)
+}
+
+/**
+ * Pomodoros: focus, a break, focus again, until Stop. Runs as a foreground service so the
+ * timer keeps going with the screen off, holding a partial wake lock for one phase at a
+ * time so the end of each phase chimes on time. Each pomodoro is written to today's
+ * morning when it starts and when it ends.
+ */
+class FocusService : Service() {
+    private val main = Handler(Looper.getMainLooper())
+    private val tick = Any()
+    private var wake: PowerManager.WakeLock? = null
+    private val app get() = application as MorningApp
+
+    override fun onBind(intent: Intent?): IBinder? = null
+
+    override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
+        when (intent?.action) {
+            START -> begin()
+            PAUSE -> pause()
+            RESUME -> resume()
+            STOP -> finish()
+        }
+        if (state.value.phase == Phase.Idle) stopSelf()
+        return START_NOT_STICKY
+    }
+
+    private fun begin() {
+        if (state.value.phase != Phase.Idle) return
+        startFocus(1)
+    }
+
+    private fun startFocus(number: Int) {
+        val now = System.currentTimeMillis()
+        val s = app.settings.value
+        val length = s.focusMinutes * MINUTE
+        state.value = FocusState(Phase.Focus, startedAt = now, endsAt = now + length, number = number, length = length)
+        show()
+        app.scope.launch {
+            app.store.updateMorningAt(now) { m ->
+                m.copy(label = m.label ?: s.label.takeIf { it.isNotBlank() }, pomodoros = m.pomodoros + Pomodoro(now))
+            }
+        }
+        arm()
+    }
+
+    private fun startBreak() {
+        val now = System.currentTimeMillis()
+        val length = app.settings.value.breakMinutes * MINUTE
+        state.value = state.value.copy(phase = Phase.Break, startedAt = now, endsAt = now + length, length = length)
+        show()
+        arm()
+    }
+
+    /** The current phase ran its full length. */
+    private fun phaseEnded() {
+        val s = state.value
+        val now = System.currentTimeMillis()
+        if (s.phase == Phase.Focus) {
+            endPomodoro(s.startedAt, now, done = true)
+            startBreak()
+            chime("Pomodoro ${s.number} done", "Break until ${Days.time(state.value.endsAt)}")
+        } else if (s.phase == Phase.Break) {
+            startFocus(s.number + 1)
+            chime("Break over", "Pomodoro ${s.number + 1} until ${Days.time(state.value.endsAt)}")
+        }
+    }
+
+    private fun pause() {
+        val s = state.value
+        if (s.phase == Phase.Idle || s.paused) return
+        main.removeCallbacksAndMessages(tick)
+        release()
+        state.value = s.copy(paused = true, left = s.remaining(System.currentTimeMillis()))
+        show()
+    }
+
+    private fun resume() {
+        val s = state.value
+        if (!s.paused) return
+        state.value = s.copy(paused = false, endsAt = System.currentTimeMillis() + s.left)
+        show()
+        arm()
+    }
+
+    /** Stop: a pomodoro cut short stays in the log as unfinished. */
+    private fun finish() {
+        val s = state.value
+        if (s.phase == Phase.Focus) endPomodoro(s.startedAt, System.currentTimeMillis(), done = false)
+        main.removeCallbacksAndMessages(tick)
+        release()
+        state.value = FocusState()
+        stopForeground(STOP_FOREGROUND_REMOVE)
+    }
+
+    private fun endPomodoro(start: Long, end: Long, done: Boolean) {
+        app.scope.launch {
+            app.store.updateMorningAt(start) { m ->
+                m.copy(pomodoros = m.pomodoros.map { if (it.start == start) it.copy(end = end, done = done) else it })
+            }
+        }
+    }
+
+    /** Wakes up at the end of the phase, holding the CPU awake until then. */
+    private fun arm() {
+        main.removeCallbacksAndMessages(tick)
+        val left = state.value.remaining(System.currentTimeMillis())
+        release()
+        wake = getSystemService(PowerManager::class.java)
+            .newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "morning:focus")
+            .apply { acquire(left + 60_000) }
+        main.postAtTime({ phaseEnded() }, tick, SystemClock.uptimeMillis() + left)
+    }
+
+    private fun release() {
+        wake?.takeIf { it.isHeld }?.release()
+        wake = null
+    }
+
+    private fun action(name: String, what: String, code: Int) = Notification.Action.Builder(
+        null, name, PendingIntent.getService(this, code, Intent(this, FocusService::class.java).setAction(what), PendingIntent.FLAG_IMMUTABLE),
+    ).build()
+
+    private fun show() {
+        val s = state.value
+        val open = PendingIntent.getActivity(
+            this, 20, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
+            PendingIntent.FLAG_IMMUTABLE,
+        )
+        val label = app.settings.value.label.ifBlank { null }
+        val title = if (s.phase == Phase.Break) "Break" else listOfNotNull("Focus", label).joinToString(" · ")
+        val text = when {
+            s.paused -> "Paused · ${clock(s.left)} left"
+            s.phase == Phase.Break -> "Pomodoro ${s.number + 1} at ${Days.time(s.endsAt)}"
+            else -> "Pomodoro ${s.number} · until ${Days.time(s.endsAt)}"
+        }
+        val n = Notification.Builder(this, MorningApp.FOCUS_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_sun)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setOngoing(true)
+            .setOnlyAlertOnce(true)
+            .setShowWhen(!s.paused)
+            .setUsesChronometer(!s.paused)
+            .setChronometerCountDown(true)
+            .setWhen(s.endsAt)
+            .setContentIntent(open)
+            .addAction(if (s.paused) action("Resume", RESUME, 21) else action("Pause", PAUSE, 22))
+            .addAction(action("Stop", STOP, 23))
+            .build()
+        if (Build.VERSION.SDK_INT >= 34) {
+            startForeground(NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
+        } else {
+            startForeground(NOTIFICATION, n)
+        }
+    }
+
+    private fun chime(title: String, text: String) {
+        val n = Notification.Builder(this, MorningApp.CHIME_CHANNEL)
+            .setSmallIcon(R.drawable.ic_stat_sun)
+            .setContentTitle(title)
+            .setContentText(text)
+            .setTimeoutAfter(60_000)
+            .setAutoCancel(true)
+            .build()
+        getSystemService(NotificationManager::class.java).notify(CHIME, n)
+    }
+
+    override fun onDestroy() {
+        main.removeCallbacksAndMessages(null)
+        release()
+        super.onDestroy()
+    }
+
+    companion object {
+        private const val NOTIFICATION = 2
+        private const val CHIME = 3
+        private const val MINUTE = 60_000L
+        private const val START = "com.rudnam.morning.FOCUS_START"
+        private const val PAUSE = "com.rudnam.morning.FOCUS_PAUSE"
+        private const val RESUME = "com.rudnam.morning.FOCUS_RESUME"
+        private const val STOP = "com.rudnam.morning.FOCUS_STOP"
+
+        private val state = MutableStateFlow(FocusState())
+        val current: StateFlow<FocusState> = state.asStateFlow()
+
+        fun start(c: Context) = ContextCompat.startForegroundService(c, Intent(c, FocusService::class.java).setAction(START))
+        fun pause(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(PAUSE))
+        fun resume(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(RESUME))
+        fun stop(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(STOP))
+
+        /** "13:42" */
+        fun clock(ms: Long): String {
+            val s = (ms + 999) / 1000
+            return "%d:%02d".format(s / 60, s % 60)
+        }
+    }
+}

@@ -1,0 +1,14 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android" xmlns:aapt="http://schemas.android.com/aapt"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Blue hour: navy at the top, warming to orange at the bottom where the sun rises. -->
+    <path android:pathData="M0,0h108v108h-108z">
+        <aapt:attr name="android:fillColor">
+            <gradient android:type="linear" android:startX="54" android:startY="18" android:endX="54" android:endY="90">
+                <item android:offset="0" android:color="#FF142C66" />
+                <item android:offset="0.42" android:color="#FF2F5FB0" />
+                <item android:offset="0.9167" android:color="#FFFF9A5C" />
+                <item android:offset="1" android:color="#FFFFC06A" />
+            </gradient>
+        </aapt:attr>
+    </path>
+</vector>

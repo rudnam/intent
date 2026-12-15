@@ -1,0 +1,7 @@
+<vector xmlns:android="http://schemas.android.com/apk/res/android"
+    android:width="108dp" android:height="108dp" android:viewportWidth="108" android:viewportHeight="108">
+    <!-- Themed icons: the same sun and halos in one tone, raised a little so it reads at small sizes. -->
+    <path android:fillColor="#33000000" android:pathData="M20,76a34,34 0 1,0 68,0a34,34 0 1,0 -68,0z" />
+    <path android:fillColor="#66000000" android:pathData="M27,76a27,27 0 1,0 54,0a27,27 0 1,0 -54,0z" />
+    <path android:fillColor="#FF000000" android:pathData="M35,76a19,19 0 1,0 38,0a19,19 0 1,0 -38,0z" />
+</vector>

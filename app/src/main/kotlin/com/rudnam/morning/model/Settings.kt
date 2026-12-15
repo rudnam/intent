@@ -1,0 +1,35 @@
+package com.rudnam.morning.model
+
+import kotlinx.serialization.Serializable
+import java.time.ZonedDateTime
+
+@Serializable
+data class Settings(
+    /** The alarm for each weekday, Su to Sa, in minutes after midnight; null when that day is off. */
+    val alarms: List<Int?> = List(7) { 5 * 60 },
+    /** What the focus is on, e.g. "Full Stack Open". */
+    val label: String = "",
+    val focusMinutes: Int = 25,
+    val breakMinutes: Int = 5,
+    /** The date (yyyy-MM-dd) whose alarm is skipped once, or null. */
+    val skip: String? = null,
+)
+
+object Schedule {
+    /** When the alarm rings next, strictly after [now]; null when every day is off. */
+    fun next(s: Settings, now: ZonedDateTime): ZonedDateTime? {
+        for (i in 0L..7L) {
+            val date = now.toLocalDate().plusDays(i)
+            val m = s.alarms[Days.weekdayIndex(date)] ?: continue
+            if (s.skip == date.toString()) continue
+            val at = date.atTime(m / 60, m % 60).atZone(now.zone)
+            if (at.isAfter(now)) return at
+        }
+        return null
+    }
+
+    /** The settings with the next alarm skipped, or with the skip undone. */
+    fun skipNext(s: Settings, now: ZonedDateTime, skip: Boolean): Settings =
+        if (!skip) s.copy(skip = null)
+        else next(s.copy(skip = null), now)?.let { s.copy(skip = it.toLocalDate().toString()) } ?: s
+}
