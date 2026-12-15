@@ -1,6 +1,6 @@
 # Intent
 
-One purposeful hour each morning: a fixed alarm, a walk, then pomodoros on one
+Start each morning with intent: a fixed alarm, a walk, then pomodoros on one
 thing, with a plain log of what happened. No streaks. An Android app (the Play
 package stays `com.rudnam.morning`) and a web app at https://intent.rudnam.com
 for pomodoros at the laptop, kept in step when you sign in with Google. The
