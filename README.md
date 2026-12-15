@@ -14,6 +14,9 @@ no streaks.
   labelled with what you're working on, e.g. "Full Stack Open".
 - **Log:** one row per morning, newest first. A day with nothing shows a dash.
   Tap a row to fix its walk.
+- **Updates:** when Play has a newer version, a card under the morning offers it
+  (Update opens Play's own update screen; Later waits for the next version). It
+  stays away during a pomodoro, which an update would end. `update/Updates.kt`.
 
 Days run from 04:00 to 04:00, so a pomodoro at 00:30 belongs to the day before.
 Everything is kept on the phone in one DataStore file, which Android's Auto Backup
@@ -41,7 +44,7 @@ Every push to main that passes CI and changes the app makes a release
 (`.github/workflows/release.yml`). The build gets versionCode n+1 after the last
 `android-n` GitHub release and is signed with the upload key. The .apk and .aab
 are kept as the GitHub release, and the .aab is sent to the Play Console's
-internal testing track, where phones update by themselves.
+internal testing track, where the app offers it a few minutes later.
 
 - **Upload key:** `~/.config/morning/morning.jks` with its passwords in
   `passwords.env` beside it, linked into the git-ignored `keystore/`. CI has it as
@@ -53,7 +56,9 @@ internal testing track, where phones update by themselves.
 - **Play upload:** no key is stored. `release/play-upload.sh` trades GitHub's OIDC
   token for Google credentials (workload identity federation) as the
   play-publisher service account. The environment's variables
-  `GCP_WORKLOAD_IDENTITY_PROVIDER` and `PLAY_SERVICE_ACCOUNT` say which; the
+  `GCP_WORKLOAD_IDENTITY_PROVIDER` (the `rudnam-morning` provider of the `github`
+  pool, which only lets in this repo's `android-release` jobs on main) and
+  `PLAY_SERVICE_ACCOUNT` say which; the
   service account needs release rights on Morning in the Play Console's
   Users and permissions. Until those are set, CI makes the GitHub release and
   warns that the .aab needs uploading by hand.

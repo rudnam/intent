@@ -7,6 +7,7 @@ import android.app.Notification
 import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.data.Store
 import com.rudnam.morning.model.Settings
+import com.rudnam.morning.update.Updates
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -15,10 +16,11 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
-/** The app's few long-lived objects (no DI framework: there are two). */
+/** The app's few long-lived objects (no DI framework: there are three). */
 class MorningApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val store by lazy { Store(this) }
+    val updates by lazy { Updates(this) }
 
     /** The settings as last read, for code that can't wait for DataStore (starting the timer). */
     val settings: StateFlow<Settings> by lazy { store.settings.stateIn(scope, SharingStarted.Eagerly, Settings()) }

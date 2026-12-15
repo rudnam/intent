@@ -25,6 +25,10 @@ import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.unit.dp
@@ -56,6 +60,8 @@ data class TodayState(
     /** "Alarm 5:00" today, or "Next alarm We 5:00". */
     val alarm: String?,
     val issues: List<Issue> = emptyList(),
+    /** The version Play can update to ("1.4"), when it's worth offering now. */
+    val update: String? = null,
 )
 
 class TodayActions(
@@ -69,6 +75,8 @@ class TodayActions(
     val stop: () -> Unit = {},
     val fix: (Issue) -> Unit = {},
     val setLabel: () -> Unit = {},
+    val updateNow: () -> Unit = {},
+    val updateLater: () -> Unit = {},
 )
 
 @Composable
@@ -88,7 +96,30 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
         }
         WalkCard(s, a)
         FocusCard(s, a)
+        // Below the morning, not above it: an update can wait, the walk can't.
+        // Remembers the last version while it leaves, so the card doesn't empty as it shrinks.
+        var shown by remember { mutableStateOf(s.update) }
+        if (s.update != null) shown = s.update
+        AnimatedVisibility(s.update != null, enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically()) {
+            shown?.let { UpdateCard(it, a.updateNow, a.updateLater) }
+        }
         Spacer(Modifier.height(8.dp))
+    }
+}
+
+@Composable
+private fun UpdateCard(version: String, onUpdate: () -> Unit, onLater: () -> Unit) {
+    Panel {
+        Text("Morning $version is ready", style = MaterialTheme.typography.titleMedium)
+        Text(
+            "Play installs it and opens Morning again. Your alarms stay set.",
+            style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp),
+        )
+        Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+            SideButton("Update", Modifier.weight(1f), onUpdate) // the morning keeps the orange
+            Spacer(Modifier.padding(4.dp))
+            QuietButton("Later", onClick = onLater)
+        }
     }
 }
 

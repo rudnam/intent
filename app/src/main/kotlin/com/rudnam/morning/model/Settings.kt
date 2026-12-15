@@ -13,6 +13,8 @@ data class Settings(
     val breakMinutes: Int = 5,
     /** The date (yyyy-MM-dd) whose alarm is skipped once, or null. */
     val skip: String? = null,
+    /** The versionCode "Later" was chosen for: its update isn't offered again, a newer one is. */
+    val updateLater: Int = 0,
 )
 
 object Schedule {

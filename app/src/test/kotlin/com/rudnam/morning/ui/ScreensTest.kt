@@ -64,8 +64,8 @@ class ScreensTest {
     }
 
     @Composable
-    private fun today(morning: Morning?, focus: FocusState = FocusState(), now: Long = t(15, 5, 2), issues: List<Issue> = emptyList()) =
-        TodayScreen(TodayState(today, morning, settings, focus, now, "Alarm 5:00", issues), TodayActions())
+    private fun today(morning: Morning?, focus: FocusState = FocusState(), now: Long = t(15, 5, 2), issues: List<Issue> = emptyList(), update: String? = null) =
+        TodayScreen(TodayState(today, morning, settings, focus, now, "Alarm 5:00", issues, update), TodayActions())
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0))) }
 
@@ -91,6 +91,10 @@ class ScreensTest {
     }
 
     @Test fun todayIssues() = shot("5-today-issues") { today(null, issues = listOf(Issue.ExactAlarms, Issue.FullScreen)) }
+
+    @Test fun todayUpdate() = shot("10-today-update") {
+        today(Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27), pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true))), now = t(15, 6, 2), update = "1.4")
+    }
 
     @Test fun log() = shot("6-log") {
         fun p(d: Int, h: Int, m: Int, done: Boolean = true) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, done)

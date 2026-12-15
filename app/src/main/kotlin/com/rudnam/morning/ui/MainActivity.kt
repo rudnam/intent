@@ -1,11 +1,13 @@
 package com.rudnam.morning.ui
 
 import android.Manifest
+import android.app.Activity
 import android.content.Intent
 import android.content.pm.PackageManager
 import android.os.Build
 import android.os.Bundle
 import androidx.activity.ComponentActivity
+import androidx.activity.compose.LocalActivity
 import androidx.activity.compose.setContent
 import androidx.activity.enableEdgeToEdge
 import androidx.activity.result.contract.ActivityResultContracts
@@ -38,6 +40,7 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
+import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
@@ -47,10 +50,12 @@ import com.rudnam.morning.R
 import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.alarm.RingService
 import com.rudnam.morning.focus.FocusService
+import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Schedule
 import com.rudnam.morning.model.Settings
+import com.rudnam.morning.update.Updates
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -119,9 +124,12 @@ private fun Main(app: MorningApp) {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             issues = Issue.check(app)
+            launch { app.updates.check() }
             Alarms.schedule(app, app.store.settingsNow())
         }
     }
+    val available by app.updates.available.collectAsStateWithLifecycle()
+    val activity = LocalActivity.current
 
     val today = Days.of(now)
     val zNow = ZonedDateTime.now()
@@ -173,8 +181,14 @@ private fun Main(app: MorningApp) {
                                 else "Next alarm ${Days.WEEKDAYS[Days.weekdayIndex(it.toLocalDate())]} ${Days.time(it.toInstant().toEpochMilli())}"
                             },
                             issues = issues,
+                            // Not during a pomodoro: the update restarts the app, which would end it.
+                            update = available
+                                ?.takeIf { it > settings.updateLater && focus.phase == Phase.Idle }
+                                ?.let(Updates::name),
                         ),
-                        todayActions(app, today) { tab = Tab.Settings.ordinal },
+                        todayActions(app, today, openSettings = { tab = Tab.Settings.ordinal }) {
+                            activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } }
+                        },
                     )
                     Tab.Log -> LogScreen(LogRows.build(mornings, today), today) { editing = it }
                     Tab.Settings -> SettingsScreen(
@@ -203,7 +217,12 @@ private fun Main(app: MorningApp) {
     }
 }
 
-private fun todayActions(app: MorningApp, today: LocalDate, openSettings: () -> Unit): TodayActions {
+/** Morning's Play Store page, for when Play's update screen has nothing to offer after all. */
+private fun Activity.openPlayPage() {
+    runCatching { startActivity(Intent(Intent.ACTION_VIEW, "https://play.google.com/store/apps/details?id=$packageName".toUri())) }
+}
+
+private fun todayActions(app: MorningApp, today: LocalDate, openSettings: () -> Unit, updateNow: () -> Unit): TodayActions {
     val day = today.toString()
     fun update(change: (com.rudnam.morning.model.Morning) -> com.rudnam.morning.model.Morning) =
         app.scope.launch { app.store.updateMorning(day, change) }
@@ -218,5 +237,10 @@ private fun todayActions(app: MorningApp, today: LocalDate, openSettings: () -> 
         stop = { FocusService.stop(app) },
         fix = { Issue.fix(app, it) },
         setLabel = openSettings,
+        updateNow = updateNow,
+        updateLater = {
+            val version = app.updates.available.value ?: 0
+            app.scope.launch { app.store.updateSettings { it.copy(updateLater = version) } }
+        },
     )
 }
