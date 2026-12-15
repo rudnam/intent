@@ -37,9 +37,9 @@ func New(d *sql.DB, site fs.FS, cfg Config) http.Handler {
 	return headers(mux)
 }
 
-// static serves the built site: files as they are (hashed ones cached for a
-// year), / the landing page, and every other address under /app/ the app,
-// which routes itself.
+// static serves the built site: files as they are (hashed ones and fonts
+// cached for a year), / the landing page, and every other address under /app/
+// the app, which routes itself.
 func static(site fs.FS) http.Handler {
 	files := http.FileServerFS(site)
 	return http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -48,6 +48,9 @@ func static(site fs.FS) http.Handler {
 			if _, err := fs.Stat(site, p); err == nil {
 				if strings.HasPrefix(p, "assets/") {
 					w.Header().Set("Cache-Control", "public, max-age=31536000, immutable")
+				} else if strings.HasPrefix(p, "fonts/") {
+					// Not hashed, but they never change: a new font gets a new name.
+					w.Header().Set("Cache-Control", "public, max-age=31536000")
 				}
 				files.ServeHTTP(w, r)
 				return

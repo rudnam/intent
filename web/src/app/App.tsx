@@ -44,13 +44,9 @@ export function App() {
 
   const go = useCallback((r: Route) => {
     const path = r === 'today' ? '/app/' : `/app/${r}`;
-    const change = () => {
-      history.pushState(null, '', path);
-      setRoute(r);
-    };
-    // A soft cross-fade between screens where the browser offers one.
-    if (document.startViewTransition && !matchMedia('(prefers-reduced-motion: reduce)').matches) document.startViewTransition(change);
-    else change();
+    // The header stays put; the new screen just fades in (.enter).
+    history.pushState(null, '', path);
+    setRoute(r);
   }, []);
 
   const apply = useCallback(

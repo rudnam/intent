@@ -17,11 +17,8 @@ button { cursor: pointer; }
 .boot { height: 100%; }
 
 /* Screens arrive by settling up a few pixels. */
-.enter { animation: enter .32s var(--settle) both; }
-@keyframes enter { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
-::view-transition-old(root) { animation: fade-out .12s ease both; }
-::view-transition-new(root) { animation: enter .28s var(--settle) both; }
-@keyframes fade-out { to { opacity: 0; } }
+.enter { animation: enter .2s ease-out both; }
+@keyframes enter { from { opacity: 0; } }
 
 .wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
 .top { border-bottom: 1px solid var(--line); }
@@ -41,6 +38,8 @@ button.primary:active, .buttons button:active, .chip:active { transform: scale(.
 .buttons { display: flex; gap: 12px; flex-wrap: wrap; }
 .buttons button { min-height: 48px; padding: 0 28px; border-radius: 999px; background: none; border: 1px solid var(--edge); font-size: 15px; font-weight: 600; transition: transform .2s var(--settle), border-color .2s; }
 .buttons button:hover { border-color: var(--dim); }
+.buttons button.primary { background: var(--accent); color: var(--on-accent); border-color: var(--accent); }
+.buttons button.primary:hover { border-color: var(--accent); filter: brightness(1.05); }
 
 /* Today */
 .today { padding-block: 40px; display: flex; flex-wrap: wrap; gap: 32px; align-items: flex-start; }
@@ -136,5 +135,5 @@ a.back:hover { color: var(--ink); }
   .wrap { padding-inline: 16px; }
 }
 @media (prefers-reduced-motion: reduce) {
-  *, ::view-transition-old(root), ::view-transition-new(root) { animation: none !important; transition: none !important; }
+  * { animation: none !important; transition: none !important; }
 }

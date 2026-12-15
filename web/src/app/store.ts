@@ -1,10 +1,12 @@
 // What the web app knows: the mornings, the shared settings and the running
 // pomodoro, kept in step with the server. Changes show at once and are sent
-// in the background; GET /api/sync brings in what the phone did.
+// in the background (kept in the outbox until the server has them, so nothing
+// is lost offline); GET /api/sync brings in what the phone did.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, DEFAULT_SETTINGS, IDLE, Unauthorized, type Focus, type Morning, type Settings } from './api.ts';
 import type { MorningWrite } from './timer.ts';
+import * as outbox from './outbox.ts';
 
 export type Data = {
   mornings: Record<string, Morning>;
@@ -35,6 +37,10 @@ export function useStore() {
   const [data, setData] = useState<Data>({ mornings: {}, settings: DEFAULT_SETTINGS, focus: IDLE });
   const [offline, setOffline] = useState(false);
   const rev = useRef(0);
+  const pending = useRef<outbox.Item[]>([]);
+  const flushing = useRef(false);
+  const owner = useRef('');
+
 
   const pull = useCallback(async () => {
     try {
@@ -44,8 +50,14 @@ export function useStore() {
       setData((d) => {
         const mornings = { ...d.mornings };
         for (const m of c.mornings) mornings[m.day] = m;
-        const settings = c.settings && c.settings.updatedAt >= d.settings.updatedAt ? c.settings : d.settings;
-        const focus = c.focus && c.focus.updatedAt >= d.focus.updatedAt ? c.focus : d.focus;
+        let settings = c.settings && c.settings.updatedAt >= d.settings.updatedAt ? c.settings : d.settings;
+        let focus = c.focus && c.focus.updatedAt >= d.focus.updatedAt ? c.focus : d.focus;
+        // What hasn't reached the server yet still shows.
+        for (const i of pending.current) {
+          if (i.kind === 'morning') mornings[i.body.day] = mergeLocal(mornings[i.body.day], i.body);
+          else if (i.kind === 'focus' && i.body.updatedAt >= focus.updatedAt) focus = i.body;
+          else if (i.kind === 'settings' && i.body.updatedAt >= settings.updatedAt) settings = i.body;
+        }
         return { mornings, settings, focus };
       });
     } catch (e) {
@@ -59,6 +71,8 @@ export function useStore() {
       .me()
       .then(async (me) => {
         setEmail(me.email);
+        owner.current = me.email;
+        pending.current = outbox.load(me.email);
         await pull();
         setStatus('ready');
       })
@@ -76,9 +90,47 @@ export function useStore() {
     };
   }, [status, pull]);
 
-  const send = useCallback((p: Promise<unknown>) => {
-    p.then(() => setOffline(false)).catch((e) => (e instanceof Unauthorized ? setStatus('signed-out') : setOffline(true)));
+  /** Sends the outbox in order; stops at the first failure and tries again later. */
+  const flush = useCallback(async () => {
+    if (flushing.current) return;
+    flushing.current = true;
+    try {
+      while (pending.current.length) {
+        const item = pending.current[0];
+        try {
+          if (item.kind === 'morning') await api.putMorning(item.body);
+          else if (item.kind === 'focus') await api.putFocus(item.body);
+          else await api.putSettings(item.body);
+        } catch (e) {
+          if (e instanceof Unauthorized) setStatus('signed-out');
+          else setOffline(true);
+          return;
+        }
+        pending.current = pending.current.slice(1);
+        outbox.save(owner.current, pending.current);
+        setOffline(false);
+      }
+    } finally {
+      flushing.current = false;
+    }
   }, []);
+
+  const send = useCallback(
+    (item: outbox.Item) => {
+      pending.current = outbox.add(pending.current, item);
+      outbox.save(owner.current, pending.current);
+      void flush();
+    },
+    [flush],
+  );
+
+  useEffect(() => {
+    if (status !== 'ready') return;
+    void flush();
+    const onOnline = () => void pull().then(flush);
+    window.addEventListener('online', onOnline);
+    return () => window.removeEventListener('online', onOnline);
+  }, [status, flush, pull]);
 
   const writeMornings = useCallback(
     (writes: MorningWrite[]) => {
@@ -88,7 +140,7 @@ export function useStore() {
         for (const w of writes) mornings[w.day] = mergeLocal(mornings[w.day], w);
         return { ...d, mornings };
       });
-      for (const w of writes) send(api.putMorning(w));
+      for (const w of writes) send({ kind: 'morning', body: w });
     },
     [send],
   );
@@ -96,7 +148,7 @@ export function useStore() {
   const setFocus = useCallback(
     (f: Focus) => {
       setData((d) => ({ ...d, focus: f }));
-      send(api.putFocus(f));
+      send({ kind: 'focus', body: f });
     },
     [send],
   );
@@ -105,7 +157,7 @@ export function useStore() {
     (change: Partial<Settings>) => {
       setData((d) => {
         const s = { ...d.settings, ...change, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, updatedAt: Date.now() };
-        send(api.putSettings(s));
+        send({ kind: 'settings', body: s });
         return { ...d, settings: s };
       });
     },
