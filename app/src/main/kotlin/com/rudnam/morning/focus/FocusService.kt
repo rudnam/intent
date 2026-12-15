@@ -19,6 +19,7 @@ import com.rudnam.morning.R
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Pomodoro
 import com.rudnam.morning.ui.MainActivity
+import com.rudnam.morning.walk.liveUpdate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
@@ -187,6 +188,7 @@ class FocusService : Service() {
             .setContentIntent(open)
             .addAction(if (s.paused) action("Resume", RESUME, 21) else action("Pause", PAUSE, 22))
             .addAction(action("Stop", STOP, 23))
+            .liveUpdate(chip = if (s.paused) "Paused" else null) // the countdown in the status bar
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)

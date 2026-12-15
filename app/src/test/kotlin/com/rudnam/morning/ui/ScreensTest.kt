@@ -112,7 +112,25 @@ class ScreensTest {
 
     @Test fun settings() = shot("7-settings") { SettingsScreen(settings, next = "We 16 Dec, 5:00", skipping = null, a = SettingsActions()) }
 
-    @Test fun alarm() = shot("8-alarm") { AlarmScreen({ t(15, 5, 0) }) {} }
+    /** The alarm once the sun is up. */
+    @Test fun alarm() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { MorningTheme { AlarmScreen({ t(15, 5, 0) }) {} } }
+        compose.mainClock.advanceTimeBy(SUNRISE_MS + 2_000L)
+        captureScreenRoboImage("build/outputs/roborazzi/8-alarm.png")
+    }
+
+    /** The sunrise frame by frame, for checking the animation: build/outputs/roborazzi/sunrise. */
+    @Test fun sunrise() {
+        compose.mainClock.autoAdvance = false
+        compose.setContent { MorningTheme { AlarmScreen({ t(15, 5, 0) }) {} } }
+        var at = 0L
+        for ((i, ms) in listOf(0L, 400L, 900L, 1_600L, 2_500L, 3_500L, 4_600L, 5_800L, 7_000L, 8_500L, 10_000L, 11_600L).withIndex()) {
+            compose.mainClock.advanceTimeBy(ms - at)
+            at = ms
+            captureScreenRoboImage("build/outputs/roborazzi/sunrise/%02d.png".format(i))
+        }
+    }
 
     @Test fun icon() = shot("9-icon") {
         @Composable fun Icon(size: Int, shape: androidx.compose.ui.graphics.Shape) = Box(Modifier.size(size.dp).clip(shape)) {

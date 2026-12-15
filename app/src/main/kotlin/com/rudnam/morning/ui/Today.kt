@@ -83,11 +83,11 @@ class TodayActions(
 fun TodayScreen(s: TodayState, a: TodayActions) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
+        verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 4.dp), verticalAlignment = Alignment.Bottom) {
+        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(Days.label(s.today), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            s.alarm?.let { Text(it, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim) }
+            s.alarm?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Dim) }
         }
         for (issue in Issue.entries) {
             AnimatedVisibility(issue in s.issues, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
@@ -113,7 +113,7 @@ private fun UpdateCard(version: String, onUpdate: () -> Unit, onLater: () -> Uni
         Text("Morning $version is ready", style = MaterialTheme.typography.titleMedium)
         Text(
             "Play installs it and opens Morning again. Your alarms stay set.",
-            style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp),
+            style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp),
         )
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             SideButton("Update", Modifier.weight(1f), onUpdate) // the morning keeps the orange
@@ -127,7 +127,7 @@ private fun UpdateCard(version: String, onUpdate: () -> Unit, onLater: () -> Uni
 private fun IssueCard(issue: Issue, onFix: () -> Unit) {
     Panel(Modifier.border(BorderStroke(1.dp, Palette.Accent.copy(alpha = 0.6f)), MaterialTheme.shapes.large)) {
         Text(issue.title, style = MaterialTheme.typography.titleMedium)
-        Text(issue.text, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
+        Text(issue.text, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
         Text(
             "Open settings",
             style = MaterialTheme.typography.labelLarge, color = Palette.Accent,
@@ -170,16 +170,16 @@ private fun WalkCard(s: TodayState, a: TodayActions) {
                         val start = m!!.walkStart!!
                         Text(
                             "Since ${Days.time(start)} · ${minutes(s.now - start)}",
-                            style = MaterialTheme.typography.bodyMedium, color = Palette.Dim,
+                            style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
                         )
                         MainButton("Done", Modifier.fillMaxWidth().padding(top = 12.dp), a.walkDone)
                     }
                     Walk.Done -> Text(
                         "${Days.time(m!!.walkStart!!)} – ${Days.time(m.walkEnd!!)} · ${minutes(m.walkEnd - m.walkStart)}",
-                        style = MaterialTheme.typography.bodyMedium, color = Palette.Dim,
+                        style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
                     )
                     Walk.Skipped -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("No walk today", style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.weight(1f))
+                        Text("No walk today", style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.weight(1f))
                         QuietButton("Undo", onClick = a.walkUndo)
                     }
                 }
@@ -208,16 +208,16 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
                 else -> ""
             }
             AnimatedContent(tag, transitionSpec = stateChange(), label = "focusTag") { t ->
-                if (t.isNotEmpty()) Tag(t, if (t.endsWith("today")) Palette.Done else Palette.Dim)
+                Text(t, style = MaterialTheme.typography.bodySmall, color = if (t.endsWith("today")) Palette.Done else Palette.Dim)
             }
         }
         val label = s.settings.label
         if (label.isNotBlank()) {
-            Text(label, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
+            Text(label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
         } else {
             Text(
                 "Set what you're focusing on",
-                style = MaterialTheme.typography.bodyMedium, color = Palette.Accent,
+                style = MaterialTheme.typography.bodySmall, color = Palette.Accent,
                 modifier = Modifier.padding(top = 2.dp).clickable(onClick = a.setLabel),
             )
         }
@@ -226,25 +226,27 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
             FocusService.clock(left),
             style = MaterialTheme.typography.displayLarge,
             color = if (running) Palette.Ink else Palette.Faint,
-            modifier = Modifier.padding(top = 10.dp),
+            modifier = Modifier.padding(top = 6.dp),
         )
         AnimatedVisibility(running, enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically()) {
             Column {
                 val fraction = if (f.length > 0) 1f - left.toFloat() / f.length else 0f
                 Progress(fraction, if (f.phase == Phase.Break) Palette.Done else Palette.Accent, Modifier.padding(top = 10.dp))
                 Row(Modifier.fillMaxWidth().padding(top = 6.dp)) {
-                    Text("Started ${Days.time(f.startedAt)}", style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.weight(1f))
-                    if (!f.paused) Text("Ends ${Days.time(f.endsAt)}", style = MaterialTheme.typography.bodySmall, color = Palette.Dim)
-                    else Text("Paused", style = MaterialTheme.typography.bodySmall, color = Palette.Accent)
+                    Text("Started ${Days.time(f.startedAt)}", style = MaterialTheme.typography.labelSmall, color = Palette.Dim, modifier = Modifier.weight(1f))
+                    if (!f.paused) Text("Ends ${Days.time(f.endsAt)}", style = MaterialTheme.typography.labelSmall, color = Palette.Dim)
+                    else Text("Paused", style = MaterialTheme.typography.labelSmall, color = Palette.Accent)
                 }
             }
         }
         AnimatedContent(running to f.paused, transitionSpec = stateChange(), label = "focusButtons") { (on, paused) ->
-            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                 if (!on) {
-                    MainButton(if (finished > 0) "Start another" else "Start", Modifier.weight(1f), a.focusStart)
+                    // Orange once the walk is behind you: then it's the next thing to do.
+                    val next = finished == 0 && walkOf(s.morning).let { it == Walk.Done || it == Walk.Skipped }
+                    ActionButton(if (finished > 0) "Start another" else "Start", next, Modifier.weight(1f), a.focusStart)
                 } else {
-                    if (paused) MainButton("Resume", Modifier.weight(1f), a.resume) else SideButton("Pause", Modifier.weight(1f), a.pause)
+                    SideButton(if (paused) "Resume" else "Pause", Modifier.weight(1f), if (paused) a.resume else a.pause)
                     SideButton("Stop", Modifier.weight(1f), a.stop)
                 }
             }

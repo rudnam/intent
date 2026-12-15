@@ -29,6 +29,7 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Days
@@ -71,7 +72,7 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, onTap: (LocalDate) -> Unit) 
             when (item) {
                 is LogItem.Month -> Text(
                     item.name, style = MaterialTheme.typography.headlineSmall,
-                    modifier = Modifier.animateItem().padding(top = 12.dp, bottom = 6.dp),
+                    modifier = Modifier.animateItem().padding(top = 8.dp, bottom = 6.dp),
                 )
                 is LogItem.Day -> DayRow(item.row, Modifier.animateItem()) { onTap(item.row.date) }
             }
@@ -82,15 +83,15 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, onTap: (LocalDate) -> Unit) 
 @Composable
 private fun DayRow(r: LogRow, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(vertical = 11.dp)) {
+        Row(Modifier.padding(vertical = 10.dp)) {
             Text(
                 "${Days.WEEKDAYS[Days.weekdayIndex(r.date)]} ${r.date.dayOfMonth}",
-                style = MaterialTheme.typography.titleMedium, modifier = Modifier.width(64.dp),
+                style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(56.dp),
             )
-            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(2.dp)) {
-                if (r.walk.isNotEmpty()) Text(r.walk, style = MaterialTheme.typography.bodyMedium, color = if (r.walk == "—") Palette.Faint else Palette.Ink)
-                if (r.focus.isNotEmpty()) Text(r.focus, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim)
-                r.label?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Accent) }
+            Column(Modifier.weight(1f), verticalArrangement = Arrangement.spacedBy(1.dp)) {
+                if (r.walk.isNotEmpty()) Text(r.walk, style = MaterialTheme.typography.bodySmall, color = if (r.walk == "—") Palette.Faint else Color(0xFFC4CFD4))
+                if (r.focus.isNotEmpty()) Text(r.focus, style = MaterialTheme.typography.bodySmall, color = Palette.Dim)
+                r.label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Accent) }
             }
         }
         HorizontalDivider(color = Palette.Line)

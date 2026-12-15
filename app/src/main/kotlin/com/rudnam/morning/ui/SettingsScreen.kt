@@ -5,20 +5,20 @@ import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
-import androidx.compose.material3.Switch
-import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -28,8 +28,14 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.graphics.PathEffect
+import androidx.compose.ui.graphics.drawscope.Stroke
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Settings
@@ -42,113 +48,150 @@ class SettingsActions(
     val skipNext: (Boolean) -> Unit = {},
 )
 
+private enum class Editing { Label, Pomodoro }
+
 /**
- * [next]: "We 17 Dec, 5:00", or null when no alarm is set.
+ * The week's alarms as seven tiles, then one row per setting: what it is, and what it's set to.
+ * A tap opens the one thing to change. [next]: "We 17 Dec, 5:00", or null when no alarm is set.
  * [skipping]: the date the next alarm is skipped on, as shown ("We 17 Dec"), or null.
  */
 @Composable
 fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsActions) {
-    var editing by remember { mutableStateOf<Int?>(null) }
-    Column(
-        Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(14.dp),
-    ) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp, bottom = 4.dp))
+    var day by remember { mutableStateOf<Int?>(null) }
+    var editing by remember { mutableStateOf<Editing?>(null) }
+    Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
+        Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
 
-        Panel {
-            SectionLabel("Alarm")
-            Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
-                s.alarms.forEachIndexed { i, m ->
-                    DayTile(Days.WEEKDAYS[i], m, Modifier.weight(1f)) { editing = i }
-                }
-            }
-            Text(
-                next?.let { "Next: $it" } ?: "No alarm set",
-                style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 12.dp),
-            )
-            Row(Modifier.fillMaxWidth().padding(top = 8.dp), verticalAlignment = Alignment.CenterVertically) {
-                Column(Modifier.weight(1f)) {
-                    Text("Skip the next alarm", style = MaterialTheme.typography.bodyLarge)
-                    Text(
-                        skipping?.let { "Off on $it, back on after" } ?: "For a holiday, travel or a sick day",
-                        style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
-                    )
-                }
-                Switch(
-                    skipping != null, onCheckedChange = a.skipNext,
-                    colors = SwitchDefaults.colors(checkedTrackColor = Palette.Accent, checkedThumbColor = Palette.OnAccent),
-                )
-            }
+        SectionLabel("Alarm")
+        Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
+            s.alarms.forEachIndexed { i, m -> DayTile(Days.WEEKDAYS[i], m, Modifier.weight(1f)) { day = i } }
         }
+        Text(
+            next?.let { "Next: $it" } ?: "No alarm set",
+            style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
+        )
 
-        Panel {
-            SectionLabel("Focus")
-            var label by remember { mutableStateOf(s.label) }
-            OutlinedTextField(
-                value = label,
-                onValueChange = { label = it; a.label(it.trim()) },
-                placeholder = { Text("What you're working on, e.g. Full Stack Open") },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth(),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, unfocusedBorderColor = Palette.Line),
-                shape = MaterialTheme.shapes.medium,
-            )
-            Text("Pomodoro", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 16.dp, bottom = 6.dp))
-            Choices(listOf(25, 30, 45, 50), s.focusMinutes, a.focusMinutes)
-            Text("Break", style = MaterialTheme.typography.bodyLarge, modifier = Modifier.padding(top = 12.dp, bottom = 6.dp))
-            Choices(listOf(5, 10, 15), s.breakMinutes, a.breakMinutes)
+        ListRow("Skip the next alarm", onClick = { a.skipNext(skipping == null) }) {
+            Value(skipping?.let { "Off on $it" } ?: "No", on = skipping != null)
         }
-
-        Panel {
-            SectionLabel("Alarm sound")
-            Text(
-                "Your phone's default alarm sound, rising from quiet over 30 seconds, with vibration. Change the sound in Settings › Sound & vibration.",
-                style = MaterialTheme.typography.bodyMedium, color = Palette.Dim,
-            )
+        ListRow("Focus on", onClick = { editing = Editing.Label }) {
+            Value(s.label.ifBlank { "Set" }, on = s.label.isBlank())
         }
+        ListRow("Pomodoro", onClick = { editing = Editing.Pomodoro }) {
+            Value("${s.focusMinutes} min · ${s.breakMinutes} min break")
+        }
+        ListRow("Alarm sound") { Value("Phone's alarm, rising") }
+        Text(
+            "Rises from quiet over 30 seconds, with vibration. Change the sound in your phone's Settings › Sound & vibration.",
+            style = MaterialTheme.typography.bodySmall, color = Palette.Faint, modifier = Modifier.padding(top = 10.dp),
+        )
     }
-    editing?.let { i ->
+
+    day?.let { i ->
         PickTime(
             title = "${Days.WEEKDAYS[i]} alarm",
             initial = s.alarms[i] ?: (5 * 60),
-            onPick = { a.alarm(i, it); editing = null },
-            onDismiss = { editing = null },
+            onPick = { a.alarm(i, it); day = null },
+            onDismiss = { day = null },
             offLabel = "Off",
         )
     }
-}
-
-@Composable
-private fun DayTile(day: String, minutes: Int?, modifier: Modifier, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (minutes != null) Palette.CardHigh else Palette.Card, Motion.enter(), label = "tile")
-    Column(
-        modifier.clip(MaterialTheme.shapes.small).background(bg).clickable(onClick = onClick).padding(vertical = 10.dp),
-        horizontalAlignment = Alignment.CenterHorizontally,
-    ) {
-        Text(day, style = MaterialTheme.typography.labelLarge, color = if (minutes != null) Palette.Ink else Palette.Faint)
-        Text(
-            minutes?.let { Days.minutes(it) } ?: "Off",
-            style = MaterialTheme.typography.bodySmall, color = if (minutes != null) Palette.Dim else Palette.Faint,
-        )
+    when (editing) {
+        Editing.Label -> EditLabel(s.label, onSave = { a.label(it); editing = null }, onDismiss = { editing = null })
+        Editing.Pomodoro -> EditPomodoro(s, a) { editing = null }
+        null -> {}
     }
 }
 
 @Composable
-private fun Choices(options: List<Int>, selected: Int, onPick: (Int) -> Unit) {
-    // A segmented control: the choices share the row, and the highlight fades from one to the next.
-    Row(
-        Modifier.fillMaxWidth().clip(CircleShape).background(Palette.Ground).padding(4.dp),
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+private fun Value(text: String, on: Boolean = false) {
+    Text(
+        text, style = MaterialTheme.typography.bodyMedium, color = if (on) Palette.Accent else Palette.Ink,
+        maxLines = 1, overflow = TextOverflow.Ellipsis,
+    )
+}
+
+/** A weekday: its time on a card, or a dashed outline when it has no alarm. */
+@Composable
+private fun DayTile(day: String, minutes: Int?, modifier: Modifier, onClick: () -> Unit) {
+    val on = minutes != null
+    val bg by animateColorAsState(if (on) Palette.Card else Palette.Ground, Motion.enter(), label = "tile")
+    Column(
+        modifier
+            .clip(MaterialTheme.shapes.small)
+            .background(bg)
+            .drawBehind {
+                if (!on) drawRoundRect(
+                    Palette.Edge, cornerRadius = CornerRadius(12.dp.toPx()),
+                    style = Stroke(1.dp.toPx(), pathEffect = PathEffect.dashPathEffect(floatArrayOf(4.dp.toPx(), 3.dp.toPx()))),
+                )
+            }
+            .clickable(onClick = onClick)
+            .padding(vertical = 10.dp),
+        horizontalAlignment = Alignment.CenterHorizontally,
     ) {
+        Text(day, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = if (on) Palette.Ink else Palette.Faint)
+        Text(minutes?.let { Days.minutes(it) } ?: "Off", style = MaterialTheme.typography.labelSmall, color = if (on) Palette.Dim else Palette.Faint)
+    }
+}
+
+@Composable
+private fun EditLabel(initial: String, onSave: (String) -> Unit, onDismiss: () -> Unit) {
+    var label by remember { mutableStateOf(initial) }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.CardHigh,
+        title = { Text("Focus on") },
+        text = {
+            OutlinedTextField(
+                value = label,
+                onValueChange = { label = it },
+                placeholder = { Text("e.g. Full Stack Open") },
+                singleLine = true,
+                modifier = Modifier.fillMaxWidth(),
+                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                keyboardActions = KeyboardActions(onDone = { onSave(label.trim()) }),
+                colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, unfocusedBorderColor = Palette.Edge),
+                shape = MaterialTheme.shapes.small,
+            )
+        },
+        confirmButton = { QuietButton("Save", Palette.Accent) { onSave(label.trim()) } },
+        dismissButton = { QuietButton("Cancel", onClick = onDismiss) },
+    )
+}
+
+@Composable
+private fun EditPomodoro(s: Settings, a: SettingsActions, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.CardHigh,
+        title = { Text("Pomodoro") },
+        text = {
+            Column {
+                SectionLabel("Focus, minutes")
+                Choices(listOf(25, 30, 45, 50), s.focusMinutes, a.focusMinutes)
+                SectionLabel("Break, minutes", Modifier.padding(top = 16.dp))
+                Choices(listOf(5, 10, 15), s.breakMinutes, a.breakMinutes)
+            }
+        },
+        confirmButton = { QuietButton("Done", Palette.Accent, onDismiss) },
+    )
+}
+
+/** Small outlined choices; the chosen one is filled in quietly, not in orange. */
+@Composable
+private fun Choices(options: List<Int>, selected: Int, onPick: (Int) -> Unit) {
+    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (o in options) {
             val on = o == selected
-            val bg by animateColorAsState(if (on) Palette.Accent else Palette.Ground, Motion.enter(), label = "choice")
-            val fg by animateColorAsState(if (on) Palette.OnAccent else Palette.Ink, Motion.enter(), label = "choiceText")
+            val bg by animateColorAsState(if (on) Palette.Ink else Palette.CardHigh, Motion.enter(), label = "choice")
+            val fg by animateColorAsState(if (on) Palette.Ground else Palette.Ink, Motion.enter(), label = "choiceText")
             Box(
-                Modifier.weight(1f).clip(CircleShape).background(bg).clickable { onPick(o) }.padding(vertical = 10.dp),
+                Modifier.weight(1f).clip(CircleShape).background(bg)
+                    .drawBehind { if (!on) drawRoundRect(Palette.Edge, cornerRadius = CornerRadius(size.height / 2), style = Stroke(1.dp.toPx())) }
+                    .clickable { onPick(o) }.padding(vertical = 9.dp),
                 contentAlignment = Alignment.Center,
-            ) { Text("$o min", style = MaterialTheme.typography.labelLarge, color = fg) }
+            ) { Text("$o", style = MaterialTheme.typography.labelLarge, color = fg) }
         }
     }
 }

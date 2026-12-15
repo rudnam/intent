@@ -10,7 +10,15 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
+import androidx.compose.foundation.layout.navigationBarsPadding
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.material3.HorizontalDivider
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.semantics.Role
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.interaction.collectIsPressedAsState
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -50,7 +58,7 @@ fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> 
             .clip(MaterialTheme.shapes.large)
             .background(Palette.Card)
             .animateContentSize(Motion.soft())
-            .padding(horizontal = 18.dp, vertical = 16.dp),
+            .padding(horizontal = 16.dp, vertical = 14.dp),
         content = content,
     )
 }
@@ -74,7 +82,7 @@ fun MainButton(
     val source = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 50.dp).then(pressScale(source)),
+        modifier = modifier.heightIn(min = 46.dp).then(pressScale(source)),
         interactionSource = source,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = textColor),
@@ -82,18 +90,25 @@ fun MainButton(
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
 
+/** The outlined button: everything that isn't the one thing to do next. */
 @Composable
 fun SideButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 50.dp).then(pressScale(source)),
+        modifier = modifier.heightIn(min = 46.dp).then(pressScale(source)),
         interactionSource = source,
         shape = CircleShape,
-        border = BorderStroke(1.dp, Color(0xFF33434B)),
+        border = BorderStroke(1.dp, Palette.Edge),
         colors = ButtonDefaults.outlinedButtonColors(contentColor = Palette.Ink),
+        contentPadding = PaddingValues(horizontal = 22.dp),
     ) { Text(text, style = MaterialTheme.typography.labelLarge) }
 }
+
+/** Orange when it's the next thing to do, outlined otherwise. */
+@Composable
+fun ActionButton(text: String, next: Boolean, modifier: Modifier = Modifier, onClick: () -> Unit) =
+    if (next) MainButton(text, modifier, onClick) else SideButton(text, modifier, onClick)
 
 @Composable
 fun QuietButton(text: String, color: Color = Palette.Dim, onClick: () -> Unit) {
@@ -102,18 +117,56 @@ fun QuietButton(text: String, color: Color = Palette.Dim, onClick: () -> Unit) {
     }
 }
 
-/** A small rounded label: "Done", "Pomodoro 2". */
+/** A small outlined label: "Done", "Pomodoro 2". */
 @Composable
 fun Tag(text: String, color: Color = Palette.Dim) {
     Text(
         text,
-        style = MaterialTheme.typography.labelMedium,
+        style = MaterialTheme.typography.labelSmall,
         color = color,
         modifier = Modifier
-            .clip(CircleShape)
-            .background(color.copy(alpha = 0.12f))
-            .padding(horizontal = 10.dp, vertical = 4.dp),
+            .border(1.dp, if (color == Palette.Dim) Palette.Edge else color.copy(alpha = 0.35f), CircleShape)
+            .padding(horizontal = 9.dp, vertical = 2.dp),
     )
+}
+
+/** A settings row: what it is on the left, dim; its value on the right; a hairline under it. */
+@Composable
+fun ListRow(name: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, value: @Composable () -> Unit) {
+    Column(modifier.fillMaxWidth()) {
+        Row(
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 14.dp),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            Text(name, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(end = 16.dp))
+            Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { value() }
+        }
+        HorizontalDivider(color = Palette.Line)
+    }
+}
+
+/** The tabs: three words over a hairline, the current one in bold. */
+@Composable
+fun Tabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
+    Column(Modifier.fillMaxWidth().background(Palette.Ground).navigationBarsPadding()) {
+        HorizontalDivider(color = Palette.Line)
+        Row(Modifier.fillMaxWidth()) {
+            titles.forEachIndexed { i, title ->
+                val on = i == selected
+                val color by animateColorAsState(if (on) Palette.Ink else Palette.Faint, Motion.enter(), label = "tab")
+                Box(
+                    Modifier.weight(1f).heightIn(min = 52.dp)
+                        .selectable(on, role = Role.Tab, onClick = { onSelect(i) }),
+                    contentAlignment = Alignment.Center,
+                ) {
+                    Text(
+                        title, color = color,
+                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                    )
+                }
+            }
+        }
+    }
 }
 
 /** Text whose characters roll when they change, like a departure board: digits of a countdown slide down into place. */
@@ -141,15 +194,16 @@ fun Progress(fraction: Float, color: Color, modifier: Modifier = Modifier) {
     Box(
         modifier
             .fillMaxWidth()
-            .height(5.dp)
-            .clip(RoundedCornerShape(3.dp))
-            .background(Palette.Line),
+            .height(4.dp)
+            .clip(RoundedCornerShape(2.dp))
+            .background(Color(0xFF26343B)),
     ) {
-        Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(c))
+        Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(c))
     }
 }
 
+/** A small dim heading over a group: "Alarm". */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.labelLarge, color = Palette.Dim, modifier = modifier.padding(bottom = 8.dp))
+    Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(bottom = 8.dp))
 }

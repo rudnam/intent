@@ -42,12 +42,14 @@ class MorningApp : Application() {
         }
         val focus = NotificationChannel(FOCUS_CHANNEL, "Focus timer", NotificationManager.IMPORTANCE_LOW)
         val chime = NotificationChannel(CHIME_CHANNEL, "End of a pomodoro or break", NotificationManager.IMPORTANCE_HIGH)
-        nm.createNotificationChannels(listOf(alarm, focus, chime))
+        val walk = NotificationChannel(WALK_CHANNEL, "Walk", NotificationManager.IMPORTANCE_LOW)
+        nm.createNotificationChannels(listOf(alarm, focus, chime, walk))
     }
 
     companion object {
         const val ALARM_CHANNEL = "alarm"
         const val FOCUS_CHANNEL = "focus"
         const val CHIME_CHANNEL = "chime"
+        const val WALK_CHANNEL = "walk"
     }
 }

@@ -20,13 +20,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.material3.Icon
-import androidx.compose.material3.NavigationBar
-import androidx.compose.material3.NavigationBarItem
-import androidx.compose.material3.NavigationBarItemDefaults
 import androidx.compose.material3.Scaffold
-import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
@@ -37,8 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.core.net.toUri
 import androidx.lifecycle.Lifecycle
@@ -46,7 +38,6 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.rudnam.morning.MorningApp
-import com.rudnam.morning.R
 import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.alarm.RingService
 import com.rudnam.morning.focus.FocusService
@@ -56,6 +47,7 @@ import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Schedule
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.update.Updates
+import com.rudnam.morning.walk.WalkNotice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -91,11 +83,7 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val title: String, val icon: Int) {
-    Today("Today", R.drawable.ic_tab_today),
-    Log("Log", R.drawable.ic_tab_log),
-    Settings("Settings", R.drawable.ic_tab_settings),
-}
+private enum class Tab(val title: String) { Today("Today"), Log("Log"), Settings("Settings") }
 
 /** The settings with one weekday's alarm changed, and the alarm set again. */
 private fun MorningApp.saveSettings(change: (Settings) -> Settings) {
@@ -137,25 +125,7 @@ private fun Main(app: MorningApp) {
 
     Scaffold(
         containerColor = Palette.Ground,
-        bottomBar = {
-            NavigationBar(containerColor = Palette.Ground, tonalElevation = 0.dp) {
-                Tab.entries.forEachIndexed { i, t ->
-                    NavigationBarItem(
-                        selected = tab == i,
-                        onClick = { tab = i },
-                        icon = { Icon(painterResource(t.icon), null, Modifier.size(24.dp)) },
-                        label = { Text(t.title) },
-                        colors = NavigationBarItemDefaults.colors(
-                            selectedIconColor = Palette.Accent,
-                            selectedTextColor = Palette.Ink,
-                            indicatorColor = Palette.Accent.copy(alpha = 0.14f),
-                            unselectedIconColor = Palette.Dim,
-                            unselectedTextColor = Palette.Dim,
-                        ),
-                    )
-                }
-            }
-        },
+        bottomBar = { Tabs(Tab.entries.map { it.title }, tab) { tab = it } },
     ) { pad ->
         Box(Modifier.fillMaxSize().padding(pad)) {
             AnimatedContent(
@@ -227,9 +197,13 @@ private fun todayActions(app: MorningApp, today: LocalDate, openSettings: () -> 
     fun update(change: (com.rudnam.morning.model.Morning) -> com.rudnam.morning.model.Morning) =
         app.scope.launch { app.store.updateMorning(day, change) }
     return TodayActions(
-        walkStart = { val t = System.currentTimeMillis(); update { it.copy(walkStart = t, walkEnd = null, walkSkipped = false) } },
-        walkDone = { val t = System.currentTimeMillis(); update { it.copy(walkEnd = t) } },
-        walkSkip = { update { it.copy(walkSkipped = true, walkStart = null, walkEnd = null) } },
+        walkStart = {
+            val t = System.currentTimeMillis()
+            update { it.copy(walkStart = t, walkEnd = null, walkSkipped = false) }
+            WalkNotice.show(app, day, t)
+        },
+        walkDone = { val t = System.currentTimeMillis(); update { it.copy(walkEnd = t) }; WalkNotice.hide(app) },
+        walkSkip = { update { it.copy(walkSkipped = true, walkStart = null, walkEnd = null) }; WalkNotice.hide(app) },
         walkUndo = { update { it.copy(walkSkipped = false) } },
         focusStart = { FocusService.start(app) },
         pause = { FocusService.pause(app) },

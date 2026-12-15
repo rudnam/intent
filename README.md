@@ -6,12 +6,15 @@ no streaks.
 
 - **Alarm:** a time for each weekday (or off). No snooze. It rings as an alarm
   (through silent mode and Do Not Disturb), rising from quiet over 30 seconds, and
-  opens over the lock screen. "Skip the next alarm" skips one day and turns
-  itself back off.
-- **Walk:** Start and Done stamp the times; Skip today for rain.
+  opens over the lock screen as a ten-second sunrise: stars fade as the sky warms
+  through the blue hour and the sun comes up. "Skip the next alarm" skips one day
+  and turns itself back off.
+- **Walk:** Start and Done stamp the times; Skip today for rain. While it lasts, a
+  notification counts up, with Done on it (a Live Update on Android 16).
 - **Focus:** 25/5 pomodoros (lengths in Settings) that repeat until Stop, with a
   chime at the end of each focus and break. One pomodoro is the floor. They're
-  labelled with what you're working on, e.g. "Full Stack Open".
+  labelled with what you're working on, e.g. "Full Stack Open". On Android 16 the
+  countdown is a Live Update: a chip in the status bar, as Maps shows a route.
 - **Log:** one row per morning, newest first. A day with nothing shows a dash.
   Tap a row to fix its walk.
 - **Updates:** when Play has a newer version, a card under the morning offers it
