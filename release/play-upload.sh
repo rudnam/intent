@@ -44,7 +44,15 @@ federated=$(call -X POST https://sts.googleapis.com/v1/token \
   --data-urlencode scope=https://www.googleapis.com/auth/cloud-platform \
   --data-urlencode requested_token_type=urn:ietf:params:oauth:token-type:access_token \
   --data-urlencode subject_token_type=urn:ietf:params:oauth:token-type:jwt \
-  --data-urlencode "subject_token=$oidc" | jq -r .access_token)
+  --data-urlencode "subject_token=$oidc" | jq -r .access_token) || {
+  # Google refused GitHub's token: show the claims its attribute condition
+  # checks (none of them secret; the token itself is never printed).
+  p=${oidc#*.}; p=${p%%.*}; p=$(tr '_-' '/+' <<<"$p")
+  while (( ${#p} % 4 )); do p+='='; done
+  echo "::error::GitHub's token: $(base64 -d <<<"$p" 2>/dev/null |
+    jq -c '{environment, ref, event_name, repository, repository_id, job_workflow_ref}')" >&2
+  exit 1
+}
 echo "::add-mask::$federated"
 token=$(call -X POST -H "Authorization: Bearer $federated" -H 'Content-Type: application/json' \
   -d '{"scope":["https://www.googleapis.com/auth/androidpublisher"],"lifetime":"900s"}' \
