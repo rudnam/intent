@@ -104,7 +104,7 @@ class Sync(private val app: MorningApp) {
             call("PUT", "/api/settings", json.encodeToString(shared(s)))
             app.store.settingsSent(s.updatedAt)
         }
-        val c = json.decodeFromString<Changes>(call("GET", "/api/sync?after=${p.rev}"))
+        val c = json.decodeFromString<Changes>(call("GET", "/api/sync?after=${p.rev}&tz=${java.net.URLEncoder.encode(ZoneId.systemDefault().id, "UTF-8")}"))
         app.store.received(
             c.rev, c.mornings,
             c.settings?.let { Settings(label = it.label, focusMinutes = it.focusMinutes, breakMinutes = it.breakMinutes, updatedAt = it.updatedAt) },

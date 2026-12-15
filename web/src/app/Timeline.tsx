@@ -1,15 +1,19 @@
 import type { Morning } from './api.ts';
-import { minuteOfDay } from './days.ts';
+import { clock, minuteOfDay } from './days.ts';
 
 /** A morning as a bar from 5:00 to 7:30: the walk in green, pomodoros in orange. */
 export const FROM = 5 * 60;
 export const SPAN = 150;
 
 export function Timeline({ m }: { m?: Morning }) {
-  const bars: { from: number; to: number; kind: string }[] = [];
-  if (m?.walkStart && m.walkEnd) bars.push({ from: minuteOfDay(m.walkStart), to: minuteOfDay(m.walkEnd), kind: 'walk' });
+  // tip is what hovering a bar says.
+  const bars: { from: number; to: number; kind: string; tip: string }[] = [];
+  if (m?.walkStart && m.walkEnd) {
+    bars.push({ from: minuteOfDay(m.walkStart), to: minuteOfDay(m.walkEnd), kind: 'walk', tip: `Walk ${clock(m.walkStart)}–${clock(m.walkEnd)}` });
+  }
+  let n = 0;
   for (const p of m?.pomodoros ?? []) {
-    if (p.end) bars.push({ from: minuteOfDay(p.start), to: minuteOfDay(p.end), kind: p.done ? 'pom' : 'pom stopped' });
+    if (p.end && p.done) bars.push({ from: minuteOfDay(p.start), to: minuteOfDay(p.end), kind: 'pom', tip: `Pomodoro ${++n} · ${clock(p.start)}–${clock(p.end)}` });
   }
   return (
     <div className="track" aria-hidden="true">
@@ -17,7 +21,7 @@ export function Timeline({ m }: { m?: Morning }) {
         const left = Math.max(0, (b.from - FROM) / SPAN);
         const right = Math.min(1, (b.to - FROM) / SPAN);
         if (right <= 0 || left >= 1) return null;
-        return <i key={i} className={b.kind} style={{ left: `${left * 100}%`, width: `${Math.max(0.6, (right - left) * 100)}%` }} />;
+        return <i key={i} className={b.kind} data-tip={b.tip} style={{ left: `${left * 100}%`, width: `${Math.max(0.6, (right - left) * 100)}%` }} />;
       })}
     </div>
   );

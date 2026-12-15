@@ -46,9 +46,10 @@ class LogRowsTest {
         assertEquals("", rows[0].walk)
     }
 
-    @Test fun aStoppedPomodoroIsNotFinished() {
+    @Test fun aStoppedPomodoroIsNotShown() {
         val rows = LogRows.build(listOf(Morning("2026-12-15", pomodoros = pomos(15, 5 to 0, done = false))), LocalDate.of(2026, 12, 15), zone)
-        assertEquals("Focus 5:00–5:25 · not finished", rows[0].focus)
+        assertEquals("", rows[0].focus)
+        assertEquals(emptyList<Span>(), rows[0].spans)
     }
 
     @Test fun noMorningsNoRows() = assertEquals(0, LogRows.build(emptyList(), LocalDate.of(2026, 12, 15), zone).size)
