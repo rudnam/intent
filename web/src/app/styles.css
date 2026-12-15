@@ -119,10 +119,9 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .log .month h1 { margin: 0; }
 a.back { color: var(--dim); text-decoration: none; font-size: 15px; font-weight: 500; min-height: 44px; display: inline-flex; align-items: center; transition: color .2s; }
 a.back:hover { color: var(--ink); }
-a.pill { display: inline-flex; align-items: center; gap: 4px; min-height: 36px; padding: 0 10px 0 14px; border: 1px solid var(--edge); border-radius: 999px; color: var(--ink); text-decoration: none; font-size: 14px; font-weight: 600; transition: border-color .2s, transform .2s var(--settle); }
-a.pill svg { color: var(--dim); }
-a.pill:hover { border-color: var(--dim); }
-a.pill:active { transform: scale(.97); }
+a.back.more { gap: 2px; }
+a.back.more svg { transition: translate .2s var(--settle); }
+a.back.more:hover svg { translate: 2px 0; }
 
 /* Time spent */
 .spent { max-width: 720px; padding-block: 40px; }

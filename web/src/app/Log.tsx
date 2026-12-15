@@ -56,7 +56,7 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
           <div className="month">
             <h1>{g.name}</h1>
             {i === 0 && (
-              <a className="pill" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
+              <a className="back more" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
                 Time spent
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                   <path d="M5.6 3.5 9.1 7l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />

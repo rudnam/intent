@@ -1,6 +1,5 @@
 package com.rudnam.morning.ui
 
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -86,7 +85,7 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = 10.dp))
                         // Only beside the newest month: one way in is enough.
-                        if (item == list.first()) OpenPill("Time spent", onTimeSpent)
+                        if (item == list.first()) Box(Modifier.offset(x = 8.dp)) { OpenLink("Time spent", onTimeSpent) }
                     }
                     Axis()
                 }
@@ -125,17 +124,16 @@ private fun Timeline(spans: List<Span>, modifier: Modifier = Modifier) {
     }
 }
 
-/** A small outlined pill that opens another screen. */
+/** A quiet link to another screen: its name and an arrow. */
 @Composable
-private fun OpenPill(text: String, onClick: () -> Unit) {
-    val shape = androidx.compose.foundation.shape.CircleShape
+private fun OpenLink(text: String, onClick: () -> Unit) {
     Row(
-        Modifier.clip(shape).border(1.dp, Palette.Edge, shape).clickable(onClick = onClick)
-            .heightIn(min = 36.dp).padding(start = 14.dp, end = 10.dp),
+        Modifier.clip(androidx.compose.foundation.shape.RoundedCornerShape(8.dp)).clickable(onClick = onClick)
+            .heightIn(min = 44.dp).padding(horizontal = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(2.dp),
     ) {
-        Text(text, style = MaterialTheme.typography.labelLarge, color = Palette.Ink)
+        Text(text, style = MaterialTheme.typography.labelLarge, color = Palette.Dim)
         Box(Modifier.rotate(-90f)) { Chevron() }
     }
 }
