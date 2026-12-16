@@ -121,7 +121,8 @@ func describeAlarm(a sync.Alarm, loc *time.Location) map[string]any {
 }
 
 func (h *Handler) saveAlarm(ctx context.Context, userID int64, a sync.Alarm, loc *time.Location) (any, error) {
-	a.UpdatedAt = time.Now().UnixMilli()
+	// Always after the stored one, so two changes in the same millisecond both land.
+	a.UpdatedAt = max(time.Now().UnixMilli(), a.UpdatedAt+1)
 	a.OnPhone = false
 	kept, err := h.sync.PutAlarm(ctx, userID, a)
 	if err != nil {
