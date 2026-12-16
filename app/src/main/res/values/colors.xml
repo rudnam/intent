@@ -1,4 +1,13 @@
 <?xml version="1.0" encoding="utf-8"?>
+<!-- The window behind the app, and the widgets' colours: the app's palette (ui/Theme.kt), which resources can't read from code. -->
 <resources>
     <color name="ground">#FF0B1013</color>
+
+    <color name="widget_card">#FF1A2429</color>
+    <color name="widget_ink">#FFE8EEF0</color>
+    <color name="widget_dim">#FF8FA2AB</color>
+    <color name="widget_line">#FF1D282D</color>
+    <color name="widget_edge">#FF33434B</color>
+    <color name="widget_done">#FF9CC9B4</color>
+    <color name="widget_ground">#FF0B1013</color>
 </resources>
