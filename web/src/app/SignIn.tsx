@@ -1,9 +1,6 @@
-const REASONS: Record<string, string> = {
-  expired: 'That sign-in took too long. Try again.',
-  cancelled: 'Sign-in was cancelled.',
-  failed: "Google sign-in didn't work. Try again.",
-  not_allowed: "This Google account can't use Intent.",
-};
+import { w } from './words.ts';
+
+const REASONS = w.signInErrors;
 
 export function SignIn() {
   const error = REASONS[new URLSearchParams(location.search).get('signin_error') ?? ''];
@@ -20,7 +17,7 @@ export function SignIn() {
           <path d="M4 10.8a5.4 5.4 0 0 1 0-3.5V5H1a9 9 0 0 0 0 8.1l3-2.3z" fill="#FBBC05" />
           <path d="M9 3.6c1.3 0 2.5.5 3.4 1.3l2.6-2.6A9 9 0 0 0 1 5l3 2.3c.7-2.1 2.7-3.7 5-3.7z" fill="#EA4335" />
         </svg>
-        Sign in with Google
+        {w.signInWithGoogle}
       </a>
       {error && <p className="error">{error}</p>}
     </main>

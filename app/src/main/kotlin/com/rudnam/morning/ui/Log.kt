@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -47,8 +48,6 @@ import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import java.time.LocalDate
 import java.time.ZoneId
-import java.time.format.TextStyle
-import java.util.Locale
 
 private sealed interface LogItem {
     val key: String
@@ -59,7 +58,7 @@ private sealed interface LogItem {
 private fun items(rows: List<LogRow>, today: LocalDate): List<LogItem> = buildList {
     var month: String? = null
     for (r in rows) {
-        val name = r.date.month.getDisplayName(TextStyle.FULL, Locale.ENGLISH) + if (r.date.year != today.year) " ${r.date.year}" else ""
+        val name = words.month(r.date, withYear = r.date.year != today.year)
         if (name != month) add(LogItem.Month(name)).also { month = name }
         add(LogItem.Day(r))
     }
@@ -85,7 +84,7 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}
                     Row(verticalAlignment = Alignment.CenterVertically) {
                         Text(item.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = 10.dp))
                         // Only beside the newest month: one way in is enough.
-                        if (item == list.first()) Box(Modifier.offset(x = 8.dp)) { OpenLink("Time spent", onTimeSpent) }
+                        if (item == list.first()) Box(Modifier.offset(x = 8.dp)) { OpenLink(words.timeSpent, onTimeSpent) }
                     }
                     Axis()
                 }
@@ -143,7 +142,7 @@ private fun DayRow(r: LogRow, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
-                "${Days.WEEKDAYS[Days.weekdayIndex(r.date)]} ${r.date.dayOfMonth}",
+                words.logDay(r.date),
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(56.dp),
             )
             Timeline(r.spans, Modifier.weight(1f))
@@ -177,24 +176,24 @@ fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDism
         title = { Text(Days.label(day)) },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                TimeRow("Walk start", m.walkStart?.let { Days.time(it) } ?: "Not set", enabled = !m.walkSkipped) { picking = "start" }
-                TimeRow("Walk end", m.walkEnd?.let { Days.time(it) } ?: "Not set", enabled = !m.walkSkipped) { picking = "end" }
+                TimeRow(words.walkStart, m.walkStart?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "start" }
+                TimeRow(words.walkEnd, m.walkEnd?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "end" }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { m = m.copy(walkSkipped = !m.walkSkipped) }) {
                     Checkbox(
                         m.walkSkipped, onCheckedChange = { m = m.copy(walkSkipped = it) },
                         colors = CheckboxDefaults.colors(checkedColor = Palette.Accent, checkmarkColor = Palette.OnAccent),
                     )
-                    Text("No walk", style = MaterialTheme.typography.bodyLarge)
+                    Text(words.noWalk, style = MaterialTheme.typography.bodyLarge)
                 }
             }
         },
-        confirmButton = { QuietButton("Save", Palette.Accent) { onSave(if (m.walkSkipped) m.copy(walkStart = null, walkEnd = null) else m) } },
-        dismissButton = { QuietButton("Cancel", onClick = onDismiss) },
+        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(if (m.walkSkipped) m.copy(walkStart = null, walkEnd = null) else m) } },
+        dismissButton = { QuietButton(words.cancel, onClick = onDismiss) },
     )
     picking?.let { which ->
         val current = if (which == "start") m.walkStart else m.walkEnd
         PickTime(
-            title = if (which == "start") "Walk start" else "Walk end",
+            title = if (which == "start") words.walkStart else words.walkEnd,
             initial = current?.let { minutesOf(it) } ?: (m.walkStart?.let { minutesOf(it) + 20 } ?: 5 * 60 + 10),
             onPick = { min ->
                 if (min != null) {
@@ -240,11 +239,11 @@ fun PickTime(title: String, initial: Int, onPick: (Int?) -> Unit, onDismiss: () 
                 ),
             )
         },
-        confirmButton = { QuietButton("Set", Palette.Accent) { onPick(state.hour * 60 + state.minute) } },
+        confirmButton = { QuietButton(words.set, Palette.Accent) { onPick(state.hour * 60 + state.minute) } },
         dismissButton = {
             Row {
                 offLabel?.let { QuietButton(it) { onPick(null) } }
-                QuietButton("Cancel", onClick = onDismiss)
+                QuietButton(words.cancel, onClick = onDismiss)
             }
         },
     )

@@ -1,5 +1,6 @@
 package com.rudnam.morning.walk
 
+import com.rudnam.morning.model.words
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -45,15 +46,15 @@ object WalkNotice {
         )
         val n = Notification.Builder(context, IntentApp.WALK_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_sun)
-            .setContentTitle("Walk")
-            .setContentText("Since ${Days.time(start)}")
+            .setContentTitle(words.walk)
+            .setContentText(words.since(Days.time(start)))
             .setOngoing(true)
             .setOnlyAlertOnce(true)
             .setShowWhen(true)
             .setUsesChronometer(true)
             .setWhen(start)
             .setContentIntent(open)
-            .addAction(Notification.Action.Builder(null, "Done", done).build())
+            .addAction(Notification.Action.Builder(null, words.done, done).build())
             .liveUpdate()
             .build()
         runCatching { context.getSystemService(NotificationManager::class.java).notify(ID, n) }

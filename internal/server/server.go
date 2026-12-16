@@ -57,11 +57,20 @@ func static(site fs.FS) http.Handler {
 			}
 		}
 		page := "index.html"
-		if p == "app" || strings.HasPrefix(p, "app/") {
+		switch {
+		case p == "app" || strings.HasPrefix(p, "app/"):
 			page = "app/index.html"
-		} else if p != "" {
+		case p == "ja" || p == "ja/":
+			page = "ja/index.html"
+		case p != "":
 			http.NotFound(w, r)
 			return
+		default:
+			// The landing page in the browser's preferred language.
+			w.Header().Set("Vary", "Accept-Language")
+			if prefersJapanese(r.Header.Get("Accept-Language")) {
+				page = "ja/index.html"
+			}
 		}
 		w.Header().Set("Cache-Control", "no-cache")
 		http.ServeFileFS(w, r, site, page)
@@ -85,3 +94,12 @@ const (
 	ReadTimeout  = 15 * time.Second
 	WriteTimeout = 30 * time.Second
 )
+
+// prefersJapanese reports whether Japanese is the first language in an
+// Accept-Language header, e.g. "ja,en-US;q=0.9".
+func prefersJapanese(header string) bool {
+	first, _, _ := strings.Cut(header, ",")
+	first, _, _ = strings.Cut(first, ";")
+	first = strings.ToLower(strings.TrimSpace(first))
+	return first == "ja" || strings.HasPrefix(first, "ja-")
+}

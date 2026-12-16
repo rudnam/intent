@@ -10,6 +10,7 @@ import { advance, pause, remaining, resume, running, start, stop, type Step } fr
 import { askToNotify, notify, play, prime } from './sound.ts';
 import { TimeSpent } from './TimeSpent.tsx';
 import { Today } from './Today.tsx';
+import { w } from './words.ts';
 
 type Route = 'today' | 'log' | 'time' | 'connect';
 
@@ -65,8 +66,8 @@ export function App() {
     const step = advance(f, now, data.settings);
     if (!step) return;
     apply(step);
-    if (step.sound === 'end') notify(`Pomodoro ${f.number} done`, step.focus.phase === 'break' ? `Break until ${clock(step.focus.endsAt)}` : '');
-    if (step.sound === 'start') notify(`Pomodoro ${step.focus.number}`, `Until ${clock(step.focus.endsAt)}`);
+    if (step.sound === 'end') notify(w.pomodoroDone(f.number), step.focus.phase === 'break' ? w.breakUntil(clock(step.focus.endsAt)) : '');
+    if (step.sound === 'start') notify(w.pomodoro(step.focus.number), w.until(clock(step.focus.endsAt)));
   }, [now, f, data.settings, apply]);
 
   const isRunning = running(f, now);
@@ -102,15 +103,15 @@ export function App() {
           <span className="mark">Intent</span>
           <nav>
             <a href="/app/" aria-current={route === 'today' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('today'))}>
-              Today
+              {w.today}
             </a>
             <a href="/app/log" aria-current={route === 'log' || route === 'time' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('log'))}>
-              Log
+              {w.log}
             </a>
           </nav>
-          {store.offline && <span className="offline">Offline</span>}
+          {store.offline && <span className="offline">{w.offline}</span>}
           <button className="quiet" onClick={() => api.signOut().finally(() => location.assign('/'))}>
-            Sign out
+            {w.signOut}
           </button>
         </div>
       </header>

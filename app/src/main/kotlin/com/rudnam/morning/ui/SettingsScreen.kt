@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -62,42 +63,42 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
     var day by remember { mutableStateOf<Int?>(null) }
     var editing by remember { mutableStateOf<Editing?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Text("Settings", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
+        Text(words.settings, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
 
-        SectionLabel("Alarm")
+        SectionLabel(words.alarm)
         Row(horizontalArrangement = Arrangement.spacedBy(5.dp)) {
             s.alarms.forEachIndexed { i, m -> DayTile(Days.WEEKDAYS[i], m, Modifier.weight(1f)) { day = i } }
         }
         Text(
-            next?.let { "Next: $it" } ?: "No alarm set",
+            next?.let { words.next(it) } ?: words.noAlarmSet,
             style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 10.dp, bottom = 10.dp),
         )
 
         Panel(Modifier.padding(top = 6.dp)) {
-            ListRow("Focus on", onClick = { editing = Editing.Label }) {
-                Value(s.label.ifBlank { "Set" }, on = s.label.isBlank())
+            ListRow(words.focusOn, onClick = { editing = Editing.Label }) {
+                Value(s.label.ifBlank { words.set }, on = s.label.isBlank())
             }
-            ListRow("Pomodoro", onClick = { editing = Editing.Pomodoro }) {
-                Value("${s.focusMinutes} min · ${s.breakMinutes} min break")
+            ListRow(words.pomodoroSetting, onClick = { editing = Editing.Pomodoro }) {
+                Value(words.lengths(s.focusMinutes, s.breakMinutes))
             }
-            ListRow("Skip the next alarm", onClick = { a.skipNext(skipping == null) }) {
-                Value(skipping?.let { "Off on $it" } ?: "No", on = skipping != null)
+            ListRow(words.skipNextAlarm, onClick = { a.skipNext(skipping == null) }) {
+                Value(skipping?.let { words.offOn(it) } ?: words.no, on = skipping != null)
             }
-            ListRow("Alarm sound", last = true) { Value("Phone's alarm, rising") }
+            ListRow(words.alarmSound, last = true) { Value(words.alarmSoundValue) }
         }
 
-        SectionLabel("Sync", Modifier.padding(top = 28.dp))
+        SectionLabel(words.sync, Modifier.padding(top = 28.dp))
         Panel {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (email != null) {
                     Column(Modifier.weight(1f)) {
-                        Text("Signed in with Google", style = MaterialTheme.typography.bodyMedium)
+                        Text(words.signedIn, style = MaterialTheme.typography.bodyMedium)
                         Text(email, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, maxLines = 1, overflow = TextOverflow.Ellipsis)
                     }
-                    QuietButton("Sign out", onClick = a.signOut)
+                    QuietButton(words.signOut, onClick = a.signOut)
                 } else {
-                    Text("Use Intent on the web too", style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
-                    QuietButton("Sign in", Palette.Accent, a.signIn)
+                    Text(words.useOnWeb, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f))
+                    QuietButton(words.signIn, Palette.Accent, a.signIn)
                 }
             }
         }
@@ -105,11 +106,11 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
 
     day?.let { i ->
         PickTime(
-            title = "${Days.WEEKDAYS[i]} alarm",
+            title = words.weekdayAlarm(Days.WEEKDAYS[i]),
             initial = s.alarms[i] ?: (5 * 60),
             onPick = { a.alarm(i, it); day = null },
             onDismiss = { day = null },
-            offLabel = "Off",
+            offLabel = words.off,
         )
     }
     when (editing) {
@@ -147,7 +148,7 @@ private fun DayTile(day: String, minutes: Int?, modifier: Modifier, onClick: () 
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {
         Text(day, style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.SemiBold), color = if (on) Palette.Ink else Palette.Faint)
-        Text(minutes?.let { Days.minutes(it) } ?: "Off", style = MaterialTheme.typography.labelSmall, color = if (on) Palette.Dim else Palette.Faint)
+        Text(minutes?.let { Days.minutes(it) } ?: words.off, style = MaterialTheme.typography.labelSmall, color = if (on) Palette.Dim else Palette.Faint)
     }
 }
 
@@ -157,12 +158,12 @@ private fun EditLabel(initial: String, onSave: (String) -> Unit, onDismiss: () -
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.CardHigh,
-        title = { Text("Focus on") },
+        title = { Text(words.focusOn) },
         text = {
             OutlinedTextField(
                 value = label,
                 onValueChange = { label = it },
-                placeholder = { Text("e.g. Full Stack Open") },
+                placeholder = { Text(words.focusOnExample) },
                 singleLine = true,
                 modifier = Modifier.fillMaxWidth(),
                 keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -171,8 +172,8 @@ private fun EditLabel(initial: String, onSave: (String) -> Unit, onDismiss: () -
                 shape = MaterialTheme.shapes.small,
             )
         },
-        confirmButton = { QuietButton("Save", Palette.Accent) { onSave(label.trim()) } },
-        dismissButton = { QuietButton("Cancel", onClick = onDismiss) },
+        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(label.trim()) } },
+        dismissButton = { QuietButton(words.cancel, onClick = onDismiss) },
     )
 }
 
@@ -181,16 +182,16 @@ private fun EditPomodoro(s: Settings, a: SettingsActions, onDismiss: () -> Unit)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.CardHigh,
-        title = { Text("Pomodoro") },
+        title = { Text(words.pomodoroSetting) },
         text = {
             Column {
-                SectionLabel("Focus, minutes")
+                SectionLabel(words.focusMinutes)
                 Choices(listOf(25, 30, 45, 50), s.focusMinutes, a.focusMinutes)
-                SectionLabel("Break, minutes", Modifier.padding(top = 16.dp))
+                SectionLabel(words.breakMinutes, Modifier.padding(top = 16.dp))
                 Choices(listOf(5, 10, 15), s.breakMinutes, a.breakMinutes)
             }
         },
-        confirmButton = { QuietButton("Done", Palette.Accent, onDismiss) },
+        confirmButton = { QuietButton(words.done, Palette.Accent, onDismiss) },
     )
 }
 

@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import androidx.activity.compose.BackHandler
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
@@ -30,9 +31,9 @@ fun FocusingScreen(f: FocusState, label: String, now: Long, a: TodayActions, onB
     val brk = f.phase == Phase.Break
     Column(Modifier.fillMaxSize().safeDrawingPadding().padding(horizontal = 24.dp, vertical = 24.dp)) {
         // The text button's own padding would indent it; line its word up with the rest.
-        androidx.compose.foundation.layout.Box(Modifier.offset(x = (-12).dp)) { QuietButton("Today", onClick = onBack) }
+        androidx.compose.foundation.layout.Box(Modifier.offset(x = (-12).dp)) { QuietButton(words.today, onClick = onBack) }
         Spacer(Modifier.weight(1f))
-        Text(if (brk) "Break" else "Pomodoro ${f.number}", style = MaterialTheme.typography.titleMedium, color = Palette.Dim)
+        Text(if (brk) words.focusBreak else words.pomodoro(f.number), style = MaterialTheme.typography.titleMedium, color = Palette.Dim)
         if (label.isNotBlank() && !brk) Text(label, style = MaterialTheme.typography.titleMedium, color = Palette.Ink, modifier = Modifier.padding(top = 2.dp))
         RollingText(
             FocusService.clock(left),
@@ -42,13 +43,13 @@ fun FocusingScreen(f: FocusState, label: String, now: Long, a: TodayActions, onB
         )
         Progress(if (f.length > 0) 1f - left.toFloat() / f.length else 0f, if (brk) Palette.Done else Palette.Accent)
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
-            Text("Started ${Days.time(f.startedAt)}", style = MaterialTheme.typography.labelSmall, color = Palette.Dim, modifier = Modifier.weight(1f))
-            Text(if (f.paused) "Paused" else "Ends ${Days.time(f.endsAt)}", style = MaterialTheme.typography.labelSmall, color = if (f.paused) Palette.Accent else Palette.Dim)
+            Text(words.started(Days.time(f.startedAt)), style = MaterialTheme.typography.labelSmall, color = Palette.Dim, modifier = Modifier.weight(1f))
+            Text(if (f.paused) words.paused else words.ends(Days.time(f.endsAt)), style = MaterialTheme.typography.labelSmall, color = if (f.paused) Palette.Accent else Palette.Dim)
         }
         Spacer(Modifier.weight(1.3f))
         Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(10.dp)) {
-            SideButton(if (f.paused) "Resume" else "Pause", Modifier.weight(1f), if (f.paused) a.resume else a.pause)
-            HoldButton("Hold to stop", Modifier.weight(1f), onDone = a.stop)
+            SideButton(if (f.paused) words.resume else words.pause, Modifier.weight(1f), if (f.paused) a.resume else a.pause)
+            HoldButton(words.holdToStop, Modifier.weight(1f), onDone = a.stop)
         }
     }
 }

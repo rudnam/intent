@@ -1,4 +1,5 @@
 import type { Morning } from './api.ts';
+import { w } from './words.ts';
 
 export type Total = { label: string | null; minutes: number };
 
@@ -19,5 +20,5 @@ export function totals(mornings: Morning[], from: string | null): Total[] {
 
 /** "9 h 05", "45 min" */
 export function format(minutes: number): string {
-  return minutes < 60 ? `${minutes} min` : `${Math.floor(minutes / 60)} h ${String(minutes % 60).padStart(2, '0')}`;
+  return w.minutesLong(minutes);
 }

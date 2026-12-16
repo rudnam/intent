@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import type { Focus } from './api.ts';
 import { clock, countdown } from './days.ts';
 import { remaining } from './timer.ts';
+import { w } from './words.ts';
 
 type Props = {
   focus: Focus;
@@ -55,7 +56,7 @@ export function Focusing({ focus: f, now, label, controls, onPause, onResume, on
   return (
     <main className={`focusing enter${awake ? '' : ' still'}`}>
       <div className="inner">
-        <span className="label">{brk ? 'Break' : label || `Pomodoro ${f.number}`}</span>
+        <span className="label">{brk ? w.focusBreak : label || w.pomodoro(f.number)}</span>
         <span className="huge" role="timer" aria-live="off">
           {countdown(left)}
         </span>
@@ -65,13 +66,13 @@ export function Focusing({ focus: f, now, label, controls, onPause, onResume, on
         <div className="foot">
           {controls ? (
             <div className="buttons">
-              <button onClick={f.paused ? onResume : onPause}>{f.paused ? 'Resume' : 'Pause'}</button>
-              <HoldButton onDone={onStop}>Hold to stop</HoldButton>
+              <button onClick={f.paused ? onResume : onPause}>{f.paused ? w.resume : w.pause}</button>
+              <HoldButton onDone={onStop}>{w.holdToStop}</HoldButton>
             </div>
           ) : (
-            <span className="dim">On your phone</span>
+            <span className="dim">{w.onYourPhone}</span>
           )}
-          <span className="dim">{f.paused ? 'Paused' : `Ends ${clock(f.endsAt)}`}</span>
+          <span className="dim">{f.paused ? w.paused : w.ends(clock(f.endsAt))}</span>
         </div>
       </div>
     </main>

@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -84,7 +85,11 @@ class MainActivity : ComponentActivity() {
     }
 }
 
-private enum class Tab(val title: String) { Today("Today"), Log("Log"), Settings("Settings") }
+private enum class Tab {
+    Today, Log, Settings;
+
+    val title: String get() = when (this) { Today -> words.today; Log -> words.log; Settings -> words.settings }
+}
 
 /** The settings with one weekday's alarm changed, and the alarm set again. */
 private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
@@ -168,8 +173,8 @@ private fun Main(app: IntentApp) {
                             focus = focus,
                             now = now,
                             alarm = next?.let {
-                                if (Days.of(it.toInstant().toEpochMilli()) == today) "Alarm ${Days.time(it.toInstant().toEpochMilli())}"
-                                else "Next alarm ${Days.WEEKDAYS[Days.weekdayIndex(it.toLocalDate())]} ${Days.time(it.toInstant().toEpochMilli())}"
+                                if (Days.of(it.toInstant().toEpochMilli()) == today) words.alarmAt(Days.time(it.toInstant().toEpochMilli()))
+                                else words.nextAlarm(Days.WEEKDAYS[Days.weekdayIndex(it.toLocalDate())], Days.time(it.toInstant().toEpochMilli()))
                             },
                             issues = issues,
                             // Not during a pomodoro: the update restarts the app, which would end it.
@@ -190,7 +195,7 @@ private fun Main(app: IntentApp) {
                     }
                     Tab.Settings -> SettingsScreen(
                         settings,
-                        next = next?.let { "${Days.label(it.toLocalDate())}, ${Days.time(it.toInstant().toEpochMilli())}" },
+                        next = next?.let { words.dayAt(Days.label(it.toLocalDate()), Days.time(it.toInstant().toEpochMilli())) },
                         skipping = settings.skip?.let { Days.label(LocalDate.parse(it)) },
                         a = SettingsActions(
                             alarm = { i, m -> app.saveSettings { s -> s.copy(alarms = s.alarms.toMutableList().also { it[i] = m }, skip = null) } },

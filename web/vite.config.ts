@@ -18,10 +18,12 @@ export default defineConfig({
   build: {
     outDir: 'dist',
     emptyOutDir: true,
-    // index.html is the landing page at /; app/index.html the app at /app/.
+    // index.html is the landing page at / (ja/index.html for browsers that prefer
+    // Japanese); app/index.html the app at /app/.
     rollupOptions: {
       input: {
         landing: resolve(import.meta.dirname, 'index.html'),
+        landingJa: resolve(import.meta.dirname, 'ja/index.html'),
         app: resolve(import.meta.dirname, 'app/index.html'),
       },
     },

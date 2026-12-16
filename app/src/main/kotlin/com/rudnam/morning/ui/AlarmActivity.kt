@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import android.content.Intent
 import android.os.Bundle
 import androidx.activity.ComponentActivity
@@ -158,8 +159,8 @@ fun AlarmScreen(clock: () -> Long = System::currentTimeMillis, onDismiss: () -> 
             Text(Days.label(Days.of(now)), style = MaterialTheme.typography.bodyLarge, color = Color.White.copy(alpha = 0.75f), modifier = Modifier.padding(top = 4.dp))
             Spacer(Modifier.weight(1.7f))
             // Light on the sunrise, so it reads at a glance with sleepy eyes.
-            MainButton("Dismiss", Modifier.fillMaxWidth().heightIn(min = 54.dp), onDismiss, color = Color.White.copy(alpha = 0.94f), textColor = Sky.text)
-            Text("Opens the morning screen", style = MaterialTheme.typography.bodySmall, color = lerp(Color.White.copy(alpha = 0.7f), Sky.text.copy(alpha = 0.8f), ((dawn.value - 0.7f) / 0.15f).coerceIn(0f, 1f)), modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
+            MainButton(words.dismiss, Modifier.fillMaxWidth().heightIn(min = 54.dp), onDismiss, color = Color.White.copy(alpha = 0.94f), textColor = Sky.text)
+            Text(words.opensMorning, style = MaterialTheme.typography.bodySmall, color = lerp(Color.White.copy(alpha = 0.7f), Sky.text.copy(alpha = 0.8f), ((dawn.value - 0.7f) / 0.15f).coerceIn(0f, 1f)), modifier = Modifier.padding(top = 12.dp, bottom = 16.dp))
         }
     }
 }

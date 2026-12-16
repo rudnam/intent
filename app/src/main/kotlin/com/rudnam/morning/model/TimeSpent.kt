@@ -15,6 +15,6 @@ object TimeSpent {
             .filter { it.minutes > 0 }
             .sortedByDescending { it.minutes }
 
-    /** "9 h 10", "45 min" */
-    fun format(minutes: Long): String = if (minutes < 60) "$minutes min" else "${minutes / 60} h %02d".format(minutes % 60)
+    /** "9 h 10", "45 min" (or "9時間10分", "45分") */
+    fun format(minutes: Long): String = words.minutesLong(minutes)
 }

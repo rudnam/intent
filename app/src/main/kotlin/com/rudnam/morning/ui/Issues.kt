@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import android.app.NotificationManager
 import android.content.Context
 import android.content.Intent
@@ -9,11 +10,12 @@ import android.provider.Settings
 import com.rudnam.morning.alarm.Alarms
 
 /** Things that would stop the alarm or the timer from working, worst first, each with the settings page that fixes it. */
-enum class Issue(val title: String, val text: String) {
-    ExactAlarms("Alarms are off", "Android isn't letting the app set its alarm. Allow alarms and reminders."),
-    Notifications("Notifications are off", "The alarm and the focus timer need notifications to show."),
-    FullScreen("Alarm can't show full screen", "Allow full-screen notifications so the alarm opens over the lock screen."),
-    ;
+enum class Issue {
+    ExactAlarms, Notifications, FullScreen;
+
+    // Read when shown, so they follow the app's language.
+    val title: String get() = when (this) { ExactAlarms -> words.alarmsOff; Notifications -> words.notificationsOff; FullScreen -> words.fullScreenOff }
+    val text: String get() = when (this) { ExactAlarms -> words.alarmsOffBody; Notifications -> words.notificationsOffBody; FullScreen -> words.fullScreenOffBody }
 
     companion object {
         fun check(c: Context): List<Issue> {

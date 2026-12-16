@@ -56,6 +56,13 @@ class ScreensTest {
 
     @Before fun tz() = TimeZone.setDefault(TimeZone.getTimeZone(zone))
 
+    /** The same screen with the phone in Japanese. */
+    private fun shotJa(name: String, content: @Composable () -> Unit) {
+        val was = java.util.Locale.getDefault()
+        java.util.Locale.setDefault(java.util.Locale.JAPAN)
+        try { shot(name, content) } finally { java.util.Locale.setDefault(was) }
+    }
+
     private fun shot(name: String, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
         compose.setContent { MorningTheme { Surface(color = Palette.Ground) { content() } } }
@@ -68,6 +75,10 @@ class ScreensTest {
         TodayScreen(TodayState(today, morning, settings, focus, now, "Alarm 5:00", issues, update), TodayActions())
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0))) }
+
+    @Test fun jaToday() = shotJa("ja-1-today") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0), walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27), walkAt = 1)) }
+
+    @Test fun jaSettings() = shotJa("ja-3-settings") { SettingsScreen(settings, next = "12月16日(水), 5:00", skipping = null, a = SettingsActions(), email = "you@example.com") }
 
     @Test fun todayWalking() = shot("2-today-walking") { today(Morning("2026-12-15", walkStart = t(15, 5, 4)), now = t(15, 5, 21)) }
 
@@ -96,7 +107,12 @@ class ScreensTest {
         today(Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27), pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true))), now = t(15, 6, 2), update = "1.4")
     }
 
-    @Test fun log() = shot("6-log") {
+    @Test fun log() = shot("6-log") { logScreen() }
+
+    @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
+
+    @Composable
+    private fun logScreen() {
         fun p(d: Int, h: Int, m: Int, done: Boolean = true) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, done)
         val mornings = listOf(
             Morning("2026-11-27", walkStart = t(27, 5, 6), walkEnd = t(27, 5, 30), label = "CS50 AI", pomodoros = listOf(p(27, 5, 35))),

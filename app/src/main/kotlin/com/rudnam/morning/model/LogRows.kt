@@ -43,8 +43,8 @@ object LogRows {
 
     fun walk(m: Morning?, today: Boolean, zone: ZoneId): String = when {
         m == null -> "—"
-        m.walkSkipped -> "No walk"
-        m.walkStart != null -> "Walk ${Days.time(m.walkStart, zone)}–${m.walkEnd?.let { Days.time(it, zone) } ?: if (today) "…" else "?"}"
+        m.walkSkipped -> words.noWalk
+        m.walkStart != null -> words.walkSpan(Days.time(m.walkStart, zone), m.walkEnd?.let { Days.time(it, zone) } ?: if (today) "…" else "?")
         m.pomodoros.none { it.done || it.end == null } -> "—"
         else -> ""
     }
@@ -54,6 +54,6 @@ object LogRows {
         val p = m?.pomodoros.orEmpty().filter { it.done || it.end == null }
         if (p.isEmpty()) return ""
         val end = p.last().end?.let { Days.time(it, zone) } ?: "…"
-        return "Focus ${Days.time(p.first().start, zone)}–$end · ${p.count { it.done }}"
+        return words.focusSpan(Days.time(p.first().start, zone), end, p.count { it.done })
     }
 }

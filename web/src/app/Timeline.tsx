@@ -1,5 +1,6 @@
 import type { Morning } from './api.ts';
 import { clock, minuteOfDay } from './days.ts';
+import { w } from './words.ts';
 
 /** A morning as a bar from 5:00 to 7:30: the walk in green, pomodoros in orange. */
 export const FROM = 5 * 60;
@@ -9,11 +10,11 @@ export function Timeline({ m }: { m?: Morning }) {
   // tip is what hovering a bar says.
   const bars: { from: number; to: number; kind: string; tip: string }[] = [];
   if (m?.walkStart && m.walkEnd) {
-    bars.push({ from: minuteOfDay(m.walkStart), to: minuteOfDay(m.walkEnd), kind: 'walk', tip: `Walk ${clock(m.walkStart)}–${clock(m.walkEnd)}` });
+    bars.push({ from: minuteOfDay(m.walkStart), to: minuteOfDay(m.walkEnd), kind: 'walk', tip: w.walkTip(clock(m.walkStart), clock(m.walkEnd)) });
   }
   let n = 0;
   for (const p of m?.pomodoros ?? []) {
-    if (p.end && p.done) bars.push({ from: minuteOfDay(p.start), to: minuteOfDay(p.end), kind: 'pom', tip: `Pomodoro ${++n} · ${clock(p.start)}–${clock(p.end)}` });
+    if (p.end && p.done) bars.push({ from: minuteOfDay(p.start), to: minuteOfDay(p.end), kind: 'pom', tip: w.pomodoroTip(++n, clock(p.start), clock(p.end)) });
   }
   return (
     <div className="track" aria-hidden="true">

@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react';
 import { api } from './api.ts';
+import { w } from './words.ts';
 
 /** Where an MCP client (a Claude connector) asks to connect. */
 export function Connect() {
@@ -36,14 +37,14 @@ export function Connect() {
         <p className="error">{error}</p>
       ) : client ? (
         <div className="connect">
-          <h1>Connect {client.client_name}?</h1>
-          <p className="dim">It will be able to read your mornings and change what you focus on. You'll go back to {client.redirect_host}.</p>
+          <h1>{w.connect(client.client_name)}</h1>
+          <p className="dim">{w.connectBody(client.redirect_host)}</p>
           <div className="buttons">
             <button className="primary" disabled={busy} onClick={() => decide(true)}>
-              Allow
+              {w.allow}
             </button>
             <button disabled={busy} onClick={() => decide(false)}>
-              Deny
+              {w.deny}
             </button>
           </div>
         </div>
