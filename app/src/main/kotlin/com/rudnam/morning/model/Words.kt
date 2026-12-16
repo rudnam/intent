@@ -249,7 +249,7 @@ object En : Words {
         "pulse" -> "Pulse"
         else -> "Phone's alarm"
     }
-    override val alarmSoundHint = "Each rises from quiet over 30 seconds. Tap one to hear it."
+    override val alarmSoundHint = "Each rises from quiet over 30 seconds. Tap one to hear it, again to stop."
     override val focusOnExample = "e.g. Full Stack Open"
     override val focusMinutes = "Focus, minutes"
     override val breakMinutes = "Break, minutes"
@@ -375,7 +375,7 @@ object Ja : Words {
         "pulse" -> "パルス"
         else -> "端末のアラーム音"
     }
-    override val alarmSoundHint = "どれも30秒かけて小さな音から大きくなります。タップすると試聴できます。"
+    override val alarmSoundHint = "どれも30秒かけて小さな音から大きくなります。タップで試聴、もう一度タップで停止します。"
     override val focusOnExample = "例: Full Stack Open"
     override val focusMinutes = "集中（分）"
     override val breakMinutes = "休憩（分）"

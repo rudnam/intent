@@ -47,12 +47,10 @@ object AlarmSounds {
 
     private var preview: MediaPlayer? = null
 
-    /** Plays a few seconds of [sound], quieter than when it rings; replaces any preview playing. */
+    /** Loops [sound] as it rings, quieter, until [stopPreview]; replaces any preview playing. */
     fun preview(c: Context, sound: String) {
         stopPreview()
-        val p = play(c, sound, PREVIEW_VOLUME) ?: return
-        preview = p
-        android.os.Handler(android.os.Looper.getMainLooper()).postDelayed({ if (preview === p) stopPreview() }, PREVIEW_MS)
+        preview = play(c, sound, PREVIEW_VOLUME)
     }
 
     fun stopPreview() {
@@ -61,5 +59,4 @@ object AlarmSounds {
     }
 
     private const val PREVIEW_VOLUME = 0.5f
-    private const val PREVIEW_MS = 5_000L
 }

@@ -2,6 +2,12 @@ package com.rudnam.morning.ui
 
 import com.rudnam.morning.model.words
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -23,6 +29,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +40,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -50,7 +60,7 @@ class SettingsActions(
     val breakMinutes: (Int) -> Unit = {},
     val skipNext: (Boolean) -> Unit = {},
     val sound: (String) -> Unit = {},
-    /** Plays a few seconds of a sound; null stops it. */
+    /** Loops a sound until stopped; null stops it. */
     val preview: (String?) -> Unit = {},
     val signIn: () -> Unit = {},
     val signOut: () -> Unit = {},
@@ -201,9 +211,13 @@ private fun EditPomodoro(s: Settings, a: SettingsActions, onDismiss: () -> Unit)
     )
 }
 
-/** The alarm's sounds, one per row; tapping one chooses it and plays a few seconds of it. */
+/** The alarm's sounds, one per row; tapping one chooses it and loops it, tapping it again stops it. */
 @Composable
 internal fun EditSound(selected: String, a: SettingsActions, onDismiss: () -> Unit) {
+    var playing by remember { mutableStateOf<String?>(null) }
+    // Never left playing: not when the dialog closes, nor when the app goes to the background.
+    DisposableEffect(Unit) { onDispose { a.preview(null) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { a.preview(null); playing = null }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.CardHigh,
@@ -212,10 +226,21 @@ internal fun EditSound(selected: String, a: SettingsActions, onDismiss: () -> Un
             Column {
                 Text(words.alarmSoundHint, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(bottom = 8.dp))
                 AlarmSound.ALL.forEachIndexed { i, sound ->
-                    ListRow(words.soundName(sound), onClick = { a.sound(sound); a.preview(sound) }, last = i == AlarmSound.ALL.lastIndex) {
+                    val onClick = {
+                        a.sound(sound)
+                        playing = if (playing == sound) null else sound
+                        a.preview(playing)
+                    }
+                    ListRow(words.soundName(sound), onClick = onClick, last = i == AlarmSound.ALL.lastIndex) {
                         val on = sound == selected
                         val dot by animateColorAsState(if (on) Palette.Accent else Palette.Edge, Motion.enter(), label = "sound")
-                        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+                        // The sound playing breathes gently until it stops.
+                        val breath = if (sound == playing) {
+                            rememberInfiniteTransition(label = "playing").animateFloat(
+                                1f, 1.5f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath",
+                            ).value
+                        } else 1f
+                        Box(Modifier.size(10.dp).scale(breath).clip(CircleShape).background(dot))
                     }
                 }
             }

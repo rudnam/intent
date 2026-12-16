@@ -111,14 +111,16 @@ function EditDay({ day, minutes, onSave, onClose }: { day: number; minutes: numb
   );
 }
 
-/** The sounds, one per row; picking one plays a few seconds of it (the phone's own can only play there). */
+/** The sounds, one per row; picking one loops it until it's picked again or the picker closes (the phone's own can only play there). */
 function SoundPicker({ sound, onPick, onClose }: { sound: Sound; onPick: (s: Sound) => void; onClose: () => void }) {
   const ref = useRef<HTMLDivElement>(null);
   const audio = useRef<HTMLAudioElement | null>(null);
+  const [playing, setPlaying] = useState<Sound | null>(null);
 
   const stop = () => {
     audio.current?.pause();
     audio.current = null;
+    setPlaying(null);
   };
 
   useEffect(() => {
@@ -134,15 +136,16 @@ function SoundPicker({ sound, onPick, onClose }: { sound: Sound; onPick: (s: Sou
   useEffect(() => stop, []);
 
   const pick = (s: Sound) => {
+    const again = playing === s;
     stop();
     const file = soundFile(s);
-    if (file) {
+    if (file && !again) {
       const a = new Audio(file);
       a.loop = true;
       a.volume = 0.6;
       void a.play().catch(() => {});
       audio.current = a;
-      setTimeout(() => audio.current === a && stop(), 5000);
+      setPlaying(s);
     }
     if (s !== sound) onPick(s);
   };
@@ -152,7 +155,7 @@ function SoundPicker({ sound, onPick, onClose }: { sound: Sound; onPick: (s: Sou
       <span className="dim">{w.alarmSoundHint}</span>
       <div role="radiogroup" aria-label={w.alarmSound}>
         {SOUNDS.map((s) => (
-          <button key={s} role="radio" aria-checked={s === sound} onClick={() => pick(s)}>
+          <button key={s} role="radio" aria-checked={s === sound} className={s === playing ? 'playing' : ''} onClick={() => pick(s)}>
             <span>{w.soundName(s)}</span>
             <i />
           </button>
