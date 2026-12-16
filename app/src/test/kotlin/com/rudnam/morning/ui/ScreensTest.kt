@@ -112,13 +112,13 @@ class ScreensTest {
 
     private val editDay = LocalDate.of(2026, 12, 15)
 
-    @Test fun editWalk() = shot("15-edit-walk") {
+    @Test fun editDetails() = shot("15-edit-details") {
         EditDay(editDay, com.rudnam.morning.model.Morning(editDay.toString(), walkStart = atDay(editDay, 5 * 60 + 4), walkEnd = atDay(editDay, 5 * 60 + 27)), {}, {})
     }
 
     @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
 
-    @Test fun jaEditWalk() = shotJa("ja-4-edit-walk") {
+    @Test fun jaEditDetails() = shotJa("ja-4-edit-details") {
         EditDay(editDay, com.rudnam.morning.model.Morning(editDay.toString()), {}, {})
     }
 
