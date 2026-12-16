@@ -165,7 +165,10 @@ fun atDay(day: LocalDate, minutes: Int, zone: ZoneId = ZoneId.systemDefault()): 
 private fun minutesOf(millis: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
     java.time.Instant.ofEpochMilli(millis).atZone(zone).let { it.hour * 60 + it.minute }
 
-/** Fixes the walk on a morning (tap its row in the log): its start and end, or no walk at all. */
+/**
+ * A morning's details, opened by tapping its row in the log. Each detail is a
+ * [DetailSection]; the walk (its start and end, or no walk) is the first.
+ */
 @Composable
 fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDismiss: () -> Unit) {
     var m by remember { mutableStateOf(morning ?: Morning(day.toString())) }
@@ -175,15 +178,16 @@ fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDism
         containerColor = Palette.CardHigh,
         title = {
             Column {
-                Text(words.editWalk)
+                Text(words.editDetails)
                 Text(Days.label(day), style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
             }
         },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(words.editWalkHint, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 8.dp))
-                TimeRow(words.walkStart, m.walkStart?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "start" }
-                TimeRow(words.walkEnd, m.walkEnd?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "end" }
+                Text(words.editDetailsHint, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 12.dp))
+                DetailSection(words.walk)
+                TimeRow(words.start, m.walkStart?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "start" }
+                TimeRow(words.end, m.walkEnd?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "end" }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { m = m.copy(walkSkipped = !m.walkSkipped) }) {
                     Checkbox(
                         m.walkSkipped, onCheckedChange = { m = m.copy(walkSkipped = it) },
@@ -211,6 +215,12 @@ fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDism
             onDismiss = { picking = null },
         )
     }
+}
+
+/** The heading of one detail in [EditDay], e.g. "Walk". */
+@Composable
+private fun DetailSection(name: String) {
+    Text(name, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 2.dp))
 }
 
 @Composable
