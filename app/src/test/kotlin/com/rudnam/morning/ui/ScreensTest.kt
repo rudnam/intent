@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import android.app.Application
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -72,7 +73,7 @@ class ScreensTest {
 
     @Composable
     private fun today(morning: Morning?, focus: FocusState = FocusState(), now: Long = t(15, 5, 2), issues: List<Issue> = emptyList(), update: String? = null) =
-        TodayScreen(TodayState(today, morning, settings, focus, now, "Alarm 5:00", issues, update), TodayActions())
+        TodayScreen(TodayState(today, morning, settings, focus, now, words.alarmAt("5:00"), issues, update), TodayActions())
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0))) }
 
