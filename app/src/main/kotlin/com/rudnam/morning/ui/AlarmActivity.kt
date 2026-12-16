@@ -44,7 +44,7 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.lifecycleScope
-import com.rudnam.morning.MorningApp
+import com.rudnam.morning.IntentApp
 import com.rudnam.morning.alarm.RingService
 import com.rudnam.morning.model.Days
 import kotlinx.coroutines.delay
@@ -72,7 +72,7 @@ class AlarmActivity : ComponentActivity() {
     }
 
     private fun dismiss() {
-        val app = application as MorningApp
+        val app = application as IntentApp
         RingService.dismiss(app)
         startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
         lifecycleScope.launch { finish() }

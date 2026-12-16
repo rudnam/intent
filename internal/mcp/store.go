@@ -10,7 +10,7 @@ import (
 	"errors"
 	"time"
 
-	"github.com/rudnam/morning/internal/db"
+	"github.com/rudnam/intent/internal/db"
 )
 
 const (

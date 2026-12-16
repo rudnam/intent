@@ -21,7 +21,7 @@ import android.os.VibrationEffect
 import android.os.Vibrator
 import android.os.VibratorManager
 import androidx.core.content.ContextCompat
-import com.rudnam.morning.MorningApp
+import com.rudnam.morning.IntentApp
 import com.rudnam.morning.R
 import com.rudnam.morning.ui.AlarmActivity
 import com.rudnam.morning.ui.MainActivity
@@ -64,7 +64,7 @@ class RingService : Service() {
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        return Notification.Builder(this, MorningApp.ALARM_CHANNEL)
+        return Notification.Builder(this, IntentApp.ALARM_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_sun)
             .setContentTitle("Alarm")
             .setContentText("Dismiss opens the morning screen")
@@ -168,7 +168,7 @@ class RingService : Service() {
         fun start(c: Context) = ContextCompat.startForegroundService(c, Intent(c, RingService::class.java))
 
         /** Dismiss: stops the ringing and notes the time on today's morning. Only from the app in the foreground. */
-        fun dismiss(app: MorningApp) {
+        fun dismiss(app: IntentApp) {
             if (!ringing.value) return
             val now = System.currentTimeMillis()
             app.startService(Intent(app, RingService::class.java).setAction(ACTION_STOP))

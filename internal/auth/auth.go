@@ -32,8 +32,8 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rudnam/morning/internal/db"
-	"github.com/rudnam/morning/internal/httpx"
+	"github.com/rudnam/intent/internal/db"
+	"github.com/rudnam/intent/internal/httpx"
 )
 
 type Config struct {

@@ -20,7 +20,7 @@ import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 
 /** The app's few long-lived objects (no DI framework: there are four). */
-class MorningApp : Application() {
+class IntentApp : Application() {
     val scope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     val store by lazy { Store(this) }
     val updates by lazy { Updates(this) }
@@ -35,7 +35,7 @@ class MorningApp : Application() {
         settings
         sync.start()
         // Cheap and idempotent: puts back the alarm after an update, a crash or a restore.
-        scope.launch { Alarms.schedule(this@MorningApp, store.settingsNow()) }
+        scope.launch { Alarms.schedule(this@IntentApp, store.settingsNow()) }
     }
 
     private fun channels() {

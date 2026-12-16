@@ -6,7 +6,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import com.rudnam.morning.MorningApp
+import com.rudnam.morning.IntentApp
 import com.rudnam.morning.model.Schedule
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.ui.MainActivity
@@ -42,7 +42,7 @@ object Alarms {
 /** The alarm going off: rings, notes the time on today's morning, and sets tomorrow's. */
 class AlarmReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
-        val app = context.applicationContext as MorningApp
+        val app = context.applicationContext as IntentApp
         val now = System.currentTimeMillis()
         RingService.start(app)
         val pending = goAsync()
@@ -62,7 +62,7 @@ class AlarmReceiver : BroadcastReceiver() {
 class RescheduleReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action !in ACTIONS) return
-        val app = context.applicationContext as MorningApp
+        val app = context.applicationContext as IntentApp
         val pending = goAsync()
         app.scope.launch {
             try {

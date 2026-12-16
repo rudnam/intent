@@ -7,7 +7,7 @@ import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import com.rudnam.morning.MorningApp
+import com.rudnam.morning.IntentApp
 import com.rudnam.morning.R
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.ui.MainActivity
@@ -43,7 +43,7 @@ object WalkNotice {
             context, 31, Intent(context, WalkReceiver::class.java).setAction(DONE).putExtra(DAY, day),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
-        val n = Notification.Builder(context, MorningApp.WALK_CHANNEL)
+        val n = Notification.Builder(context, IntentApp.WALK_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_sun)
             .setContentTitle("Walk")
             .setContentText("Since ${Days.time(start)}")
@@ -69,7 +69,7 @@ class WalkReceiver : BroadcastReceiver() {
     override fun onReceive(context: Context, intent: Intent) {
         if (intent.action != WalkNotice.DONE) return
         val day = WalkNotice.day(intent) ?: return
-        val app = context.applicationContext as MorningApp
+        val app = context.applicationContext as IntentApp
         val end = System.currentTimeMillis()
         WalkNotice.hide(context)
         val pending = goAsync()

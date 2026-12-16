@@ -29,8 +29,8 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"github.com/rudnam/morning/internal/auth"
-	"github.com/rudnam/morning/internal/httpx"
+	"github.com/rudnam/intent/internal/auth"
+	"github.com/rudnam/intent/internal/httpx"
 )
 
 const resourceMetadataPath = "/.well-known/oauth-protected-resource/mcp"

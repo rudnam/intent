@@ -5,7 +5,7 @@
 # (workload identity federation) as the play-publisher service account, which
 # the Play Console lets release to testing tracks. README.md, "Releases".
 #
-#   release/play-upload.sh morning-1.1.aab 1.1
+#   release/play-upload.sh intent-1.1.aab 1.1
 #
 # Needs, from the workflow: GCP_WORKLOAD_IDENTITY_PROVIDER, PLAY_SERVICE_ACCOUNT,
 # and GitHub's ACTIONS_ID_TOKEN_REQUEST_URL/TOKEN (permissions: id-token: write).

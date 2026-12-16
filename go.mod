@@ -1,4 +1,4 @@
-module github.com/rudnam/morning
+module github.com/rudnam/intent
 
 go 1.26.0
 

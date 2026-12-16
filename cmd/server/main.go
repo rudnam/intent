@@ -17,10 +17,10 @@ import (
 	"syscall"
 	"time"
 
-	"github.com/rudnam/morning/internal/auth"
-	"github.com/rudnam/morning/internal/db"
-	"github.com/rudnam/morning/internal/server"
-	"github.com/rudnam/morning/web"
+	"github.com/rudnam/intent/internal/auth"
+	"github.com/rudnam/intent/internal/db"
+	"github.com/rudnam/intent/internal/server"
+	"github.com/rudnam/intent/web"
 )
 
 var version = "dev"

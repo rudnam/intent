@@ -15,8 +15,8 @@ import (
 	"testing"
 	"testing/fstest"
 
-	"github.com/rudnam/morning/internal/auth"
-	"github.com/rudnam/morning/internal/db"
+	"github.com/rudnam/intent/internal/auth"
+	"github.com/rudnam/intent/internal/db"
 )
 
 func newServer(t *testing.T) (*httptest.Server, *http.Client) {
@@ -105,7 +105,9 @@ func TestSyncRoundTrip(t *testing.T) {
 	}
 	call(t, c, srv, "PUT", "/api/settings", `{"label":"CS50x","focusMinutes":25,"breakMinutes":5,"updatedAt":10}`, nil)
 	call(t, c, srv, "PUT", "/api/settings", `{"label":"older","focusMinutes":25,"breakMinutes":5,"updatedAt":5}`, nil)
-	call(t, c, srv, "GET", "/api/sync?after=0", "", &ch)
+	if code := call(t, c, srv, "GET", "/api/sync?after=0&tz=Asia/Tokyo", "", &ch); code != 200 {
+		t.Fatalf("sync status = %d", code)
+	}
 	if len(ch.Mornings) != 1 || ch.Settings == nil || ch.Settings.Label != "CS50x" {
 		t.Fatalf("sync = %+v", ch)
 	}
@@ -179,7 +181,9 @@ func TestMCPConnectAndTools(t *testing.T) {
 	}
 	rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_focus_label","arguments":{"label":"Full Stack Open"}}}`)
 	var ch struct{ Settings struct{ Label string } }
-	call(t, c, srv, "GET", "/api/sync?after=0", "", &ch)
+	if code := call(t, c, srv, "GET", "/api/sync?after=0&tz=Asia/Tokyo", "", &ch); code != 200 {
+		t.Fatalf("sync status = %d", code)
+	}
 	if ch.Settings.Label != "Full Stack Open" {
 		t.Errorf("label after set_focus_label = %q", ch.Settings.Label)
 	}

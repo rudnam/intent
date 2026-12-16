@@ -8,10 +8,10 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rudnam/morning/internal/auth"
-	"github.com/rudnam/morning/internal/httpx"
-	"github.com/rudnam/morning/internal/mcp"
-	"github.com/rudnam/morning/internal/sync"
+	"github.com/rudnam/intent/internal/auth"
+	"github.com/rudnam/intent/internal/httpx"
+	"github.com/rudnam/intent/internal/mcp"
+	"github.com/rudnam/intent/internal/sync"
 )
 
 type Config struct {

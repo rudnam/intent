@@ -23,8 +23,8 @@ android {
         applicationId = "com.rudnam.morning"
         minSdk = 29
         targetSdk = 36
-        versionCode = (System.getenv("MORNING_VERSION_CODE") ?: "1").toInt()
-        versionName = System.getenv("MORNING_VERSION_NAME") ?: "1.0"
+        versionCode = (System.getenv("INTENT_VERSION_CODE") ?: "1").toInt()
+        versionName = System.getenv("INTENT_VERSION_NAME") ?: "1.0"
     }
 
     buildFeatures {
@@ -33,12 +33,12 @@ android {
 
     signingConfigs {
         create("release") {
-            val ks = rootProject.file("keystore/morning.jks")
+            val ks = rootProject.file("keystore/intent.jks")
             if (ks.exists()) {
                 storeFile = ks
-                storePassword = System.getenv("MORNING_KEYSTORE_PASSWORD")
+                storePassword = System.getenv("INTENT_KEYSTORE_PASSWORD")
                 keyAlias = "morning"
-                keyPassword = System.getenv("MORNING_KEY_PASSWORD")
+                keyPassword = System.getenv("INTENT_KEY_PASSWORD")
             }
         }
     }
@@ -48,7 +48,7 @@ android {
             isMinifyEnabled = true
             isShrinkResources = true
             proguardFiles(getDefaultProguardFile("proguard-android-optimize.txt"), "proguard-rules.pro")
-            if (rootProject.file("keystore/morning.jks").exists()) signingConfig = signingConfigs.getByName("release")
+            if (rootProject.file("keystore/intent.jks").exists()) signingConfig = signingConfigs.getByName("release")
         }
     }
 

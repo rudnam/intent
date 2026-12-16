@@ -26,8 +26,8 @@ import (
 	"strconv"
 	"time"
 
-	"github.com/rudnam/morning/internal/auth"
-	"github.com/rudnam/morning/internal/httpx"
+	"github.com/rudnam/intent/internal/auth"
+	"github.com/rudnam/intent/internal/httpx"
 )
 
 // Pomodoro is one focus period; times are epoch milliseconds.

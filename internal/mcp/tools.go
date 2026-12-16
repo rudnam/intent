@@ -7,7 +7,7 @@ import (
 	"strings"
 	"time"
 
-	"github.com/rudnam/morning/internal/sync"
+	"github.com/rudnam/intent/internal/sync"
 )
 
 type toolError struct{ msg string }

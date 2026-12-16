@@ -14,5 +14,5 @@ dependencyResolutionManagement {
         mavenLocal { content { includeModule("org.robolectric", "android-all-instrumented") } }
     }
 }
-rootProject.name = "morning"
+rootProject.name = "intent"
 include(":app")

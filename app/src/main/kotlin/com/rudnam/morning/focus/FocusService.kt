@@ -14,7 +14,7 @@ import android.os.Looper
 import android.os.PowerManager
 import android.os.SystemClock
 import androidx.core.content.ContextCompat
-import com.rudnam.morning.MorningApp
+import com.rudnam.morning.IntentApp
 import com.rudnam.morning.R
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Pomodoro
@@ -52,7 +52,7 @@ class FocusService : Service() {
     private val main = Handler(Looper.getMainLooper())
     private val tick = Any()
     private var wake: PowerManager.WakeLock? = null
-    private val app get() = application as MorningApp
+    private val app get() = application as IntentApp
 
     override fun onBind(intent: Intent?): IBinder? = null
 
@@ -70,7 +70,7 @@ class FocusService : Service() {
     private fun begin() {
         if (state.value.phase != Phase.Idle) return
         startFocus(1)
-        chime(MorningApp.START_CHANNEL, "Pomodoro 1", "Until ${Days.time(state.value.endsAt)}")
+        chime(IntentApp.START_CHANNEL, "Pomodoro 1", "Until ${Days.time(state.value.endsAt)}")
     }
 
     private fun startFocus(number: Int) {
@@ -102,10 +102,10 @@ class FocusService : Service() {
         if (s.phase == Phase.Focus) {
             endPomodoro(s.startedAt, now, done = true)
             startBreak()
-            chime(MorningApp.END_CHANNEL, "Pomodoro ${s.number} done", "Break until ${Days.time(state.value.endsAt)}")
+            chime(IntentApp.END_CHANNEL, "Pomodoro ${s.number} done", "Break until ${Days.time(state.value.endsAt)}")
         } else if (s.phase == Phase.Break) {
             startFocus(s.number + 1)
-            chime(MorningApp.START_CHANNEL, "Pomodoro ${s.number + 1}", "Until ${Days.time(state.value.endsAt)}")
+            chime(IntentApp.START_CHANNEL, "Pomodoro ${s.number + 1}", "Until ${Days.time(state.value.endsAt)}")
         }
     }
 
@@ -179,7 +179,7 @@ class FocusService : Service() {
             s.phase == Phase.Break -> "Pomodoro ${s.number + 1} at ${Days.time(s.endsAt)}"
             else -> "Pomodoro ${s.number} · until ${Days.time(s.endsAt)}"
         }
-        val n = Notification.Builder(this, MorningApp.FOCUS_CHANNEL)
+        val n = Notification.Builder(this, IntentApp.FOCUS_CHANNEL)
             // A cup in a break, the sun in focus: the status-bar chip shows only the icon and the time.
             .setSmallIcon(if (s.phase == Phase.Break) R.drawable.ic_stat_break else R.drawable.ic_stat_sun)
             .setColor(if (s.phase == Phase.Break) 0xFF9CC9B4.toInt() else 0xFFFF9473.toInt())

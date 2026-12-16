@@ -5,7 +5,7 @@ import android.content.Intent
 import android.net.Uri
 import android.util.Base64
 import android.util.Log
-import com.rudnam.morning.MorningApp
+import com.rudnam.morning.IntentApp
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Morning
@@ -65,7 +65,7 @@ private data class AppToken(val token: String, val email: String)
  * Google in the browser, which comes back to the app with a one-time code; the session
  * token stays in a preferences file left out of backups.
  */
-class Sync(private val app: MorningApp) {
+class Sync(private val app: IntentApp) {
     private val prefs = app.getSharedPreferences("account", Context.MODE_PRIVATE)
     private val json = Json { ignoreUnknownKeys = true; encodeDefaults = true; explicitNulls = false }
     private val lock = Mutex()

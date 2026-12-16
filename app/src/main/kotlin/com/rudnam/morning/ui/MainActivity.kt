@@ -37,7 +37,7 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
-import com.rudnam.morning.MorningApp
+import com.rudnam.morning.IntentApp
 import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.alarm.RingService
 import com.rudnam.morning.focus.FocusService
@@ -54,7 +54,7 @@ import java.time.LocalDate
 import java.time.ZonedDateTime
 
 class MainActivity : ComponentActivity() {
-    private val app get() = application as MorningApp
+    private val app get() = application as IntentApp
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -87,12 +87,12 @@ class MainActivity : ComponentActivity() {
 private enum class Tab(val title: String) { Today("Today"), Log("Log"), Settings("Settings") }
 
 /** The settings with one weekday's alarm changed, and the alarm set again. */
-private fun MorningApp.saveSettings(change: (Settings) -> Settings) {
+private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
     scope.launch { Alarms.schedule(this@saveSettings, store.updateSettings(change)) }
 }
 
 @Composable
-private fun Main(app: MorningApp) {
+private fun Main(app: IntentApp) {
     val settings by app.settings.collectAsStateWithLifecycle()
     val mornings by app.store.mornings.collectAsStateWithLifecycle(emptyList())
     val focus by FocusService.current.collectAsStateWithLifecycle()
@@ -235,7 +235,7 @@ private fun Activity.openPlayPage() {
 }
 
 private fun todayActions(
-    app: MorningApp,
+    app: IntentApp,
     today: LocalDate,
     choose: () -> Unit,
     open: () -> Unit,

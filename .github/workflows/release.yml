@@ -12,7 +12,7 @@
 # The versionCode is one above the last android-<n> release (versionName
 # 1.<n-1>: versionCode 2 is 1.1). The upload key is in the android-release
 # environment, which only main may use: secrets ANDROID_KEYSTORE_BASE64
-# (base64 of morning.jks), ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_PASSWORD.
+# (base64 of intent.jks), ANDROID_KEYSTORE_PASSWORD and ANDROID_KEY_PASSWORD.
 # Play upload needs no key: release/play-upload.sh trades GitHub's OIDC token
 # for a Google one (workload identity federation) as the play-publisher service
 # account; the environment's variables GCP_WORKLOAD_IDENTITY_PROVIDER and
@@ -114,8 +114,8 @@ jobs:
         run: |
           [[ $CODE =~ ^[0-9]+$ ]] || { echo "::error::Not a versionCode: $CODE"; exit 1; }
           name="1.$((CODE - 1))"
-          echo "MORNING_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
-          echo "MORNING_VERSION_NAME=$name" >> "$GITHUB_ENV"
+          echo "INTENT_VERSION_CODE=$CODE" >> "$GITHUB_ENV"
+          echo "INTENT_VERSION_NAME=$name" >> "$GITHUB_ENV"
           echo "name=$name" >> "$GITHUB_OUTPUT"
           echo "Releasing $name (versionCode $CODE)" >> "$GITHUB_STEP_SUMMARY"
 
@@ -128,9 +128,9 @@ jobs:
           [[ -n $KEYSTORE && -n $STORE_PASSWORD && -n $KEY_PASSWORD ]] || { echo "::error::The android-release environment is missing its secrets"; exit 1; }
           umask 077
           mkdir -p keystore
-          base64 -d <<<"$KEYSTORE" > keystore/morning.jks
-          echo "MORNING_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
-          echo "MORNING_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
+          base64 -d <<<"$KEYSTORE" > keystore/intent.jks
+          echo "INTENT_KEYSTORE_PASSWORD=$STORE_PASSWORD" >> "$GITHUB_ENV"
+          echo "INTENT_KEY_PASSWORD=$KEY_PASSWORD" >> "$GITHUB_ENV"
 
       - name: Build
         run: ./gradlew bundleRelease assembleRelease
@@ -144,19 +144,19 @@ jobs:
 
       - name: Remove the signing key
         if: always()
-        run: rm -f keystore/morning.jks
+        run: rm -f keystore/intent.jks
 
       - name: Keep the files as a GitHub release
         id: keep
         run: |
           tag=android-$CODE
-          name=$MORNING_VERSION_NAME
-          cp app/build/outputs/apk/release/app-release.apk "morning-$name.apk"
-          cp app/build/outputs/bundle/release/app-release.aab "morning-$name.aab"
+          name=$INTENT_VERSION_NAME
+          cp app/build/outputs/apk/release/app-release.apk "intent-$name.apk"
+          cp app/build/outputs/bundle/release/app-release.aab "intent-$name.aab"
           notes=$(release/release-notes.sh "android-$((CODE - 1))" "$SHA")
-          gh release create "$tag" --target "$SHA" --title "Morning $name" \
-            --notes "$(printf 'Morning %s (versionCode %s), built from %s.\n\n%s\n' "$name" "$CODE" "${SHA::7}" "$notes")" \
-            "morning-$name.apk" "morning-$name.aab"
+          gh release create "$tag" --target "$SHA" --title "Intent $name" \
+            --notes "$(printf 'Intent %s (versionCode %s), built from %s.\n\n%s\n' "$name" "$CODE" "${SHA::7}" "$notes")" \
+            "intent-$name.apk" "intent-$name.aab"
           echo "GitHub release: $tag" >> "$GITHUB_STEP_SUMMARY"
           echo "tag=$tag" >> "$GITHUB_OUTPUT"
 

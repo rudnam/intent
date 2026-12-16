@@ -17,8 +17,8 @@ import (
 	"slices"
 	"strings"
 
-	"github.com/rudnam/morning/internal/httpx"
-	"github.com/rudnam/morning/internal/sync"
+	"github.com/rudnam/intent/internal/httpx"
+	"github.com/rudnam/intent/internal/sync"
 )
 
 type Handler struct {
