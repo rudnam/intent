@@ -1,5 +1,6 @@
 package com.rudnam.morning.focus
 
+import com.rudnam.morning.model.words
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -70,7 +71,7 @@ class FocusService : Service() {
     private fun begin() {
         if (state.value.phase != Phase.Idle) return
         startFocus(1)
-        chime(IntentApp.START_CHANNEL, "Pomodoro 1", "Until ${Days.time(state.value.endsAt)}")
+        chime(IntentApp.START_CHANNEL, words.pomodoro(1), words.until(Days.time(state.value.endsAt)))
     }
 
     private fun startFocus(number: Int) {
@@ -102,10 +103,10 @@ class FocusService : Service() {
         if (s.phase == Phase.Focus) {
             endPomodoro(s.startedAt, now, done = true)
             startBreak()
-            chime(IntentApp.END_CHANNEL, "Pomodoro ${s.number} done", "Break until ${Days.time(state.value.endsAt)}")
+            chime(IntentApp.END_CHANNEL, words.pomodoroDone(s.number), words.breakUntil(Days.time(state.value.endsAt)))
         } else if (s.phase == Phase.Break) {
             startFocus(s.number + 1)
-            chime(IntentApp.START_CHANNEL, "Pomodoro ${s.number + 1}", "Until ${Days.time(state.value.endsAt)}")
+            chime(IntentApp.START_CHANNEL, words.pomodoro(s.number + 1), words.until(Days.time(state.value.endsAt)))
         }
     }
 
@@ -173,11 +174,11 @@ class FocusService : Service() {
             PendingIntent.FLAG_IMMUTABLE,
         )
         val label = app.settings.value.label.ifBlank { null }
-        val title = if (s.phase == Phase.Break) "Break" else listOfNotNull("Focus", label).joinToString(" · ")
+        val title = if (s.phase == Phase.Break) words.focusBreak else listOfNotNull(words.focus, label).joinToString(" · ")
         val text = when {
-            s.paused -> "Paused · ${clock(s.left)} left"
-            s.phase == Phase.Break -> "Pomodoro ${s.number + 1} at ${Days.time(s.endsAt)}"
-            else -> "Pomodoro ${s.number} · until ${Days.time(s.endsAt)}"
+            s.paused -> words.pausedLeft(clock(s.left))
+            s.phase == Phase.Break -> words.nextPomodoroAt(s.number + 1, Days.time(s.endsAt))
+            else -> words.pomodoroUntil(s.number, Days.time(s.endsAt))
         }
         val n = Notification.Builder(this, IntentApp.FOCUS_CHANNEL)
             // A cup in a break, the sun in focus: the status-bar chip shows only the icon and the time.
@@ -192,9 +193,9 @@ class FocusService : Service() {
             .setChronometerCountDown(true)
             .setWhen(s.endsAt)
             .setContentIntent(open)
-            .addAction(if (s.paused) action("Resume", RESUME, 21) else action("Pause", PAUSE, 22))
-            .addAction(action("Stop", STOP, 23))
-            .liveUpdate(chip = if (s.paused) "Paused" else null) // the countdown in the status bar
+            .addAction(if (s.paused) action(words.resume, RESUME, 21) else action(words.pause, PAUSE, 22))
+            .addAction(action(words.stop, STOP, 23))
+            .liveUpdate(chip = if (s.paused) words.paused else null) // the countdown in the status bar
             .build()
         if (Build.VERSION.SDK_INT >= 34) {
             startForeground(NOTIFICATION, n, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)

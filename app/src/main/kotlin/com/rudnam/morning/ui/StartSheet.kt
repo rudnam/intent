@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
@@ -69,11 +70,11 @@ fun StartSheet(
     ) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Focus on", Modifier.padding(bottom = 0.dp))
+                SectionLabel(words.focusOn, Modifier.padding(bottom = 0.dp))
                 OutlinedTextField(
                     value = text,
                     onValueChange = { text = it.take(200) },
-                    placeholder = { Text("What you're working on") },
+                    placeholder = { Text(words.focusOnHint) },
                     singleLine = true,
                     modifier = Modifier.fillMaxWidth(),
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
@@ -84,17 +85,17 @@ fun StartSheet(
             }
             if (recent.isNotEmpty()) {
                 Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                    SectionLabel("Recent", Modifier.padding(bottom = 0.dp))
+                    SectionLabel(words.recent, Modifier.padding(bottom = 0.dp))
                     FlowRow(horizontalArrangement = Arrangement.spacedBy(8.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
                         for (r in recent) Pill(r, on = r == text.trim()) { text = r }
                     }
                 }
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
-                SectionLabel("Length", Modifier.padding(bottom = 0.dp))
+                SectionLabel(words.length, Modifier.padding(bottom = 0.dp))
                 Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(Palette.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                    for (n in LENGTHS) Segment("$n min", !other && minutes == n, Modifier.weight(1f)) { other = false; onMinutes(n) }
-                    Segment("Other", other, Modifier.weight(1f)) { other = true }
+                    for (n in LENGTHS) Segment(words.minutesShort(n.toLong()), !other && minutes == n, Modifier.weight(1f)) { other = false; onMinutes(n) }
+                    Segment(words.other, other, Modifier.weight(1f)) { other = true }
                 }
                 if (other) {
                     Row(verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(10.dp)) {
@@ -114,7 +115,7 @@ fun StartSheet(
                     }
                 }
             }
-            MainButton("Start $minutes min", Modifier.fillMaxWidth().padding(top = 4.dp), onClick = { save(); onStart() })
+            MainButton(words.startMinutes(minutes), Modifier.fillMaxWidth().padding(top = 4.dp), onClick = { save(); onStart() })
         }
     }
 }

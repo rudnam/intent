@@ -4,8 +4,6 @@ import java.time.Instant
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.format.DateTimeFormatter
-import java.time.format.TextStyle
-import java.util.Locale
 
 /** Days run from 04:00 to 04:00, like RudRoutine: a pomodoro at 00:30 belongs to the day before. */
 object Days {
@@ -17,11 +15,11 @@ object Days {
     /** Index into the Su–Sa week (Sunday 0). */
     fun weekdayIndex(date: LocalDate): Int = date.dayOfWeek.value % 7
 
-    val WEEKDAYS = listOf("Su", "Mo", "Tu", "We", "Th", "Fr", "Sa")
+    /** Su–Sa, or 日–土. */
+    val WEEKDAYS: List<String> get() = words.weekdays
 
-    /** "Tu 15 Dec" */
-    fun label(date: LocalDate): String =
-        "${WEEKDAYS[weekdayIndex(date)]} ${date.dayOfMonth} ${date.month.getDisplayName(TextStyle.SHORT, Locale.ENGLISH)}"
+    /** "Tu 15 Dec", or "12月15日(火)" */
+    fun label(date: LocalDate): String = words.dayLabel(date)
 
     private val clock = DateTimeFormatter.ofPattern("H:mm")
 

@@ -1,5 +1,6 @@
 package com.rudnam.morning
 
+import com.rudnam.morning.model.words
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
@@ -40,13 +41,13 @@ class IntentApp : Application() {
 
     private fun channels() {
         val nm = getSystemService(NotificationManager::class.java)
-        val alarm = NotificationChannel(ALARM_CHANNEL, "Alarm", NotificationManager.IMPORTANCE_HIGH).apply {
+        val alarm = NotificationChannel(ALARM_CHANNEL, words.alarm, NotificationManager.IMPORTANCE_HIGH).apply {
             setSound(null, null) // the ring service plays the sound, rising, as an alarm
             enableVibration(false)
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        val focus = NotificationChannel(FOCUS_CHANNEL, "Focus timer", NotificationManager.IMPORTANCE_LOW)
-        val walk = NotificationChannel(WALK_CHANNEL, "Walk", NotificationManager.IMPORTANCE_LOW)
+        val focus = NotificationChannel(FOCUS_CHANNEL, words.channelFocus, NotificationManager.IMPORTANCE_LOW)
+        val walk = NotificationChannel(WALK_CHANNEL, words.walk, NotificationManager.IMPORTANCE_LOW)
         // A channel's sound is fixed once made, so the two sounds get channels of their own.
         // High importance with public visibility: they sound, buzz and show on a locked phone.
         fun bell(id: String, name: String, sound: Int, buzz: LongArray) = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
@@ -58,8 +59,8 @@ class IntentApp : Application() {
             vibrationPattern = buzz
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
-        val starts = bell(START_CHANNEL, "Pomodoro starts", R.raw.start, longArrayOf(0, 120))
-        val ends = bell(END_CHANNEL, "Pomodoro ends", R.raw.end, longArrayOf(0, 120, 110, 120))
+        val starts = bell(START_CHANNEL, words.channelStart, R.raw.start, longArrayOf(0, 120))
+        val ends = bell(END_CHANNEL, words.channelEnd, R.raw.end, longArrayOf(0, 120, 110, 120))
         nm.deleteNotificationChannel("chime") // the old single sound
         nm.createNotificationChannels(listOf(alarm, focus, starts, ends, walk))
     }

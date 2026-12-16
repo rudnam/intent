@@ -1,5 +1,6 @@
 package com.rudnam.morning.alarm
 
+import com.rudnam.morning.model.words
 import android.app.Notification
 import android.app.NotificationManager
 import android.app.PendingIntent
@@ -66,14 +67,14 @@ class RingService : Service() {
         )
         return Notification.Builder(this, IntentApp.ALARM_CHANNEL)
             .setSmallIcon(R.drawable.ic_stat_sun)
-            .setContentTitle("Alarm")
-            .setContentText("Dismiss opens the morning screen")
+            .setContentTitle(words.alarm)
+            .setContentText(words.dismissOpens)
             .setCategory(Notification.CATEGORY_ALARM)
             .setVisibility(Notification.VISIBILITY_PUBLIC)
             .setOngoing(true)
             .setFullScreenIntent(full, true)
             .setContentIntent(full)
-            .addAction(Notification.Action.Builder(null, "Dismiss", dismiss).build())
+            .addAction(Notification.Action.Builder(null, words.dismiss, dismiss).build())
             .build()
     }
 

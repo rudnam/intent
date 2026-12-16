@@ -188,3 +188,23 @@ func TestMCPConnectAndTools(t *testing.T) {
 		t.Errorf("label after set_focus_label = %q", ch.Settings.Label)
 	}
 }
+
+func TestPrefersJapanese(t *testing.T) {
+	for h, want := range map[string]bool{"ja,en-US;q=0.9": true, "ja-JP": true, "en-US,ja;q=0.8": false, "": false, "jam": false} {
+		if got := prefersJapanese(h); got != want {
+			t.Errorf("prefersJapanese(%q) = %v", h, got)
+		}
+	}
+}
+
+// Every device sends its time zone with each sync; storing it must never
+// break the sync itself.
+func TestSyncWithTimeZone(t *testing.T) {
+	srv, c := newServer(t)
+	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
+	for _, tz := range []string{"Asia%2FTokyo", "Asia%2FTokyo", "Europe%2FLondon", "Not%2FAZone"} {
+		if code := call(t, c, srv, "GET", "/api/sync?after=0&tz="+tz, "", nil); code != 200 {
+			t.Fatalf("sync with tz=%s: %d", tz, code)
+		}
+	}
+}

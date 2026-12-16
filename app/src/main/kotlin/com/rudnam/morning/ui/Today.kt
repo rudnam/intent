@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -119,15 +120,15 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
 @Composable
 private fun UpdateCard(version: String, onUpdate: () -> Unit, onLater: () -> Unit) {
     Panel {
-        Text("Intent $version is ready", style = MaterialTheme.typography.titleMedium)
+        Text(words.updateReady(version), style = MaterialTheme.typography.titleMedium)
         Text(
-            "Play installs it and opens Intent again. Your alarms stay set.",
+            words.updateBody,
             style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp),
         )
         Row(Modifier.fillMaxWidth().padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
-            SideButton("Update", Modifier.weight(1f), onUpdate) // the morning keeps the orange
+            SideButton(words.update, Modifier.weight(1f), onUpdate) // the morning keeps the orange
             Spacer(Modifier.padding(4.dp))
-            QuietButton("Later", onClick = onLater)
+            QuietButton(words.later, onClick = onLater)
         }
     }
 }
@@ -138,7 +139,7 @@ private fun IssueCard(issue: Issue, onFix: () -> Unit) {
         Text(issue.title, style = MaterialTheme.typography.titleMedium)
         Text(issue.text, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
         Text(
-            "Open settings",
+            words.openSettings,
             style = MaterialTheme.typography.labelLarge, color = Palette.Accent,
             modifier = Modifier.padding(top = 10.dp).clickable(onClick = onFix).padding(vertical = 4.dp),
         )
@@ -159,7 +160,7 @@ private fun WalkCard(s: TodayState, a: TodayActions) {
     if (walk == Walk.Done) {
         Panel {
             Row(verticalAlignment = Alignment.CenterVertically) {
-                Text("Walk", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                Text(words.walk, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                 Text(
                     "${Days.time(m!!.walkStart!!)} – ${Days.time(m.walkEnd!!)} · ${minutes(m.walkEnd - m.walkStart)}",
                     style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
@@ -170,12 +171,12 @@ private fun WalkCard(s: TodayState, a: TodayActions) {
     }
     Panel {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Walk", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(words.walk, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             AnimatedContent(walk, transitionSpec = stateChange(), label = "walkTag") { w ->
                 when (w) {
-                    Walk.Done -> Tag("Done", Palette.Done)
-                    Walk.Walking -> Tag("Walking", Palette.Accent)
-                    Walk.Skipped -> Tag("Skipped")
+                    Walk.Done -> Tag(words.done, Palette.Done)
+                    Walk.Walking -> Tag(words.walking, Palette.Accent)
+                    Walk.Skipped -> Tag(words.skipped)
                     Walk.Ready -> Spacer(Modifier)
                 }
             }
@@ -184,25 +185,25 @@ private fun WalkCard(s: TodayState, a: TodayActions) {
             Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
                 when (w) {
                     Walk.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        MainButton("Start", Modifier.weight(1f), a.walkStart)
+                        MainButton(words.start, Modifier.weight(1f), a.walkStart)
                         Spacer(Modifier.padding(4.dp))
-                        QuietButton("Skip today", onClick = a.walkSkip)
+                        QuietButton(words.skipToday, onClick = a.walkSkip)
                     }
                     Walk.Walking -> {
                         val start = m!!.walkStart!!
                         Text(
-                            "Since ${Days.time(start)} · ${minutes(s.now - start)}",
+                            words.sinceFor(Days.time(start), minutes(s.now - start)),
                             style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
                         )
-                        MainButton("Done", Modifier.fillMaxWidth().padding(top = 12.dp), a.walkDone)
+                        MainButton(words.done, Modifier.fillMaxWidth().padding(top = 12.dp), a.walkDone)
                     }
                     Walk.Done -> Text(
                         "${Days.time(m!!.walkStart!!)} – ${Days.time(m.walkEnd!!)} · ${minutes(m.walkEnd - m.walkStart)}",
                         style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
                     )
                     Walk.Skipped -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text("No walk today", style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.weight(1f))
-                        QuietButton("Undo", onClick = a.walkUndo)
+                        Text(words.noWalkToday, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.weight(1f))
+                        QuietButton(words.undo, onClick = a.walkUndo)
                     }
                 }
             }
@@ -212,7 +213,7 @@ private fun WalkCard(s: TodayState, a: TodayActions) {
 
 private fun minutes(ms: Long): String {
     val m = (ms / 60_000).coerceAtLeast(0)
-    return if (m < 60) "$m min" else "${m / 60} h ${m % 60} min"
+    return words.duration(m)
 }
 
 @Composable
@@ -223,12 +224,12 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
     val finished = s.morning?.finished ?: 0
     Panel(if (running && web == null) Modifier.clickable(onClick = a.open) else Modifier) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text("Focus", style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Text(words.focus, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             val tag = when {
-                web != null -> "On the web"
-                f.phase == Phase.Break -> "Break"
-                running -> "Pomodoro ${f.number}"
-                finished > 0 -> "$finished done today"
+                web != null -> words.onTheWeb
+                f.phase == Phase.Break -> words.focusBreak
+                running -> words.pomodoro(f.number)
+                finished > 0 -> words.doneToday(finished)
                 else -> ""
             }
             AnimatedContent(tag, transitionSpec = stateChange(), label = "focusTag") { t ->
@@ -254,10 +255,10 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
                     if (!on) {
                         // Orange once the walk is behind you: then it's the next thing to do.
                         val next = finished == 0 && walkOf(s.morning).let { it == Walk.Done || it == Walk.Skipped }
-                        ActionButton(if (finished > 0) "Start another" else "Start focus", next, Modifier.weight(1f), a.focusStart)
+                        ActionButton(if (finished > 0) words.startAnother else words.startFocus, next, Modifier.weight(1f), a.focusStart)
                     } else {
-                        SideButton(if (paused) "Resume" else "Pause", Modifier.weight(1f), if (paused) a.resume else a.pause)
-                        HoldButton("Hold to stop", Modifier.weight(1f), onDone = a.stop)
+                        SideButton(if (paused) words.resume else words.pause, Modifier.weight(1f), if (paused) a.resume else a.pause)
+                        HoldButton(words.holdToStop, Modifier.weight(1f), onDone = a.stop)
                     }
                 }
             }
@@ -280,7 +281,7 @@ fun LabelChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit)
         horizontalArrangement = Arrangement.spacedBy(6.dp),
     ) {
         Text(
-            label.ifBlank { "What are you working on?" },
+            label.ifBlank { words.whatAreYouOn },
             style = MaterialTheme.typography.labelLarge,
             color = if (label.isBlank()) Palette.Dim else Palette.Ink,
             maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,

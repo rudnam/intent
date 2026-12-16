@@ -3,20 +3,23 @@
 const walk = (a: number, b: number): [number, number, string] => [a, b, 'walk'];
 const pom = (a: number): [number, number, string] => [a, a + 25, 'pom'];
 
+// Day names follow the page's language (ja/index.html is lang="ja").
+const ja = document.documentElement.lang === 'ja';
+const day = (en: string, jp: string) => (ja ? jp : en);
 const rows: [string, [number, number, string][]][] = [
-  ['We 16', [walk(308, 341), pom(372), pom(402)]],
-  ['Tu 15', [walk(305, 338), pom(350), pom(380), pom(410)]],
-  ['Mo 14', [pom(330), pom(360)]],
-  ['Su 13', []],
-  ['Sa 12', [walk(370, 415)]],
+  [day('We 16', '16(水)'), [walk(308, 341), pom(372), pom(402)]],
+  [day('Tu 15', '15(火)'), [walk(305, 338), pom(350), pom(380), pom(410)]],
+  [day('Mo 14', '14(月)'), [pom(330), pom(360)]],
+  [day('Su 13', '13(日)'), []],
+  [day('Sa 12', '12(土)'), [walk(370, 415)]],
 ];
 
 const el = document.getElementById('rows')!;
-for (const [day, bars] of rows) {
+for (const [name, bars] of rows) {
   const row = document.createElement('div');
   row.className = 'row';
   const label = document.createElement('span');
-  label.textContent = day;
+  label.textContent = name;
   const track = document.createElement('div');
   track.className = 'track';
   for (const [from, to, kind] of bars) {

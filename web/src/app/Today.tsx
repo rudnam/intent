@@ -3,6 +3,7 @@ import type { Morning, Settings } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
 import type { Data } from './store.ts';
 import { Timeline } from './Timeline.tsx';
+import { w } from './words.ts';
 
 type Props = {
   today: string;
@@ -24,7 +25,7 @@ export function Today({ today, data, onStart, onSettings }: Props) {
           <h1>{label(today)}</h1>
           <div className="anchor">
             <button className="chip" aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
-              {s.label || 'What are you working on?'}
+              {s.label || w.whatAreYouOn}
               <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                 <path d="M3.5 5.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
               </svg>
@@ -36,18 +37,18 @@ export function Today({ today, data, onStart, onSettings }: Props) {
         <div className="bar" />
         <div className="actions">
           <button className="primary" onClick={onStart}>
-            Start focus
+            {w.startFocus}
           </button>
         </div>
       </section>
 
       <aside>
         <section>
-          <h2>This morning</h2>
+          <h2>{w.thisMorning}</h2>
           <MorningRows m={m} />
         </section>
         <section>
-          <h2>This week</h2>
+          <h2>{w.thisWeek}</h2>
           {week.map((d) => (
             <div className="weekrow" key={d}>
               <span>{short(d)}</span>
@@ -62,11 +63,11 @@ export function Today({ today, data, onStart, onSettings }: Props) {
 
 function MorningRows({ m }: { m?: Morning }) {
   const rows: [string, string][] = [];
-  if (m?.walkSkipped) rows.push(['Walk', 'Skipped']);
-  else if (m?.walkStart) rows.push(['Walk', `${clock(m.walkStart)} – ${m.walkEnd ? clock(m.walkEnd) : '…'}`]);
+  if (m?.walkSkipped) rows.push([w.walk, w.skipped]);
+  else if (m?.walkStart) rows.push([w.walk, `${clock(m.walkStart)} – ${m.walkEnd ? clock(m.walkEnd) : '…'}`]);
   // A pomodoro stopped early isn't shown: only finished ones and the one running.
-  m?.pomodoros.filter((p) => p.done || !p.end).forEach((p, i) => rows.push([`Pomodoro ${i + 1}`, `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}`]));
-  if (rows.length === 0) return <p className="dim empty">Nothing yet.</p>;
+  m?.pomodoros.filter((p) => p.done || !p.end).forEach((p, i) => rows.push([w.pomodoro(i + 1), `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}`]));
+  if (rows.length === 0) return <p className="dim empty">{w.nothingYet}</p>;
   return (
     <>
       {rows.map(([a, b], i) => (
@@ -108,15 +109,15 @@ function LabelPicker({ mornings, settings, onChange, onClose }: { mornings: Reco
   });
 
   return (
-    <div className="picker" ref={ref} role="dialog" aria-label="Focus on">
+    <div className="picker" ref={ref} role="dialog" aria-label={w.focusOn}>
       <label>
-        <span className="dim">Focus on</span>
+        <span className="dim">{w.focusOn}</span>
         <input
           id="focus-label"
           autoFocus
           value={text}
           maxLength={200}
-          placeholder="e.g. Full Stack Open"
+          placeholder={w.focusOnExample}
           onChange={(e) => setText(e.target.value)}
           onKeyDown={(e) => {
             if (e.key === 'Enter') {
@@ -143,7 +144,7 @@ function LabelPicker({ mornings, settings, onChange, onClose }: { mornings: Reco
           ))}
         </div>
       )}
-      <div className="seg" role="group" aria-label="Length">
+      <div className="seg" role="group" aria-label={w.length}>
         {LENGTHS.map((n) => (
           <button
             key={n}
@@ -153,11 +154,11 @@ function LabelPicker({ mornings, settings, onChange, onClose }: { mornings: Reco
               onChange({ focusMinutes: n });
             }}
           >
-            {n} min
+            {w.min(n)}
           </button>
         ))}
         <button aria-pressed={other} onClick={() => setOther(true)}>
-          Other
+          {w.other}
         </button>
       </div>
       {other && (
@@ -173,7 +174,7 @@ function LabelPicker({ mornings, settings, onChange, onClose }: { mornings: Reco
               if (n >= 1 && n <= 180) onChange({ focusMinutes: n });
             }}
           />
-          <span className="dim">minutes</span>
+          <span className="dim">{w.minutes}</span>
         </label>
       )}
     </div>

@@ -1,6 +1,7 @@
 import type { Morning } from './api.ts';
-import { addDays, clock, MONTH_NAMES, parseDay, short } from './days.ts';
+import { addDays, clock, parseDay, short } from './days.ts';
 import { Timeline } from './Timeline.tsx';
+import { w } from './words.ts';
 
 type Row = { day: string; m?: Morning; label?: string };
 
@@ -21,7 +22,7 @@ function rows(mornings: Record<string, Morning>, today: string): Row[] {
 
 function walk(m?: Morning): string {
   if (!m) return '—';
-  if (m.walkSkipped) return 'No walk';
+  if (m.walkSkipped) return w.noWalk;
   if (m.walkStart) return `${clock(m.walkStart)}–${m.walkEnd ? clock(m.walkEnd) : '…'}`;
   return m.pomodoros.some((x) => x.done || !x.end) ? '' : '—';
 }
@@ -38,14 +39,14 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
   if (list.length === 0) {
     return (
       <main className="wrap log enter">
-        <p className="dim empty">Each morning gets one row here, starting with your first walk or pomodoro.</p>
+        <p className="dim empty">{w.logEmpty}</p>
       </main>
     );
   }
   const groups: { name: string; rows: Row[] }[] = [];
   for (const r of list) {
     const d = parseDay(r.day);
-    const name = MONTH_NAMES[d.getMonth()] + (d.getFullYear() !== parseDay(today).getFullYear() ? ` ${d.getFullYear()}` : '');
+    const name = w.month(d.getMonth(), d.getFullYear() !== parseDay(today).getFullYear() ? d.getFullYear() : null);
     if (groups.at(-1)?.name !== name) groups.push({ name, rows: [] });
     groups.at(-1)!.rows.push(r);
   }
@@ -57,7 +58,7 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
             <h1>{g.name}</h1>
             {i === 0 && (
               <a className="back more" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
-                Time spent
+                {w.timeSpent}
                 <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                   <path d="M5.6 3.5 9.1 7l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                 </svg>
@@ -73,9 +74,9 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
                 <span>7:00</span>
                 <span>7:30</span>
               </div>
-              <span>Walk</span>
-              <span>Pomodoros</span>
-              <span>Focus on</span>
+              <span>{w.walk}</span>
+              <span>{w.pomodoros}</span>
+              <span>{w.focusOn}</span>
             </div>
             {g.rows.map((r) => (
               <div className="tr" key={r.day}>

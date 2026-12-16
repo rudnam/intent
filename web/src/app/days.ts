@@ -1,10 +1,9 @@
+import { w } from './words.ts';
 // Days run from 04:00 to 04:00, as on the phone: a pomodoro at 00:30
 // belongs to the day before. Weeks run Su to Sa.
 
 export const START_HOUR = 4;
-export const WEEKDAYS = ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa'];
-const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-export const MONTH_NAMES = ['January', 'February', 'March', 'April', 'May', 'June', 'July', 'August', 'September', 'October', 'November', 'December'];
+export const WEEKDAYS = w.weekdays;
 
 const pad = (n: number) => String(n).padStart(2, '0');
 
@@ -26,16 +25,16 @@ export function addDays(day: string, n: number): string {
   return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}`;
 }
 
-/** "We 16" */
+/** "We 16", "16(水)" */
 export function short(day: string): string {
   const d = parseDay(day);
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()}`;
+  return w.short(WEEKDAYS[d.getDay()], d.getDate(), d.getMonth());
 }
 
-/** "We 16 Dec" */
+/** "We 16 Dec", "12月16日(水)" */
 export function label(day: string): string {
   const d = parseDay(day);
-  return `${WEEKDAYS[d.getDay()]} ${d.getDate()} ${MONTHS[d.getMonth()]}`;
+  return w.label(WEEKDAYS[d.getDay()], d.getDate(), d.getMonth());
 }
 
 /** "6:12" */

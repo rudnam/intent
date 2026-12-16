@@ -1,5 +1,6 @@
 package com.rudnam.morning.ui
 
+import com.rudnam.morning.model.words
 import androidx.activity.compose.BackHandler
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.animateFloatAsState
@@ -54,19 +55,19 @@ fun TimeSpentScreen(mornings: List<Morning>, today: LocalDate, onBack: () -> Uni
                 horizontalArrangement = Arrangement.spacedBy(2.dp),
             ) {
                 Box(Modifier.rotate(90f)) { Chevron() }
-                Text("Log", style = MaterialTheme.typography.labelLarge, color = Palette.Dim)
+                Text(words.log, style = MaterialTheme.typography.labelLarge, color = Palette.Dim)
             }
         }
-        Text("Time spent", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
+        Text(words.timeSpent, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
         Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(Palette.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-            Segment("This month", !allTime, Modifier.weight(1f)) { allTime = false }
-            Segment("All time", allTime, Modifier.weight(1f)) { allTime = true }
+            Segment(words.thisMonth, !allTime, Modifier.weight(1f)) { allTime = false }
+            Segment(words.allTime, allTime, Modifier.weight(1f)) { allTime = true }
         }
         AnimatedContent(allTime, transitionSpec = { fadeIn(Motion.enter(240)) togetherWith fadeOut(Motion.exit(100)) }, label = "range") { all ->
             val totals = TimeSpent.totals(mornings, if (all) null else today.withDayOfMonth(1))
             Column(Modifier.padding(top = 12.dp)) {
                 if (totals.isEmpty()) {
-                    Text("No pomodoros yet.", style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(vertical = 14.dp))
+                    Text(words.noPomodorosYet, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(vertical = 14.dp))
                 }
                 val max = totals.firstOrNull()?.minutes ?: 1
                 for (t in totals) TotalRow(t, t.minutes.toFloat() / max)
@@ -81,7 +82,7 @@ private fun TotalRow(t: TimeSpent.Total, fraction: Float) {
     Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
-                t.label ?: "No label", style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
+                t.label ?: words.noLabel, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
                 color = if (t.label == null) Palette.Dim else Palette.Ink, modifier = Modifier.weight(1f),
             )
             Text(TimeSpent.format(t.minutes), style = MaterialTheme.typography.bodyLarge)
