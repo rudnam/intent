@@ -63,17 +63,20 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .track { position: relative; height: 8px; border-radius: 4px; background: #131B1F; }
 .track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
 .track .walk { background: var(--done); } .track .pom { background: var(--accent); }
-/* Hovering a bar says what it was. The hit area is taller than the bar. */
-.track i { transition: filter .15s; }
-.track i::before { content: ''; position: absolute; inset: -8px 0; }
-.track i::after {
-  content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 2px; z-index: 2;
-  white-space: nowrap; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--card-high);
-  border: 1px solid var(--edge); color: var(--ink); font-size: 13px; font-style: normal; font-weight: 500; line-height: 16px;
-  opacity: 0; transition: opacity .15s, translate .15s;
+/* Hovering a bar says what it was. The hit area is taller than the bar.
+   Only where there is hover: on a phone the hidden tips would widen the page. */
+@media (hover: hover) {
+  .track i { transition: filter .15s; }
+  .track i::before { content: ''; position: absolute; inset: -8px 0; }
+  .track i::after {
+    content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 2px; z-index: 2;
+    white-space: nowrap; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--card-high);
+    border: 1px solid var(--edge); color: var(--ink); font-size: 13px; font-style: normal; font-weight: 500; line-height: 16px;
+    opacity: 0; transition: opacity .15s, translate .15s;
+  }
+  .track i:hover { filter: brightness(1.12); }
+  .track i:hover::after { opacity: 1; translate: -50% 0; }
 }
-.track i:hover { filter: brightness(1.12); }
-.track i:hover::after { opacity: 1; translate: -50% 0; }
 
 /* The label picker drops in under its button. */
 .picker { position: absolute; right: 0; top: calc(100% + 8px); z-index: 10; width: min(360px, 88vw); background: var(--card-high); border: 1px solid var(--edge); border-radius: 20px; padding: 18px; display: flex; flex-direction: column; gap: 14px; box-shadow: 0 18px 48px rgba(0,0,0,.45); transform-origin: top right; animation: pop .18s var(--settle) both; }
@@ -147,6 +150,16 @@ a.back.more:hover svg { translate: 2px 0; }
 @media (max-width: 640px) {
   .card.focus { padding: 24px; }
   .wrap { padding-inline: 16px; }
+  /* The log as the phone app shows it: day and bars, then the times and label under them. */
+  .tr { min-width: 0; grid-template-columns: 52px max-content max-content minmax(0, 1fr); grid-template-areas: 'day line line line' '. walk pom label'; gap: 6px 12px; padding-block: 12px; font-size: 13px; }
+  .tr > :nth-child(1) { grid-area: day; }
+  .tr > :nth-child(2) { grid-area: line; }
+  .tr > :nth-child(3) { grid-area: walk; color: var(--dim); }
+  .tr > :nth-child(4) { grid-area: pom; color: var(--dim); }
+  .tr > :nth-child(5) { grid-area: label; justify-self: end; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .tr.th { padding-block: 0; min-height: 0; }
+  .tr.th > :nth-child(n+3) { display: none; }
+  .tr .faint { color: var(--faint); }
 }
 @media (prefers-reduced-motion: reduce) {
   * { animation: none !important; transition: none !important; }

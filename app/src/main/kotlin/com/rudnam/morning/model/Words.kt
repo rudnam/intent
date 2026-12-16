@@ -96,6 +96,8 @@ interface Words {
     val allTime: String
     val noLabel: String
     val noPomodorosYet: String
+    val editWalk: String
+    val editWalkHint: String
     val walkStart: String
     val walkEnd: String
     val notSet: String
@@ -224,6 +226,8 @@ object En : Words {
     override val allTime = "All time"
     override val noLabel = "No label"
     override val noPomodorosYet = "No pomodoros yet."
+    override val editWalk = "Edit walk"
+    override val editWalkHint = "Fix the times if you forgot to tap Start or Done."
     override val walkStart = "Walk start"
     override val walkEnd = "Walk end"
     override val notSet = "Not set"
@@ -341,6 +345,8 @@ object Ja : Words {
     override val allTime = "すべて"
     override val noLabel = "ラベルなし"
     override val noPomodorosYet = "まだポモドーロはありません。"
+    override val editWalk = "散歩を編集"
+    override val editWalkHint = "「開始」や「完了」を押し忘れたときは、ここで時刻を直せます。"
     override val walkStart = "散歩の開始"
     override val walkEnd = "散歩の終了"
     override val notSet = "未設定"
