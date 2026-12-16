@@ -177,10 +177,10 @@ private fun NextContent(items: List<RoutineItem>, m: Morning?) {
             card.padding(horizontal = 18.dp).clickable(actionRunCallback<Tick>(actionParametersOf(ITEM to next.id, DONE to true))),
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Image(ImageProvider(R.drawable.widget_check_off), null, GlanceModifier.size(24.dp))
-            Spacer(GlanceModifier.width(14.dp))
+            // The name first, the circle at the right edge, where a thumb lands.
             Text(next.name, GlanceModifier.defaultWeight(), TextStyle(Ink, 16.sp, FontWeight.Medium), maxLines = 1)
-            Text(words.routine, style = TextStyle(Dim, 12.sp))
+            Spacer(GlanceModifier.width(14.dp))
+            Image(ImageProvider(R.drawable.widget_check_off), null, GlanceModifier.size(24.dp))
         }
     }
 }
