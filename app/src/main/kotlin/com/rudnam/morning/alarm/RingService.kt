@@ -10,7 +10,6 @@ import android.content.Intent
 import android.content.pm.ServiceInfo
 import android.media.AudioAttributes
 import android.media.MediaPlayer
-import android.media.RingtoneManager
 import android.os.Build
 import android.os.Handler
 import android.os.IBinder
@@ -24,15 +23,18 @@ import android.os.VibratorManager
 import androidx.core.content.ContextCompat
 import com.rudnam.morning.IntentApp
 import com.rudnam.morning.R
+import com.rudnam.morning.model.AlarmSound
 import com.rudnam.morning.ui.AlarmActivity
 import com.rudnam.morning.ui.MainActivity
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.runBlocking
+import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Rings the alarm: the phone's alarm sound as an alarm (so it plays in silent mode and
+ * Rings the alarm: the sound chosen in the settings (the phone's own alarm sound by default) as an alarm (so it plays in silent mode and
  * Do Not Disturb), rising from quiet over 30 seconds, with vibration, and a full-screen
  * notification that opens [AlarmActivity] over the lock screen. There's no snooze.
  * Dismiss stops it; otherwise it stops by itself after 10 minutes.
@@ -108,25 +110,10 @@ class RingService : Service() {
     }
 
     private fun sound() {
-        val uri = RingtoneManager.getActualDefaultRingtoneUri(this, RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_ALARM)
-            ?: RingtoneManager.getDefaultUri(RingtoneManager.TYPE_RINGTONE)
-            ?: return
-        player = runCatching {
-            MediaPlayer().apply {
-                setAudioAttributes(
-                    AudioAttributes.Builder()
-                        .setUsage(AudioAttributes.USAGE_ALARM)
-                        .setContentType(AudioAttributes.CONTENT_TYPE_SONIFICATION)
-                        .build(),
-                )
-                setDataSource(this@RingService, uri)
-                isLooping = true
-                setVolume(QUIET, QUIET)
-                prepare()
-                start()
-            }
-        }.getOrNull()
+        // The sound chosen in the settings; read here, as the alarm may have just started the app.
+        val chosen = runBlocking { withTimeoutOrNull(1_000) { (application as IntentApp).store.settingsNow().alarmSound } }
+        player = AlarmSounds.play(this, chosen ?: AlarmSound.PHONE, QUIET)
+            ?: AlarmSounds.play(this, AlarmSound.PHONE, QUIET) // a sound that won't play falls back to the phone's
         rise()
     }
 

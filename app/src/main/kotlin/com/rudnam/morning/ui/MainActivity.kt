@@ -39,6 +39,7 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.rudnam.morning.IntentApp
+import com.rudnam.morning.alarm.AlarmSounds
 import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.alarm.RingService
 import com.rudnam.morning.focus.FocusService
@@ -203,6 +204,8 @@ private fun Main(app: IntentApp) {
                             breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
                             skipNext = { on -> app.saveSettings { Schedule.skipNext(it, ZonedDateTime.now(), on) } },
                             routine = { items -> app.saveSettings { it.copy(routine = items) } },
+                            sound = { sound -> app.saveSettings { it.copy(alarmSound = sound) } },
+                            preview = { sound -> if (sound == null) AlarmSounds.stopPreview() else AlarmSounds.preview(app, sound) },
                             signIn = { activity?.let { app.sync.signIn(it) } },
                             signOut = { app.sync.signOut() },
                         ),

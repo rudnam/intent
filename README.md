@@ -11,6 +11,11 @@ phone works without signing in.
   opens over the lock screen as a ten-second sunrise: stars fade as the sky warms
   through the blue hour and the sun comes up. "Skip the next alarm" skips one day
   and turns itself back off.
+  The sound is the phone's own alarm sound or one of Intent's three (Marimba,
+  Bell, Pulse; `sounds/make.py`), chosen with a few seconds' preview.
+  Signed in, it can also be set in the web app (Alarm) or by Claude; the phone
+  takes the change in on its next sync (at once while open, otherwise within
+  about an hour, `sync/SyncWorker.kt`) and the web says until it has.
 - **Routine:** a short checklist of your own (Stretch, Shower…), set up in
   Settings (tap to rename, drag to reorder). Today shows it under Focus; a tick
   fills the circle, draws the mark and strikes the name through, and once all is
@@ -43,7 +48,8 @@ The server (`cmd/server`, `internal/`) is Go with SQLite (`/data/intent.db`,
 copied hourly to `/data/backup/intent.db`); the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
 length, Start, the routine, this morning and this week), a bare full-screen timer while a
-pomodoro runs (the tab title counts down; Space pauses) and the Log.
+pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
+(the week's times, skipping the next one and the sound, as on the phone).
 
 - **Sign-in:** Google. The web gets a cookie; the phone opens the browser and
   comes back through `com.rudnam.morning://auth` with a one-time code it trades
@@ -53,12 +59,15 @@ pomodoro runs (the tab title counts down; Space pauses) and the Log.
   /api/sync?after=N`). The server merges: pomodoros are a union by start time,
   routine ticks go item by item to the newest change (each tick carries its
   time). The label, lengths and routine items (`PUT /api/settings`; a client
-  that sends no routine keeps the stored one) and the running pomodoro (`PUT /api/focus`) go to the newest
-  write. Alarms stay on the phone. A pomodoro running on one device shows on
-  the other, which can't stop it.
+  that sends no routine keeps the stored one), the alarm (`PUT /api/alarm`) and
+  the running pomodoro (`PUT /api/focus`) go to the newest write. The phone rings
+  the alarm; when it takes in one set elsewhere it says so (`POST
+  /api/alarm/received`), which the web shows. A pomodoro running on one device
+  shows on the other, which can't stop it.
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
   client registration), for Claude: `get_today`, `get_history` (with the routine
-  items missed most), `set_focus_label` and `set_routine_done`.
+  items missed most), `set_focus_label`, `set_routine_done`, `get_alarm`,
+  `set_alarm`, `skip_next_alarm` and `set_alarm_sound`.
 
 ```sh
 cd web && npm ci && npm test && npm run build && cd ..

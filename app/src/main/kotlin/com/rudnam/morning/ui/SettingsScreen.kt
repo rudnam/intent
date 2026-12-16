@@ -2,6 +2,12 @@ package com.rudnam.morning.ui
 
 import com.rudnam.morning.model.words
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.animation.core.FastOutSlowInEasing
+import androidx.compose.animation.core.RepeatMode
+import androidx.compose.animation.core.animateFloat
+import androidx.compose.animation.core.infiniteRepeatable
+import androidx.compose.animation.core.rememberInfiniteTransition
+import androidx.compose.animation.core.tween
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
@@ -12,6 +18,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -23,6 +30,9 @@ import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.DisposableEffect
+import androidx.lifecycle.Lifecycle
+import androidx.lifecycle.compose.LifecycleEventEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
@@ -31,6 +41,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawBehind
+import androidx.compose.ui.draw.scale
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.graphics.PathEffect
 import androidx.compose.ui.graphics.drawscope.Stroke
@@ -39,6 +50,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rudnam.morning.model.AlarmSound
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Settings
@@ -50,6 +62,9 @@ class SettingsActions(
     val breakMinutes: (Int) -> Unit = {},
     val skipNext: (Boolean) -> Unit = {},
     val routine: (List<RoutineItem>) -> Unit = {},
+    val sound: (String) -> Unit = {},
+    /** Loops a sound until stopped; null stops it. */
+    val preview: (String?) -> Unit = {},
     val signIn: () -> Unit = {},
     val signOut: () -> Unit = {},
 )
@@ -57,6 +72,7 @@ class SettingsActions(
 private sealed interface Editing {
     data object Label : Editing
     data object Pomodoro : Editing
+    data object Sound : Editing
     /** A routine item; null [item] for a new one. */
     data class Item(val item: RoutineItem?) : Editing
 }
@@ -92,7 +108,7 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
             ListRow(words.skipNextAlarm, onClick = { a.skipNext(skipping == null) }) {
                 Value(skipping?.let { words.offOn(it) } ?: words.no, on = skipping != null)
             }
-            ListRow(words.alarmSound, last = true) { Value(words.alarmSoundValue) }
+            ListRow(words.alarmSound, onClick = { editing = Editing.Sound }, last = true) { Value(words.soundName(s.alarmSound)) }
         }
 
         SectionLabel(words.routine, Modifier.padding(top = 28.dp))
@@ -129,6 +145,7 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
     when (val e = editing) {
         Editing.Label -> EditLabel(s.label, onSave = { a.label(it); editing = null }, onDismiss = { editing = null })
         Editing.Pomodoro -> EditPomodoro(s, a) { editing = null }
+        Editing.Sound -> EditSound(s.alarmSound, a) { a.preview(null); editing = null }
         is Editing.Item -> {
             val item = e.item
             EditRoutineItem(
@@ -214,6 +231,44 @@ private fun EditPomodoro(s: Settings, a: SettingsActions, onDismiss: () -> Unit)
                 Choices(listOf(25, 30, 45, 50), s.focusMinutes, a.focusMinutes)
                 SectionLabel(words.breakMinutes, Modifier.padding(top = 16.dp))
                 Choices(listOf(5, 10, 15), s.breakMinutes, a.breakMinutes)
+            }
+        },
+        confirmButton = { QuietButton(words.done, Palette.Accent, onDismiss) },
+    )
+}
+
+/** The alarm's sounds, one per row; tapping one chooses it and loops it, tapping it again stops it. */
+@Composable
+internal fun EditSound(selected: String, a: SettingsActions, onDismiss: () -> Unit) {
+    var playing by remember { mutableStateOf<String?>(null) }
+    // Never left playing: not when the dialog closes, nor when the app goes to the background.
+    DisposableEffect(Unit) { onDispose { a.preview(null) } }
+    LifecycleEventEffect(Lifecycle.Event.ON_STOP) { a.preview(null); playing = null }
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.CardHigh,
+        title = { Text(words.alarmSound) },
+        text = {
+            Column {
+                Text(words.alarmSoundHint, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(bottom = 8.dp))
+                AlarmSound.ALL.forEachIndexed { i, sound ->
+                    val onClick = {
+                        a.sound(sound)
+                        playing = if (playing == sound) null else sound
+                        a.preview(playing)
+                    }
+                    ListRow(words.soundName(sound), onClick = onClick, last = i == AlarmSound.ALL.lastIndex) {
+                        val on = sound == selected
+                        val dot by animateColorAsState(if (on) Palette.Accent else Palette.Edge, Motion.enter(), label = "sound")
+                        // The sound playing breathes gently until it stops.
+                        val breath = if (sound == playing) {
+                            rememberInfiniteTransition(label = "playing").animateFloat(
+                                1f, 1.5f, infiniteRepeatable(tween(800, easing = FastOutSlowInEasing), RepeatMode.Reverse), label = "breath",
+                            ).value
+                        } else 1f
+                        Box(Modifier.size(10.dp).scale(breath).clip(CircleShape).background(dot))
+                    }
+                }
             }
         },
         confirmButton = { QuietButton(words.done, Palette.Accent, onDismiss) },
