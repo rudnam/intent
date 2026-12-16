@@ -20,10 +20,12 @@ phone works without signing in.
   Settings (tap to rename, drag to reorder). Today shows it under Focus; a tick
   fills the circle, draws the mark and strikes the name through, and once all is
   ticked the card folds to Routine · Done (tap to open it again). It never takes
-  the orange. Two home-screen widgets (`widget/Widgets.kt`, Glance): the whole
-  list (4×3) and the next item only (4×1, tap to tick). Widgets can't animate, so
-  there a ticked item is simply checked and struck through. They redraw on any
-  change and at 04:00.
+  the orange. Two home-screen widgets (`widget/Widgets.kt`, plain RemoteViews):
+  the whole list (4×3), whose rows are checkboxes so the launcher plays the tick
+  the moment one is touched, and the next item only (4×1), whose tick pops in
+  before the next item rolls up. Both fold to Done, fading across. Names there are
+  struck through at once (widgets can't animate text). They redraw on any change
+  and at 04:00.
 - **Focus:** 25/5 pomodoros that repeat until Stop (held, so a stray tap can't end
   one). The label chip opens a sheet to pick what you're working on (recent
   labels a tap away) and the length. A running pomodoro opens full screen. One

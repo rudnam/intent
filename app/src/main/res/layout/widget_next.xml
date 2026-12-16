@@ -1,0 +1,115 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The small widget (widget/Widgets.kt): the next item and, at the right edge, its tick. A tap
+     fills the tick (it pops in), then the next item rolls up as the ticked one goes. Folded to
+     Routine · Done when all are ticked. -->
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/widget_root"
+    android:layout_width="match_parent"
+    android:layout_height="match_parent"
+    android:background="@drawable/widget_card">
+
+    <ViewFlipper
+        android:id="@+id/fold"
+        android:layout_width="match_parent"
+        android:layout_height="match_parent"
+        android:animateFirstView="false"
+        android:inAnimation="@anim/widget_fold_in"
+        android:outAnimation="@anim/widget_fold_out">
+
+        <LinearLayout
+            android:id="@+id/next_row"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="?android:attr/selectableItemBackground"
+            android:clipChildren="false"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="16dp">
+
+            <!-- The name, in two: the new one rolls up as the old one goes. -->
+            <ViewFlipper
+                android:id="@+id/next_flip"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:animateFirstView="false"
+                android:inAnimation="@anim/widget_next_in"
+                android:outAnimation="@anim/widget_next_out">
+                <TextView
+                    android:id="@+id/next_name"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_ink"
+                    android:textSize="16sp" />
+                <TextView
+                    android:id="@+id/next_name_alt"
+                    android:layout_width="match_parent"
+                    android:layout_height="wrap_content"
+                    android:ellipsize="end"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_ink"
+                    android:textSize="16sp" />
+            </ViewFlipper>
+
+            <!-- The tick: empty, then filled when tapped (it pops in), before the next item comes. -->
+            <ViewFlipper
+                android:id="@+id/tick_flip"
+                android:layout_width="24dp"
+                android:layout_height="24dp"
+                android:layout_marginStart="14dp"
+                android:animateFirstView="false"
+                android:importantForAccessibility="no"
+                android:inAnimation="@anim/widget_tick_in">
+                <ImageView
+                    android:id="@+id/tick_off"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_tick_off" />
+                <ImageView
+                    android:id="@+id/tick_on"
+                    android:layout_width="match_parent"
+                    android:layout_height="match_parent"
+                    android:importantForAccessibility="no"
+                    android:src="@drawable/widget_tick_on" />
+            </ViewFlipper>
+        </LinearLayout>
+
+        <LinearLayout
+            android:id="@+id/next_done"
+            android:layout_width="match_parent"
+            android:layout_height="match_parent"
+            android:background="?android:attr/selectableItemBackground"
+            android:gravity="center_vertical"
+            android:orientation="horizontal"
+            android:paddingStart="18dp"
+            android:paddingEnd="16dp">
+            <TextView
+                android:id="@+id/next_done_title"
+                android:layout_width="0dp"
+                android:layout_height="wrap_content"
+                android:layout_weight="1"
+                android:fontFamily="sans-serif-medium"
+                android:text="@string/widget_routine"
+                android:textColor="@color/widget_ink"
+                android:textSize="15sp" />
+            <TextView
+                android:id="@+id/next_done_tag"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:background="@drawable/widget_tag"
+                android:fontFamily="sans-serif-medium"
+                android:paddingStart="9dp"
+                android:paddingTop="2dp"
+                android:paddingEnd="9dp"
+                android:paddingBottom="2dp"
+                android:textColor="@color/widget_done"
+                android:textSize="12sp" />
+        </LinearLayout>
+    </ViewFlipper>
+</FrameLayout>

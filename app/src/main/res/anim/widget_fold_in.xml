@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- What a widget folds or opens to: it fades in, settling up a little. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="320" android:interpolator="@interpolator/widget_settle">
+    <alpha android:fromAlpha="0" android:toAlpha="1" />
+    <translate android:fromYDelta="6%" android:toYDelta="0" />
+</set>

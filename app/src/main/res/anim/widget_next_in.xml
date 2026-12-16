@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The next item rolls up into place, as a changed label does in the app. -->
+<set xmlns:android="http://schemas.android.com/apk/res/android" android:duration="280" android:interpolator="@interpolator/widget_settle">
+    <translate android:fromYDelta="40%" android:toYDelta="0" />
+    <alpha android:fromAlpha="0" android:toAlpha="1" />
+</set>
