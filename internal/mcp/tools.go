@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
+	"slices"
 	"strings"
 	"time"
 
@@ -51,6 +52,120 @@ func init() {
 	add("set_focus_label", "Set what to focus on",
 		`Changes what the user's pomodoros are on, e.g. "Full Stack Open". The phone and web pick it up on their next sync.`,
 		false, map[string]any{"label": map[string]any{"type": "string", "maxLength": 200}}, []string{"label"}, setLabel)
+	add("get_alarm", "The alarm",
+		"The phone's alarm for each weekday (Su to Sa, 24-hour local time, or off), when it rings next, the date skipped once if any, and whether the phone has the latest change yet.",
+		true, map[string]any{}, nil, getAlarm)
+	add("set_alarm", "Set the alarm",
+		`Sets the alarm time on the given weekdays, or turns them off; other days keep theirs. The phone rings it once it has synced: on_phone in the result says whether it has yet.`,
+		false, map[string]any{
+			"days": map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "enum": weekdays[:]},
+				"description": `Which weekdays, e.g. ["Mo","Tu","We","Th","Fr"].`},
+			"time": map[string]any{"type": "string", "description": `24-hour local time like "05:00", or "off".`},
+		}, []string{"days", "time"}, setAlarm)
+	add("skip_next_alarm", "Skip the next alarm",
+		"Skips the next alarm once (it turns itself back on after that day), or with skip false undoes the skip.",
+		false, map[string]any{"skip": map[string]any{"type": "boolean", "description": "true to skip, false to undo (default true)."}}, nil, skipAlarm)
+}
+
+var weekdays = [7]string{"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"}
+
+// alarm is the user's alarm and zone; the phone shares the alarm when it first syncs.
+func (h *Handler) alarm(ctx context.Context, userID int64) (sync.Alarm, *time.Location, error) {
+	loc, _, err := h.zone(ctx, userID)
+	if err != nil {
+		return sync.Alarm{}, nil, err
+	}
+	a, ok, err := sync.Doc[sync.Alarm](ctx, h.sync, userID, "alarm")
+	if err != nil {
+		return a, nil, err
+	}
+	if !ok || len(a.Alarms) != 7 {
+		return a, nil, fail("the phone hasn't shared its alarm yet: open Intent on the phone, signed in, and try again")
+	}
+	return a, loc, nil
+}
+
+func describeAlarm(a sync.Alarm, loc *time.Location) map[string]any {
+	week := make(map[string]string, 7)
+	for i, m := range a.Alarms {
+		week[weekdays[i]] = "off"
+		if m != nil {
+			week[weekdays[i]] = fmt.Sprintf("%02d:%02d", *m/60, *m%60)
+		}
+	}
+	out := map[string]any{"week": week, "on_phone": a.OnPhone}
+	if at, ok := a.Next(time.Now().In(loc)); ok {
+		out["next"] = at.Format("Mon 2006-01-02 15:04")
+	} else {
+		out["next"] = "none: every day is off"
+	}
+	if a.Skip != "" {
+		out["skipped"] = a.Skip
+	}
+	return out
+}
+
+func (h *Handler) saveAlarm(ctx context.Context, userID int64, a sync.Alarm, loc *time.Location) (any, error) {
+	a.UpdatedAt = time.Now().UnixMilli()
+	a.OnPhone = false
+	kept, err := h.sync.PutAlarm(ctx, userID, a)
+	if err != nil {
+		return nil, err
+	}
+	return describeAlarm(kept, loc), nil
+}
+
+func getAlarm(ctx context.Context, h *Handler, userID int64, _ json.RawMessage) (any, error) {
+	a, loc, err := h.alarm(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return describeAlarm(a, loc), nil
+}
+
+func setAlarm(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct {
+		Days []string
+		Time string
+	}
+	if err := json.Unmarshal(args, &in); err != nil || len(in.Days) == 0 {
+		return nil, fail("arguments must be {days, time}")
+	}
+	var minutes *int
+	if t := strings.TrimSpace(strings.ToLower(in.Time)); t != "off" {
+		at, err := time.Parse("15:04", t)
+		if err != nil {
+			return nil, fail(`time must be like "05:00" or "off"`)
+		}
+		m := at.Hour()*60 + at.Minute()
+		minutes = &m
+	}
+	a, loc, err := h.alarm(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	for _, d := range in.Days {
+		i := slices.Index(weekdays[:], d)
+		if i < 0 {
+			return nil, fail("days must be from Su Mo Tu We Th Fr Sa")
+		}
+		a.Alarms[i] = minutes
+	}
+	return h.saveAlarm(ctx, userID, a, loc)
+}
+
+func skipAlarm(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	in := struct{ Skip *bool }{}
+	if len(args) > 0 {
+		if err := json.Unmarshal(args, &in); err != nil {
+			return nil, fail("arguments must be {skip}")
+		}
+	}
+	a, loc, err := h.alarm(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	return h.saveAlarm(ctx, userID, a.SkipNext(time.Now().In(loc), in.Skip == nil || *in.Skip), loc)
 }
 
 // zone is the user's time zone from their settings, or UTC.

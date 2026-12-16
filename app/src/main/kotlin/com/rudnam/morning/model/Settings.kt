@@ -15,6 +15,8 @@ data class Settings(
     val updatedAt: Long = 0,
     /** The date (yyyy-MM-dd) whose alarm is skipped once, or null. */
     val skip: String? = null,
+    /** When the alarms or the skip last changed, here or on the web: they sync too, newest wins. */
+    val alarmsAt: Long = 0,
     /** The versionCode "Later" was chosen for: its update isn't offered again, a newer one is. */
     val updateLater: Int = 0,
 )

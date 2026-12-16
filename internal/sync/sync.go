@@ -10,9 +10,9 @@
 //     ever deletes one, and a finished one beats an unfinished copy.
 //   - The walk (start, end, skipped) is one value stamped with walkAt, the
 //     time it was last changed on a device; the later change wins.
-//   - The alarm's times and the label are set once and then kept.
-//   - Settings and the running pomodoro are each one value with updatedAt;
-//     the later one wins.
+//   - The time the alarm rang and the label are set once and then kept.
+//   - Settings, the week's alarm (alarm.go) and the running pomodoro are
+//     each one value with updatedAt; the later one wins.
 package sync
 
 import (
@@ -50,7 +50,8 @@ type Morning struct {
 	Pomodoros   []Pomodoro `json:"pomodoros"`
 }
 
-// Settings are what both devices share. Alarms stay on the phone.
+// Settings are what both devices share about focusing. The alarm is its own
+// doc (Alarm), so an older phone that doesn't know it keeps working.
 type Settings struct {
 	Label        string `json:"label"`
 	FocusMinutes int    `json:"focusMinutes"`
@@ -173,7 +174,7 @@ func (s *Store) PutMorning(ctx context.Context, userID int64, m Morning) (Mornin
 	return out, tx.Commit()
 }
 
-// putDoc stores v as the user's settings or focus if it is newer than the
+// putDoc stores v as the user's settings, alarm or focus if it is newer than the
 // stored one, and returns whichever is kept.
 func putDoc[T any](ctx context.Context, s *Store, userID int64, kind string, v T, updatedAt func(T) int64) (T, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
@@ -243,6 +244,7 @@ type Changes struct {
 	Rev      int64     `json:"rev"`
 	Mornings []Morning `json:"mornings"`
 	Settings *Settings `json:"settings,omitempty"`
+	Alarm    *Alarm    `json:"alarm,omitempty"`
 	Focus    *Focus    `json:"focus,omitempty"`
 }
 
@@ -284,6 +286,9 @@ func (s *Store) Since(ctx context.Context, userID, after int64) (Changes, error)
 		case "settings":
 			c.Settings = &Settings{}
 			err = json.Unmarshal([]byte(raw), c.Settings)
+		case "alarm":
+			c.Alarm = &Alarm{}
+			err = json.Unmarshal([]byte(raw), c.Alarm)
 		case "focus":
 			c.Focus = &Focus{}
 			err = json.Unmarshal([]byte(raw), c.Focus)
@@ -317,7 +322,7 @@ func (s *Store) Recent(ctx context.Context, userID int64, from string) ([]Mornin
 	return out, rows.Err()
 }
 
-// Doc returns the user's settings or focus; ok is false when there is none.
+// Doc returns the user's settings, alarm or focus; ok is false when there is none.
 func Doc[T any](ctx context.Context, s *Store, userID int64, kind string) (v T, ok bool, err error) {
 	var raw string
 	err = s.db.QueryRowContext(ctx, `SELECT data FROM docs WHERE user_id = ? AND kind = ?`, userID, kind).Scan(&raw)
@@ -336,6 +341,8 @@ func Register(mux *http.ServeMux, s *Store, requireUser func(http.Handler) http.
 	mux.Handle("GET /api/sync", requireUser(httpx.Handle(s.getSync)))
 	mux.Handle("PUT /api/mornings/{day}", requireUser(httpx.Handle(s.putMorning)))
 	mux.Handle("PUT /api/settings", requireUser(httpx.Handle(s.putSettings)))
+	mux.Handle("PUT /api/alarm", requireUser(httpx.Handle(s.putAlarm)))
+	mux.Handle("POST /api/alarm/received", requireUser(httpx.Handle(s.alarmReceived)))
 	mux.Handle("PUT /api/focus", requireUser(httpx.Handle(s.putFocus)))
 }
 

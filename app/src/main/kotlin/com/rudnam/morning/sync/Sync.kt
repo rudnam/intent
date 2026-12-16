@@ -6,6 +6,7 @@ import android.net.Uri
 import android.util.Base64
 import android.util.Log
 import com.rudnam.morning.IntentApp
+import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Morning
@@ -29,9 +30,16 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.ZoneId
 
-/** The settings the web shares: the rest (alarms, skip) stay on the phone. */
+/** The focus settings the web shares. */
 @Serializable
 data class SharedSettings(val label: String, val focusMinutes: Int, val breakMinutes: Int, val timeZone: String? = null, val updatedAt: Long)
+
+/**
+ * The week's alarm as the server keeps it: set here, on the web or by Claude, newest wins.
+ * [onPhone]: the phone has this version (it says so once it has set it).
+ */
+@Serializable
+data class SharedAlarm(val alarms: List<Int?>, val skip: String? = null, val updatedAt: Long, val onPhone: Boolean = false)
 
 /** A running pomodoro as the server keeps it, on whichever device runs it. */
 @Serializable
@@ -54,7 +62,16 @@ data class RemoteFocus(
 }
 
 @Serializable
-private data class Changes(val rev: Long, val mornings: List<Morning> = emptyList(), val settings: SharedSettings? = null, val focus: RemoteFocus? = null)
+private data class Changes(
+    val rev: Long,
+    val mornings: List<Morning> = emptyList(),
+    val settings: SharedSettings? = null,
+    val alarm: SharedAlarm? = null,
+    val focus: RemoteFocus? = null,
+)
+
+@Serializable
+private data class Received(val updatedAt: Long)
 
 @Serializable
 private data class AppToken(val token: String, val email: String)
@@ -86,12 +103,19 @@ class Sync(private val app: IntentApp) {
         app.scope.launch {
             combine(app.store.mornings, app.store.settings) { _, _ -> }.debounce(800).collect { now() }
         }
+        SyncWorker.schedule(app)
     }
 
     /** Sends what changed here, then takes in what changed there. Quiet when offline. */
     fun now() {
         if (token == null) return
-        app.scope.launch { lock.withLock { withContext(Dispatchers.IO) { runCatching { round() }.onFailure { Log.i(TAG, "sync: $it") } } } }
+        app.scope.launch { once() }
+    }
+
+    /** One sync, waited for; false when it didn't get through. Signed out, there is nothing to do. */
+    suspend fun once(): Boolean {
+        if (token == null) return true
+        return lock.withLock { withContext(Dispatchers.IO) { runCatching { round() }.onFailure { Log.i(TAG, "sync: $it") }.isSuccess } }
     }
 
     private suspend fun round() {
@@ -104,12 +128,27 @@ class Sync(private val app: IntentApp) {
             call("PUT", "/api/settings", json.encodeToString(shared(s)))
             app.store.settingsSent(s.updatedAt)
         }
+        // The server answers with the alarm it keeps: ours, or a newer one from elsewhere.
+        var alarm = p.alarm?.let { s ->
+            json.decodeFromString<SharedAlarm>(call("PUT", "/api/alarm", json.encodeToString(SharedAlarm(s.alarms, s.skip, s.alarmsAt, onPhone = true))))
+        }
         val c = json.decodeFromString<Changes>(call("GET", "/api/sync?after=${p.rev}&tz=${java.net.URLEncoder.encode(ZoneId.systemDefault().id, "UTF-8")}"))
+        c.alarm?.let { if (it.updatedAt >= (alarm?.updatedAt ?: Long.MIN_VALUE)) alarm = it }
+        // Before the rev moves on, so an alarm the server didn't hear the phone has comes again.
+        alarm?.let { a -> takeAlarm(a) }
         app.store.received(
             c.rev, c.mornings,
             c.settings?.let { Settings(label = it.label, focusMinutes = it.focusMinutes, breakMinutes = it.breakMinutes, updatedAt = it.updatedAt) },
         )
         c.focus?.let { f -> _web.value = f.takeIf { it.device == "web" && it.phase != "idle" } }
+    }
+
+    /** Sets an alarm changed elsewhere, then tells the server the phone has it, so the web can say so. */
+    private suspend fun takeAlarm(a: SharedAlarm) {
+        if (app.store.receivedAlarm(a.alarms, a.skip, a.updatedAt)) Alarms.schedule(app, app.store.settingsNow())
+        if (!a.onPhone && app.store.settingsNow().alarmsAt == a.updatedAt) {
+            call("POST", "/api/alarm/received", json.encodeToString(Received(a.updatedAt)))
+        }
     }
 
     private fun shared(s: Settings) = SharedSettings(s.label, s.focusMinutes, s.breakMinutes, ZoneId.systemDefault().id, s.updatedAt)
