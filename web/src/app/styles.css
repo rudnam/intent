@@ -143,6 +143,36 @@ a.back.more:hover svg { translate: 2px 0; }
 .total .bar { background: var(--card); }
 .total .bar i { transition: width .5s var(--settle); }
 
+/* Alarm: the week as seven tiles, as on the phone. */
+.alarm { max-width: 720px; padding-block: 40px; }
+.alarm h1 { margin: 0 0 20px; font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.025em; }
+.days { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 6px; }
+.days button { display: flex; flex-direction: column; align-items: center; gap: 2px; padding: 14px 0; border-radius: 14px; background: var(--card); border: 1px solid transparent; transition: background-color .2s, border-color .2s, transform .2s var(--settle); }
+.days button:hover { border-color: var(--edge); }
+.days button:active { transform: scale(.97); }
+.days button[aria-expanded='true'] { border-color: var(--dim); }
+.days b { font-size: 14px; font-weight: 600; }
+.days span { font-size: 14px; color: var(--dim); }
+.days button.off { background: none; border: 1px dashed var(--edge); }
+.days button.off b, .days button.off span { color: var(--faint); }
+.alarm .picker { left: 0; right: auto; transform-origin: top left; }
+.alarm .picker input[type='time'] { color-scheme: dark; }
+.alarm .picker .buttons button { min-height: 44px; padding: 0 22px; }
+.alarm .picker button:disabled { opacity: .5; cursor: default; }
+.alarm .next { margin: 12px 0 20px; font-size: 14px; }
+.rows .line { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; min-height: 52px; align-items: center; }
+.rows .line:hover span:first-child { color: var(--ink); }
+.alarm .pending { margin: 16px 0 0; font-size: 14px; }
+.alarm .sounds { font-size: 13px; gap: 8px; }
+.sounds [role='radiogroup'] { display: flex; flex-direction: column; }
+.sounds [role='radio'] { display: flex; align-items: center; justify-content: space-between; min-height: 48px; background: none; border: 0; border-top: 1px solid var(--edge); font-size: 15px; text-align: left; padding: 0 2px; }
+.sounds [role='radio']:first-child { border-top: 0; }
+.sounds [role='radio'] i { width: 10px; height: 10px; border-radius: 50%; background: var(--edge); transition: background-color .2s; }
+.sounds [role='radio'][aria-checked='true'] i { background: var(--accent); }
+/* The sound playing breathes gently until it stops. */
+.sounds [role='radio'].playing i { animation: breathe 1.6s ease-in-out infinite; }
+@keyframes breathe { 50% { transform: scale(1.5); opacity: .6; } }
+
 /* Sign in and Connect */
 .signin { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 24px; text-align: center; }
 .signin h1 { margin: 0; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.03em; }

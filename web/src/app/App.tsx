@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useState } from 'react';
+import { AlarmScreen } from './Alarm.tsx';
 import { api } from './api.ts';
 import { clock, countdown, dayOf } from './days.ts';
 import { Connect } from './Connect.tsx';
@@ -12,11 +13,12 @@ import { TimeSpent } from './TimeSpent.tsx';
 import { Today } from './Today.tsx';
 import { w } from './words.ts';
 
-type Route = 'today' | 'log' | 'time' | 'connect';
+type Route = 'today' | 'log' | 'time' | 'alarm' | 'connect';
 
 function routeOf(path: string): Route {
   if (path.startsWith('/app/log')) return 'log';
   if (path.startsWith('/app/time')) return 'time';
+  if (path.startsWith('/app/alarm')) return 'alarm';
   if (path.startsWith('/app/connect')) return 'connect';
   return 'today';
 }
@@ -108,6 +110,9 @@ export function App() {
             <a href="/app/log" aria-current={route === 'log' || route === 'time' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('log'))}>
               {w.log}
             </a>
+            <a href="/app/alarm" aria-current={route === 'alarm' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('alarm'))}>
+              {w.alarm}
+            </a>
           </nav>
           {store.offline && <span className="offline">{w.offline}</span>}
           <button className="quiet" onClick={() => api.signOut().finally(() => location.assign('/'))}>
@@ -115,7 +120,9 @@ export function App() {
           </button>
         </div>
       </header>
-      {route === 'time' ? (
+      {route === 'alarm' ? (
+        <AlarmScreen alarm={data.alarm} now={now} onChange={store.setAlarm} />
+      ) : route === 'time' ? (
         <TimeSpent mornings={data.mornings} today={today} onBack={() => go('log')} />
       ) : route === 'log' ? (
         <Log mornings={data.mornings} today={today} onTimeSpent={() => go('time')} />

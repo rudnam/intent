@@ -187,6 +187,34 @@ func TestMCPConnectAndTools(t *testing.T) {
 	if ch.Settings.Label != "Full Stack Open" {
 		t.Errorf("label after set_focus_label = %q", ch.Settings.Label)
 	}
+
+	// The alarm: refused until the phone has shared one, then set from Claude.
+	text, _ = json.Marshal(rpc(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"get_alarm","arguments":{}}}`))
+	if !strings.Contains(string(text), "hasn't shared") {
+		t.Errorf("get_alarm before the phone: %s", text)
+	}
+	call(t, c, srv, "PUT", "/api/alarm", `{"alarms":[null,300,300,300,300,300,null],"updatedAt":10,"onPhone":true}`, nil)
+	text, _ = json.Marshal(rpc(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"set_alarm","arguments":{"days":["Sa","Su"],"time":"07:30"}}}`))
+	if !strings.Contains(string(text), `\"Sa\":\"07:30\"`) || !strings.Contains(string(text), `\"on_phone\":false`) {
+		t.Errorf("set_alarm: %s", text)
+	}
+	text, _ = json.Marshal(rpc(`{"jsonrpc":"2.0","id":6,"method":"tools/call","params":{"name":"set_alarm","arguments":{"days":["Xx"],"time":"07:30"}}}`))
+	if !strings.Contains(string(text), "days must be") {
+		t.Errorf("set_alarm with a bad day: %s", text)
+	}
+	text, _ = json.Marshal(rpc(`{"jsonrpc":"2.0","id":7,"method":"tools/call","params":{"name":"skip_next_alarm","arguments":{}}}`))
+	if !strings.Contains(string(text), `skipped`) {
+		t.Errorf("skip_next_alarm: %s", text)
+	}
+	text, _ = json.Marshal(rpc(`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"set_alarm_sound","arguments":{"sound":"bell"}}}`))
+	if !strings.Contains(string(text), `\"sound\":\"bell\"`) {
+		t.Errorf("set_alarm_sound: %s", text)
+	}
+	var al struct{ Alarm struct{ Alarms []*int } }
+	call(t, c, srv, "GET", "/api/sync?after=0", "", &al)
+	if m := al.Alarm.Alarms[0]; m == nil || *m != 450 {
+		t.Errorf("Sunday after set_alarm = %v", m)
+	}
 }
 
 func TestPrefersJapanese(t *testing.T) {
@@ -206,5 +234,55 @@ func TestSyncWithTimeZone(t *testing.T) {
 		if code := call(t, c, srv, "GET", "/api/sync?after=0&tz="+tz, "", nil); code != 200 {
 			t.Fatalf("sync with tz=%s: %d", tz, code)
 		}
+	}
+}
+
+func TestAlarmSync(t *testing.T) {
+	srv, c := newServer(t)
+	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
+	if code := call(t, c, srv, "PUT", "/api/alarm", `{"alarms":[300,300],"updatedAt":1}`, nil); code != 400 {
+		t.Errorf("six days short = %d", code)
+	}
+	// The phone shares its alarm, then the web changes Sunday's.
+	call(t, c, srv, "PUT", "/api/alarm", `{"alarms":[null,300,300,300,300,300,null],"updatedAt":10,"onPhone":true}`, nil)
+	var a struct {
+		Alarms    []*int
+		UpdatedAt int64
+		OnPhone   bool
+	}
+	call(t, c, srv, "PUT", "/api/alarm", `{"alarms":[480,300,300,300,300,300,null],"updatedAt":20}`, &a)
+	if a.Alarms[0] == nil || *a.Alarms[0] != 480 || a.OnPhone {
+		t.Fatalf("web change = %+v", a)
+	}
+	// An older change from the phone doesn't undo it.
+	call(t, c, srv, "PUT", "/api/alarm", `{"alarms":[null,300,300,300,300,300,null],"updatedAt":15,"onPhone":true}`, &a)
+	if a.Alarms[0] == nil || a.UpdatedAt != 20 {
+		t.Fatalf("older change won: %+v", a)
+	}
+	var ch struct {
+		Rev   int64
+		Alarm *struct {
+			UpdatedAt int64
+			OnPhone   bool
+		}
+	}
+	call(t, c, srv, "GET", "/api/sync?after=0", "", &ch)
+	if ch.Alarm == nil || ch.Alarm.UpdatedAt != 20 || ch.Alarm.OnPhone {
+		t.Fatalf("sync alarm = %+v", ch.Alarm)
+	}
+	// The phone confirms a stale version: nothing changes. Then the current one.
+	rev := ch.Rev
+	call(t, c, srv, "POST", "/api/alarm/received", `{"updatedAt":10}`, nil)
+	ch.Alarm = nil
+	call(t, c, srv, "GET", "/api/sync?after="+itoa(rev), "", &ch)
+	if ch.Alarm != nil {
+		t.Fatalf("stale confirmation changed the alarm: %+v", ch.Alarm)
+	}
+	if code := call(t, c, srv, "POST", "/api/alarm/received", `{"updatedAt":20}`, nil); code != 204 {
+		t.Fatalf("received = %d", code)
+	}
+	call(t, c, srv, "GET", "/api/sync?after="+itoa(rev), "", &ch)
+	if ch.Alarm == nil || !ch.Alarm.OnPhone {
+		t.Fatalf("after confirmation = %+v", ch.Alarm)
 	}
 }

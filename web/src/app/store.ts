@@ -5,12 +5,15 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, DEFAULT_SETTINGS, IDLE, Unauthorized, type Focus, type Morning, type Settings } from './api.ts';
+import type { Alarm } from './alarm.ts';
 import type { MorningWrite } from './timer.ts';
 import * as outbox from './outbox.ts';
 
 export type Data = {
   mornings: Record<string, Morning>;
   settings: Settings;
+  /** The week's alarm; undefined until the phone has shared it. */
+  alarm?: Alarm;
   focus: Focus;
 };
 
@@ -52,13 +55,15 @@ export function useStore() {
         for (const m of c.mornings) mornings[m.day] = m;
         let settings = c.settings && c.settings.updatedAt >= d.settings.updatedAt ? c.settings : d.settings;
         let focus = c.focus && c.focus.updatedAt >= d.focus.updatedAt ? c.focus : d.focus;
+        let alarm = c.alarm && c.alarm.updatedAt >= (d.alarm?.updatedAt ?? -1) ? c.alarm : d.alarm;
         // What hasn't reached the server yet still shows.
         for (const i of pending.current) {
           if (i.kind === 'morning') mornings[i.body.day] = mergeLocal(mornings[i.body.day], i.body);
           else if (i.kind === 'focus' && i.body.updatedAt >= focus.updatedAt) focus = i.body;
           else if (i.kind === 'settings' && i.body.updatedAt >= settings.updatedAt) settings = i.body;
+          else if (i.kind === 'alarm' && i.body.updatedAt >= (alarm?.updatedAt ?? -1)) alarm = i.body;
         }
-        return { mornings, settings, focus };
+        return { mornings, settings, alarm, focus };
       });
     } catch (e) {
       if (e instanceof Unauthorized) setStatus('signed-out');
@@ -100,6 +105,7 @@ export function useStore() {
         try {
           if (item.kind === 'morning') await api.putMorning(item.body);
           else if (item.kind === 'focus') await api.putFocus(item.body);
+          else if (item.kind === 'alarm') await api.putAlarm(item.body);
           else await api.putSettings(item.body);
         } catch (e) {
           if (e instanceof Unauthorized) setStatus('signed-out');
@@ -164,5 +170,18 @@ export function useStore() {
     [send],
   );
 
-  return { status, email, data, offline, writeMornings, setFocus, setSettings };
+  /** Changes the alarm; the phone takes it in on its next sync. */
+  const setAlarm = useCallback(
+    (change: (a: Alarm) => Alarm) => {
+      setData((d) => {
+        if (!d.alarm) return d;
+        const a: Alarm = { ...change(d.alarm), updatedAt: Math.max(Date.now(), d.alarm.updatedAt + 1), onPhone: false };
+        send({ kind: 'alarm', body: a });
+        return { ...d, alarm: a };
+      });
+    },
+    [send],
+  );
+
+  return { status, email, data, offline, writeMornings, setFocus, setSettings, setAlarm };
 }
