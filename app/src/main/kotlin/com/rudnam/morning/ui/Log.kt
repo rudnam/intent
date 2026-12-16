@@ -165,7 +165,7 @@ fun atDay(day: LocalDate, minutes: Int, zone: ZoneId = ZoneId.systemDefault()): 
 private fun minutesOf(millis: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
     java.time.Instant.ofEpochMilli(millis).atZone(zone).let { it.hour * 60 + it.minute }
 
-/** Fixes the walk on a past morning: its start and end, or no walk at all. */
+/** Fixes the walk on a morning (tap its row in the log): its start and end, or no walk at all. */
 @Composable
 fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDismiss: () -> Unit) {
     var m by remember { mutableStateOf(morning ?: Morning(day.toString())) }
@@ -173,9 +173,15 @@ fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDism
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.CardHigh,
-        title = { Text(Days.label(day)) },
+        title = {
+            Column {
+                Text(words.editWalk)
+                Text(Days.label(day), style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
+            }
+        },
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                Text(words.editWalkHint, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 8.dp))
                 TimeRow(words.walkStart, m.walkStart?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "start" }
                 TimeRow(words.walkEnd, m.walkEnd?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "end" }
                 Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { m = m.copy(walkSkipped = !m.walkSkipped) }) {
