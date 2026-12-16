@@ -11,6 +11,7 @@ import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.AlarmSound
 import com.rudnam.morning.model.Morning
+import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -31,9 +32,19 @@ import java.security.MessageDigest
 import java.security.SecureRandom
 import java.time.ZoneId
 
-/** The focus settings the web shares. */
+/**
+ * The focus settings and routine the web shares. [routine] is null only in what the server
+ * sends, when no device has sent a routine yet.
+ */
 @Serializable
-data class SharedSettings(val label: String, val focusMinutes: Int, val breakMinutes: Int, val timeZone: String? = null, val updatedAt: Long)
+data class SharedSettings(
+    val label: String,
+    val focusMinutes: Int,
+    val breakMinutes: Int,
+    val routine: List<RoutineItem>? = null,
+    val timeZone: String? = null,
+    val updatedAt: Long,
+)
 
 /**
  * The week's alarm as the server keeps it: set here, on the web or by Claude, newest wins.
@@ -140,6 +151,7 @@ class Sync(private val app: IntentApp) {
         app.store.received(
             c.rev, c.mornings,
             c.settings?.let { Settings(label = it.label, focusMinutes = it.focusMinutes, breakMinutes = it.breakMinutes, updatedAt = it.updatedAt) },
+            c.settings?.routine,
         )
         c.focus?.let { f -> _web.value = f.takeIf { it.device == "web" && it.phase != "idle" } }
     }
@@ -152,7 +164,7 @@ class Sync(private val app: IntentApp) {
         }
     }
 
-    private fun shared(s: Settings) = SharedSettings(s.label, s.focusMinutes, s.breakMinutes, ZoneId.systemDefault().id, s.updatedAt)
+    private fun shared(s: Settings) = SharedSettings(s.label, s.focusMinutes, s.breakMinutes, s.routine, ZoneId.systemDefault().id, s.updatedAt)
 
     /** The phone's own pomodoro, so the web shows it too. */
     fun focus(f: FocusState, label: String) {

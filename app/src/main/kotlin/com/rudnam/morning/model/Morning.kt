@@ -26,15 +26,39 @@ data class Morning(
     val day: String,
     val alarmAt: Long? = null,
     val dismissedAt: Long? = null,
-    val walkStart: Long? = null,
-    val walkEnd: Long? = null,
-    val walkSkipped: Boolean = false,
-    /** When the walk was last changed, so the newer of two devices' walks wins a sync. */
-    val walkAt: Long = 0,
     /** What the focus was on that morning: the label in Settings when the first pomodoro started. */
     val label: String? = null,
     val pomodoros: List<Pomodoro> = emptyList(),
+    /** The routine's ticks, by [RoutineItem.id]. */
+    val routine: Map<String, Tick> = emptyMap(),
 ) {
     /** Pomodoros that ended and count, stopped-early ones included. */
     val finished: Int get() = pomodoros.count { it.end != null && it.counts }
+
+    fun done(item: RoutineItem): Boolean = routine[item.id]?.done == true
+
+    /** Whether every item of [items] is ticked; false for an empty routine. */
+    fun allDone(items: List<RoutineItem>): Boolean = items.isNotEmpty() && items.all(::done)
+
+    /** The morning with [id] ticked or unticked at [at]. */
+    fun tick(id: String, done: Boolean, at: Long): Morning = copy(routine = routine + (id to Tick(done, at)))
+}
+
+/**
+ * One routine item on one morning: ticked or not, and when that last changed, so the
+ * later change wins when the phone and the web both changed it.
+ */
+@Serializable
+data class Tick(val done: Boolean, val at: Long)
+
+/** One thing on the morning checklist. [id] never changes, so renaming keeps its ticks. */
+@Serializable
+data class RoutineItem(val id: String, val name: String) {
+    companion object {
+        private val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
+
+        /** A new item with a random id, so two devices adding items offline can't collide. */
+        fun new(name: String, random: java.util.Random = java.security.SecureRandom()) =
+            RoutineItem(String(CharArray(10) { chars[random.nextInt(chars.length)] }), name.trim())
+    }
 }

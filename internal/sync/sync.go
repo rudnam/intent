@@ -8,11 +8,12 @@
 //
 //   - A morning's pomodoros are a set keyed by start time; neither device
 //     ever deletes one, and a finished one beats an unfinished copy.
-//   - The walk (start, end, skipped) is one value stamped with walkAt, the
-//     time it was last changed on a device; the later change wins.
+//   - A morning's routine ticks are kept per item, each stamped with when it
+//     was ticked or unticked; the later change wins.
 //   - The time the alarm rang and the label are set once and then kept.
 //   - Settings, the week's alarm (alarm.go) and the running pomodoro are
-//     each one value with updatedAt; the later one wins.
+//     each one value with updatedAt; the later one wins. Settings from a
+//     device that doesn't know the routine keep the routine the server has.
 package sync
 
 import (
@@ -24,6 +25,7 @@ import (
 	"regexp"
 	"slices"
 	"strconv"
+	"strings"
 	"time"
 
 	"github.com/rudnam/intent/internal/auth"
@@ -37,17 +39,29 @@ type Pomodoro struct {
 	Done  bool   `json:"done,omitempty"`
 }
 
+// Tick is one routine item on one morning: done or not, and when that was
+// last changed (epoch milliseconds).
+type Tick struct {
+	Done bool  `json:"done"`
+	At   int64 `json:"at"`
+}
+
 // Morning is the phone's record of one day (days run 04:00 to 04:00).
 type Morning struct {
 	Day         string     `json:"day"`
 	AlarmAt     *int64     `json:"alarmAt,omitempty"`
 	DismissedAt *int64     `json:"dismissedAt,omitempty"`
-	WalkStart   *int64     `json:"walkStart,omitempty"`
-	WalkEnd     *int64     `json:"walkEnd,omitempty"`
-	WalkSkipped bool       `json:"walkSkipped,omitempty"`
-	WalkAt      int64      `json:"walkAt,omitempty"`
 	Label       *string    `json:"label,omitempty"`
 	Pomodoros   []Pomodoro `json:"pomodoros"`
+	// Routine is the day's ticks, by routine item id.
+	Routine map[string]Tick `json:"routine,omitempty"`
+}
+
+// RoutineItem is one thing on the morning checklist. The id is made on the
+// device that added it and never changes, so renaming keeps its ticks.
+type RoutineItem struct {
+	ID   string `json:"id"`
+	Name string `json:"name"`
 }
 
 // Settings are what both devices share about focusing. The alarm is its own
@@ -56,6 +70,9 @@ type Settings struct {
 	Label        string `json:"label"`
 	FocusMinutes int    `json:"focusMinutes"`
 	BreakMinutes int    `json:"breakMinutes"`
+	// Routine is the morning checklist, in order. Nil means the device
+	// that sent these settings doesn't know about the routine.
+	Routine *[]RoutineItem `json:"routine,omitempty"`
 	// TimeZone is the person's IANA zone, e.g. Asia/Tokyo, so the server
 	// can tell days and times the way they do (MCP).
 	TimeZone  string `json:"timeZone,omitempty"`
@@ -78,14 +95,19 @@ type Focus struct {
 	UpdatedAt int64  `json:"updatedAt"`
 }
 
-func hasWalk(m Morning) bool { return m.WalkStart != nil || m.WalkEnd != nil || m.WalkSkipped }
-
 // Merge combines what the server has with what a device sends.
 func Merge(have, in Morning) Morning {
 	out := have
-	// A walk recorded before walks were stamped has WalkAt 0; it still beats no walk.
-	if in.WalkAt > have.WalkAt || (in.WalkAt == have.WalkAt && !hasWalk(have) && hasWalk(in)) {
-		out.WalkStart, out.WalkEnd, out.WalkSkipped, out.WalkAt = in.WalkStart, in.WalkEnd, in.WalkSkipped, in.WalkAt
+	if len(in.Routine) > 0 {
+		out.Routine = make(map[string]Tick, len(have.Routine)+len(in.Routine))
+		for id, t := range have.Routine {
+			out.Routine[id] = t
+		}
+		for id, t := range in.Routine {
+			if t.At > out.Routine[id].At {
+				out.Routine[id] = t
+			}
+		}
 	}
 	if out.AlarmAt == nil {
 		out.AlarmAt = in.AlarmAt
@@ -174,9 +196,10 @@ func (s *Store) PutMorning(ctx context.Context, userID int64, m Morning) (Mornin
 	return out, tx.Commit()
 }
 
-// putDoc stores v as the user's settings, alarm or focus if it is newer than the
-// stored one, and returns whichever is kept.
-func putDoc[T any](ctx context.Context, s *Store, userID int64, kind string, v T, updatedAt func(T) int64) (T, error) {
+// putDoc stores v as the user's settings, alarm or focus if it is newer than
+// the stored one, and returns whichever is kept. keep, if given, carries over
+// from the stored value what v leaves out.
+func putDoc[T any](ctx context.Context, s *Store, userID int64, kind string, v T, updatedAt func(T) int64, keep func(have, v T) T) (T, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
 		return v, err
@@ -191,6 +214,9 @@ func putDoc[T any](ctx context.Context, s *Store, userID int64, kind string, v T
 		}
 		if updatedAt(have) >= updatedAt(v) {
 			return have, nil
+		}
+		if keep != nil {
+			v = keep(have, v)
 		}
 	} else if !errors.Is(err, sql.ErrNoRows) {
 		return v, err
@@ -232,11 +258,16 @@ func (s *Store) Zone(ctx context.Context, userID int64) (string, error) {
 }
 
 func (s *Store) PutSettings(ctx context.Context, userID int64, v Settings) (Settings, error) {
-	return putDoc(ctx, s, userID, "settings", v, func(x Settings) int64 { return x.UpdatedAt })
+	return putDoc(ctx, s, userID, "settings", v, func(x Settings) int64 { return x.UpdatedAt }, func(have, v Settings) Settings {
+		if v.Routine == nil {
+			v.Routine = have.Routine
+		}
+		return v
+	})
 }
 
 func (s *Store) PutFocus(ctx context.Context, userID int64, v Focus) (Focus, error) {
-	return putDoc(ctx, s, userID, "focus", v, func(x Focus) int64 { return x.UpdatedAt })
+	return putDoc(ctx, s, userID, "focus", v, func(x Focus) int64 { return x.UpdatedAt }, nil)
 }
 
 // Changes is everything written after a rev.
@@ -378,6 +409,14 @@ func (s *Store) putMorning(w http.ResponseWriter, r *http.Request) error {
 	if len(m.Pomodoros) > 200 {
 		return httpx.Errorf(http.StatusBadRequest, "too many pomodoros")
 	}
+	if len(m.Routine) > maxRoutine {
+		return httpx.Errorf(http.StatusBadRequest, "too many routine ticks")
+	}
+	for id := range m.Routine {
+		if id == "" || len(id) > maxRoutineID {
+			return httpx.Errorf(http.StatusBadRequest, "routine ids must be 1 to %d characters", maxRoutineID)
+		}
+	}
 	out, err := s.PutMorning(r.Context(), auth.UserFrom(r.Context()).ID, m)
 	if err != nil {
 		return err
@@ -398,6 +437,9 @@ func (s *Store) putSettings(w http.ResponseWriter, r *http.Request) error {
 		if _, err := time.LoadLocation(v.TimeZone); err != nil {
 			v.TimeZone = ""
 		}
+	}
+	if err := checkRoutine(v.Routine); err != nil {
+		return err
 	}
 	out, err := s.PutSettings(r.Context(), auth.UserFrom(r.Context()).ID, v)
 	if err != nil {
@@ -420,5 +462,33 @@ func (s *Store) putFocus(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	httpx.WriteJSON(w, http.StatusOK, out)
+	return nil
+}
+
+// Limits on the routine: enough for any morning checklist, small enough
+// that a bad client can't bloat a row.
+const (
+	maxRoutine     = 50
+	maxRoutineID   = 40
+	maxRoutineName = 100
+)
+
+func checkRoutine(items *[]RoutineItem) error {
+	if items == nil {
+		return nil
+	}
+	if len(*items) > maxRoutine {
+		return httpx.Errorf(http.StatusBadRequest, "at most %d routine items", maxRoutine)
+	}
+	seen := map[string]bool{}
+	for _, it := range *items {
+		if it.ID == "" || len(it.ID) > maxRoutineID || seen[it.ID] {
+			return httpx.Errorf(http.StatusBadRequest, "each routine item needs its own id of 1 to %d characters", maxRoutineID)
+		}
+		seen[it.ID] = true
+		if n := len(strings.TrimSpace(it.Name)); n == 0 || len(it.Name) > maxRoutineName {
+			return httpx.Errorf(http.StatusBadRequest, "routine item names must be 1 to %d characters", maxRoutineName)
+		}
+	}
 	return nil
 }

@@ -45,16 +45,6 @@ import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Settings
 import java.time.LocalDate
 
-enum class Walk { Ready, Walking, Done, Skipped }
-
-fun walkOf(m: Morning?): Walk = when {
-    m == null -> Walk.Ready
-    m.walkSkipped -> Walk.Skipped
-    m.walkStart != null && m.walkEnd != null -> Walk.Done
-    m.walkStart != null -> Walk.Walking
-    else -> Walk.Ready
-}
-
 /** Everything the Today screen shows; the screen itself keeps no state. */
 data class TodayState(
     val today: LocalDate,
@@ -72,10 +62,8 @@ data class TodayState(
 )
 
 class TodayActions(
-    val walkStart: () -> Unit = {},
-    val walkDone: () -> Unit = {},
-    val walkSkip: () -> Unit = {},
-    val walkUndo: () -> Unit = {},
+    /** Ticks (true) or unticks a routine item, by id. */
+    val tick: (String, Boolean) -> Unit = { _, _ -> },
     val focusStart: () -> Unit = {},
     val pause: () -> Unit = {},
     val resume: () -> Unit = {},
@@ -104,9 +92,14 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
                 IssueCard(issue) { a.fix(issue) }
             }
         }
-        WalkCard(s, a)
         FocusCard(s, a)
-        // Below the morning, not above it: an update can wait, the walk can't.
+        AnimatedVisibility(
+            s.settings.routine.isNotEmpty(),
+            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically(),
+        ) {
+            RoutineCard(s.settings.routine, s.morning, a.tick)
+        }
+        // Below the morning, not above it: an update can wait, the morning can't.
         // Remembers the last version while it leaves, so the card doesn't empty as it shrinks.
         var shown by remember { mutableStateOf(s.update) }
         if (s.update != null) shown = s.update
@@ -153,70 +146,6 @@ private fun <S> stateChange(): androidx.compose.animation.AnimatedContentTransit
 }
 
 @Composable
-private fun WalkCard(s: TodayState, a: TodayActions) {
-    val m = s.morning
-    val walk = walkOf(m)
-    // Once it's done, the walk folds into one quiet line: the morning has moved on to focus.
-    if (walk == Walk.Done) {
-        Panel {
-            Row(verticalAlignment = Alignment.CenterVertically) {
-                Text(words.walk, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                Text(
-                    "${Days.time(m!!.walkStart!!)} – ${Days.time(m.walkEnd!!)} · ${minutes(m.walkEnd - m.walkStart)}",
-                    style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
-                )
-            }
-        }
-        return
-    }
-    Panel {
-        Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(words.walk, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-            AnimatedContent(walk, transitionSpec = stateChange(), label = "walkTag") { w ->
-                when (w) {
-                    Walk.Done -> Tag(words.done, Palette.Done)
-                    Walk.Walking -> Tag(words.walking, Palette.Accent)
-                    Walk.Skipped -> Tag(words.skipped)
-                    Walk.Ready -> Spacer(Modifier)
-                }
-            }
-        }
-        AnimatedContent(walk, transitionSpec = stateChange(), label = "walk") { w ->
-            Column(Modifier.fillMaxWidth().padding(top = 10.dp)) {
-                when (w) {
-                    Walk.Ready -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        MainButton(words.start, Modifier.weight(1f), a.walkStart)
-                        Spacer(Modifier.padding(4.dp))
-                        QuietButton(words.skipToday, onClick = a.walkSkip)
-                    }
-                    Walk.Walking -> {
-                        val start = m!!.walkStart!!
-                        Text(
-                            words.sinceFor(Days.time(start), minutes(s.now - start)),
-                            style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
-                        )
-                        MainButton(words.done, Modifier.fillMaxWidth().padding(top = 12.dp), a.walkDone)
-                    }
-                    Walk.Done -> Text(
-                        "${Days.time(m!!.walkStart!!)} – ${Days.time(m.walkEnd!!)} · ${minutes(m.walkEnd - m.walkStart)}",
-                        style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
-                    )
-                    Walk.Skipped -> Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(words.noWalkToday, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.weight(1f))
-                        QuietButton(words.undo, onClick = a.walkUndo)
-                    }
-                }
-            }
-        }
-    }
-}
-
-private fun minutes(ms: Long): String {
-    val m = (ms / 60_000).coerceAtLeast(0)
-    return words.duration(m)
-}
-
-@Composable
 private fun FocusCard(s: TodayState, a: TodayActions) {
     val web = s.web?.takeIf { s.focus.phase == Phase.Idle }
     val f = web ?: s.focus
@@ -253,8 +182,8 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
             AnimatedContent(running to f.paused, transitionSpec = stateChange(), label = "focusButtons") { (on, paused) ->
                 Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!on) {
-                        // Orange once the walk is behind you: then it's the next thing to do.
-                        val next = finished == 0 && walkOf(s.morning).let { it == Walk.Done || it == Walk.Skipped }
+                        // Orange until the first pomodoro of the day: it's the next thing to do.
+                        val next = finished == 0
                         ActionButton(if (finished > 0) words.startAnother else words.startFocus, next, Modifier.weight(1f), a.focusStart)
                     } else {
                         SideButton(if (paused) words.resume else words.pause, Modifier.weight(1f), if (paused) a.resume else a.pause)

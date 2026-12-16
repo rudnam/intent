@@ -49,7 +49,6 @@ import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Schedule
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.update.Updates
-import com.rudnam.morning.walk.WalkNotice
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 import java.time.LocalDate
@@ -204,6 +203,7 @@ private fun Main(app: IntentApp) {
                             focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
                             breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
                             skipNext = { on -> app.saveSettings { Schedule.skipNext(it, ZonedDateTime.now(), on) } },
+                            routine = { items -> app.saveSettings { it.copy(routine = items) } },
                             sound = { sound -> app.saveSettings { it.copy(alarmSound = sound) } },
                             preview = { sound -> if (sound == null) AlarmSounds.stopPreview() else AlarmSounds.preview(app, sound) },
                             signIn = { activity?.let { app.sync.signIn(it) } },
@@ -230,8 +230,11 @@ private fun Main(app: IntentApp) {
 
     editing?.let { day ->
         EditDay(
-            day, mornings.firstOrNull { it.day == day.toString() },
-            onSave = { m -> app.scope.launch { app.store.updateMorning(day.toString()) { m } }; editing = null },
+            day, mornings.firstOrNull { it.day == day.toString() }, settings.routine,
+            onSave = { ticks ->
+                if (ticks.isNotEmpty()) app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks) } }
+                editing = null
+            },
             onDismiss = { editing = null },
         )
     }
@@ -251,17 +254,8 @@ private fun todayActions(
     updateNow: () -> Unit,
 ): TodayActions {
     val day = today.toString()
-    fun update(change: (com.rudnam.morning.model.Morning) -> com.rudnam.morning.model.Morning) =
-        app.scope.launch { app.store.updateMorning(day, change) }
     return TodayActions(
-        walkStart = {
-            val t = System.currentTimeMillis()
-            update { it.copy(walkStart = t, walkEnd = null, walkSkipped = false) }
-            WalkNotice.show(app, day, t)
-        },
-        walkDone = { val t = System.currentTimeMillis(); update { it.copy(walkEnd = t) }; WalkNotice.hide(app) },
-        walkSkip = { update { it.copy(walkSkipped = true, walkStart = null, walkEnd = null) }; WalkNotice.hide(app) },
-        walkUndo = { update { it.copy(walkSkipped = false) } },
+        tick = { id, done -> app.scope.launch { app.store.tick(day, id, done) } },
         focusStart = { FocusService.start(app); started() },
         pause = { FocusService.pause(app) },
         resume = { FocusService.resume(app) },

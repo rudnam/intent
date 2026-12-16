@@ -89,13 +89,13 @@ func TestPagesAndAuth(t *testing.T) {
 func TestSyncRoundTrip(t *testing.T) {
 	srv, c := newServer(t)
 	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
-	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"walkStart":1,"walkEnd":2,"walkAt":2,"pomodoros":[]}`, nil)
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"routine":{"r1":{"done":true,"at":2}},"pomodoros":[]}`, nil)
 	var m struct {
-		WalkStart *int64 `json:"walkStart"`
+		Routine   map[string]struct{ Done bool }
 		Pomodoros []struct{ Start int64 }
 	}
 	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"pomodoros":[{"start":5,"end":6,"done":true}]}`, &m)
-	if m.WalkStart == nil || len(m.Pomodoros) != 1 {
+	if !m.Routine["r1"].Done || len(m.Pomodoros) != 1 {
 		t.Fatalf("merged morning = %+v", m)
 	}
 	var ch struct {
@@ -124,7 +124,8 @@ func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
 func TestMCPConnectAndTools(t *testing.T) {
 	srv, c := newServer(t)
 	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
-	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"walkStart":1765841280000,"walkEnd":1765843260000,"walkAt":1,"pomodoros":[{"start":1765845120000,"end":1765846620000,"done":true}]}`, nil)
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"r1","name":"Stretch"},{"id":"r2","name":"Shower"}],"updatedAt":1}`, nil)
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"pomodoros":[{"start":1765845120000,"end":1765846620000,"done":true}]}`, nil)
 
 	// Unauthenticated /mcp points at the metadata.
 	res, _ := http.Post(srv.URL+"/mcp", "application/json", strings.NewReader(`{}`))
@@ -179,7 +180,16 @@ func TestMCPConnectAndTools(t *testing.T) {
 	if !strings.Contains(string(text), `\"finished_pomodoros\":1`) {
 		t.Errorf("get_today: %s", text)
 	}
-	rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_focus_label","arguments":{"label":"Full Stack Open"}}}`)
+	out = rpc(`{"jsonrpc":"2.0","id":3,"method":"tools/call","params":{"name":"set_routine_done","arguments":{"today":"2026-12-16","items":["stretch"]}}}`)
+	text, _ = json.Marshal(out)
+	if !strings.Contains(string(text), `{\"name\":\"Stretch\",\"done\":true`) || !strings.Contains(string(text), `{\"name\":\"Shower\",\"done\":false}`) {
+		t.Errorf("set_routine_done: %s", text)
+	}
+	out = rpc(`{"jsonrpc":"2.0","id":4,"method":"tools/call","params":{"name":"set_routine_done","arguments":{"today":"2026-12-16","items":["Floss"]}}}`)
+	if text, _ = json.Marshal(out); !strings.Contains(string(text), "Stretch, Shower") {
+		t.Errorf("an unknown item should list the items: %s", text)
+	}
+	rpc(`{"jsonrpc":"2.0","id":5,"method":"tools/call","params":{"name":"set_focus_label","arguments":{"label":"Full Stack Open"}}}`)
 	var ch struct{ Settings struct{ Label string } }
 	if code := call(t, c, srv, "GET", "/api/sync?after=0&tz=Asia/Tokyo", "", &ch); code != 200 {
 		t.Fatalf("sync status = %d", code)
@@ -214,6 +224,26 @@ func TestMCPConnectAndTools(t *testing.T) {
 	call(t, c, srv, "GET", "/api/sync?after=0", "", &al)
 	if m := al.Alarm.Alarms[0]; m == nil || *m != 450 {
 		t.Errorf("Sunday after set_alarm = %v", m)
+	}
+}
+
+// Settings from a device that doesn't know the routine keep it; an empty
+// list from one that does clears it.
+func TestSettingsKeepRoutine(t *testing.T) {
+	srv, c := newServer(t)
+	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"a","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"r1","name":"Stretch"}],"updatedAt":1}`, nil)
+	var s struct{ Routine []struct{ Name string } }
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"b","focusMinutes":25,"breakMinutes":5,"updatedAt":2}`, &s)
+	if len(s.Routine) != 1 || s.Routine[0].Name != "Stretch" {
+		t.Fatalf("routine after an old client's settings = %+v", s.Routine)
+	}
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"b","focusMinutes":25,"breakMinutes":5,"routine":[],"updatedAt":3}`, &s)
+	if len(s.Routine) != 0 {
+		t.Fatalf("routine after clearing = %+v", s.Routine)
+	}
+	if code := call(t, c, srv, "PUT", "/api/settings", `{"label":"b","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"x","name":"A"},{"id":"x","name":"B"}],"updatedAt":4}`, nil); code != 400 {
+		t.Errorf("duplicate ids: status %d", code)
 	}
 }
 

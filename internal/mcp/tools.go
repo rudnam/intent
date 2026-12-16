@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"sort"
 	"strings"
 	"time"
 
@@ -43,15 +44,22 @@ var todayProp = map[string]any{"type": "string", "description": "The user's loca
 
 func init() {
 	add("get_today", "Today's morning",
-		"Today's walk and pomodoros, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
+		"Today's pomodoros, the routine checklist with what's ticked, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
 		true, map[string]any{"today": todayProp}, []string{"today"}, getToday)
 	add("get_history", "Recent mornings",
-		"One entry per day for the last days, newest first: walk times, pomodoros and their label. A day with nothing recorded says so.",
+		"One entry per day for the last days, newest first: pomodoros, their label and the routine items left unticked. A day with nothing recorded says so. Also the routine items missed most on past days.",
 		true, map[string]any{"today": todayProp, "days": map[string]any{"type": "integer", "minimum": 1, "maximum": 90, "description": "How many days back, today included (default 14)."}},
 		[]string{"today"}, getHistory)
 	add("set_focus_label", "Set what to focus on",
 		`Changes what the user's pomodoros are on, e.g. "Full Stack Open". The phone and web pick it up on their next sync.`,
 		false, map[string]any{"label": map[string]any{"type": "string", "maxLength": 200}}, []string{"label"}, setLabel)
+	add("set_routine_done", "Tick routine items",
+		"Ticks routine items as done (or not done, with done false) for a day, by name as get_today lists them. Use it only when the user says they did them.",
+		false, map[string]any{
+			"today": todayProp,
+			"items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Routine item names."},
+			"done":  map[string]any{"type": "boolean", "description": "true to tick (the default), false to untick."},
+		}, []string{"today", "items"}, setRoutineDone)
 	add("get_alarm", "The alarm",
 		"The phone's alarm for each weekday (Su to Sa, 24-hour local time, or off), its sound, when it rings next, the date skipped once if any, and whether the phone has the latest change yet.",
 		true, map[string]any{}, nil, getAlarm)
@@ -208,30 +216,48 @@ type pomodoroOut struct {
 	Finished bool   `json:"finished"`
 }
 
-type dayOut struct {
-	Day       string        `json:"day"`
-	Recorded  bool          `json:"recorded"`
-	Walk      string        `json:"walk,omitempty"`
-	Label     string        `json:"label,omitempty"`
-	Finished  int           `json:"finished_pomodoros"`
-	Pomodoros []pomodoroOut `json:"pomodoros,omitempty"`
+type routineOut struct {
+	Name string `json:"name"`
+	Done bool   `json:"done"`
+	At   string `json:"at,omitempty"`
 }
 
-func describe(day string, m *sync.Morning, loc *time.Location) dayOut {
+type dayOut struct {
+	Day         string        `json:"day"`
+	Recorded    bool          `json:"recorded"`
+	Label       string        `json:"label,omitempty"`
+	Finished    int           `json:"finished_pomodoros"`
+	Pomodoros   []pomodoroOut `json:"pomodoros,omitempty"`
+	RoutineLeft []string      `json:"routine_left,omitempty"`
+}
+
+// routine is the user's checklist, empty when they have none.
+func routine(s sync.Settings) []sync.RoutineItem {
+	if s.Routine == nil {
+		return nil
+	}
+	return *s.Routine
+}
+
+// left is the names of the items not ticked on m.
+func left(items []sync.RoutineItem, m *sync.Morning) []string {
+	var out []string
+	for _, it := range items {
+		if !m.Routine[it.ID].Done {
+			out = append(out, it.Name)
+		}
+	}
+	return out
+}
+
+func describe(day string, m *sync.Morning, items []sync.RoutineItem, loc *time.Location) dayOut {
 	out := dayOut{Day: day}
 	if m == nil {
 		return out
 	}
 	clock := func(ms int64) string { return time.UnixMilli(ms).In(loc).Format("15:04") }
 	out.Recorded = true
-	switch {
-	case m.WalkSkipped:
-		out.Walk = "skipped"
-	case m.WalkStart != nil && m.WalkEnd != nil:
-		out.Walk = clock(*m.WalkStart) + "–" + clock(*m.WalkEnd)
-	case m.WalkStart != nil:
-		out.Walk = "since " + clock(*m.WalkStart)
-	}
+	out.RoutineLeft = left(items, m)
 	if m.Label != nil {
 		out.Label = *m.Label
 	}
@@ -271,7 +297,20 @@ func getToday(ctx context.Context, h *Handler, userID int64, args json.RawMessag
 	if len(list) > 0 && list[0].Day == in.Today {
 		m = &list[0]
 	}
-	out := map[string]any{"today": describe(in.Today, m, loc), "focus_label": settings.Label, "pomodoro_minutes": settings.FocusMinutes}
+	items := routine(settings)
+	routineList := make([]routineOut, 0, len(items))
+	for _, it := range items {
+		r := routineOut{Name: it.Name}
+		if m != nil {
+			if t := m.Routine[it.ID]; t.Done {
+				r.Done, r.At = true, time.UnixMilli(t.At).In(loc).Format("15:04")
+			}
+		}
+		routineList = append(routineList, r)
+	}
+	day := describe(in.Today, m, items, loc)
+	day.RoutineLeft = nil // the routine below says it all
+	out := map[string]any{"today": day, "routine": routineList, "focus_label": settings.Label, "pomodoro_minutes": settings.FocusMinutes}
 	if f, ok, err := sync.Doc[sync.Focus](ctx, h.sync, userID, "focus"); err != nil {
 		return nil, err
 	} else if ok && f.Phase != "idle" && (f.Paused || time.UnixMilli(f.EndsAt).After(time.Now())) {
@@ -302,10 +341,11 @@ func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMess
 	if in.Days < 1 || in.Days > 90 {
 		return nil, fail("days must be 1 to 90")
 	}
-	loc, _, err := h.zone(ctx, userID)
+	loc, settings, err := h.zone(ctx, userID)
 	if err != nil {
 		return nil, err
 	}
+	items := routine(settings)
 	from := today.AddDate(0, 0, 1-in.Days).Format("2006-01-02")
 	list, err := h.sync.Recent(ctx, userID, from)
 	if err != nil {
@@ -316,14 +356,89 @@ func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMess
 		byDay[list[i].Day] = &list[i]
 	}
 	days := make([]dayOut, 0, in.Days)
+	missed := map[string]int{}
+	past := 0
 	for i := 0; i < in.Days; i++ {
 		d := today.AddDate(0, 0, -i)
 		day := d.Format("2006-01-02")
-		out := describe(day, byDay[day], loc)
+		out := describe(day, byDay[day], items, loc)
 		out.Day = d.Format("Mon ") + day
 		days = append(days, out)
+		// Today isn't over, so only past mornings count as missed.
+		if i > 0 && out.Recorded {
+			past++
+			for _, name := range out.RoutineLeft {
+				missed[name]++
+			}
+		}
 	}
-	return map[string]any{"days": days}, nil
+	return map[string]any{"days": days, "most_missed": mostMissed(items, missed, past)}, nil
+}
+
+type missedOut struct {
+	Name   string `json:"name"`
+	Missed int    `json:"missed"`
+	Of     int    `json:"of"`
+}
+
+// mostMissed is up to three items missed most on the past recorded mornings.
+func mostMissed(items []sync.RoutineItem, missed map[string]int, of int) []missedOut {
+	out := []missedOut{}
+	for _, it := range items {
+		if n := missed[it.Name]; n > 0 {
+			out = append(out, missedOut{it.Name, n, of})
+		}
+	}
+	sort.SliceStable(out, func(i, j int) bool { return out[i].Missed > out[j].Missed })
+	if len(out) > 3 {
+		out = out[:3]
+	}
+	return out
+}
+
+func setRoutineDone(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct {
+		Today string
+		Items []string
+		Done  *bool
+	}
+	if err := json.Unmarshal(args, &in); err != nil {
+		return nil, fail("arguments must be {today, items, done}")
+	}
+	if _, err := parseDay(in.Today); err != nil {
+		return nil, err
+	}
+	if len(in.Items) == 0 {
+		return nil, fail("items must name at least one routine item")
+	}
+	done := in.Done == nil || *in.Done
+	_, settings, err := h.zone(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	items := routine(settings)
+	byName := map[string]string{}
+	names := make([]string, 0, len(items))
+	for _, it := range items {
+		byName[strings.ToLower(strings.TrimSpace(it.Name))] = it.ID
+		names = append(names, it.Name)
+	}
+	now := time.Now().UnixMilli()
+	ticks := map[string]sync.Tick{}
+	for _, name := range in.Items {
+		id, ok := byName[strings.ToLower(strings.TrimSpace(name))]
+		if !ok {
+			if len(names) == 0 {
+				return nil, fail("the user has no routine items yet; they add them in the phone app's settings")
+			}
+			return nil, fail("no routine item %q; the items are: %s", name, strings.Join(names, ", "))
+		}
+		ticks[id] = sync.Tick{Done: done, At: now}
+	}
+	if _, err := h.sync.PutMorning(ctx, userID, sync.Morning{Day: in.Today, Pomodoros: []sync.Pomodoro{}, Routine: ticks}); err != nil {
+		return nil, err
+	}
+	return getToday(ctx, h, userID, json.RawMessage(`{"today":"`+in.Today+`"}`))
 }
 
 func setLabel(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {

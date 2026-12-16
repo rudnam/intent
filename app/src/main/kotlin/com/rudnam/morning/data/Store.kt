@@ -9,6 +9,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Morning
+import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -49,7 +50,8 @@ class Store(private val context: Context) {
         context.store.edit { p ->
             val before = settingsOf(p)
             next = change(before)
-            val synced = next.label != before.label || next.focusMinutes != before.focusMinutes || next.breakMinutes != before.breakMinutes
+            val synced = next.label != before.label || next.focusMinutes != before.focusMinutes ||
+                next.breakMinutes != before.breakMinutes || next.routine != before.routine
             if (synced && next.updatedAt == before.updatedAt) next = next.copy(updatedAt = System.currentTimeMillis())
             val alarmChanged = next.alarms != before.alarms || next.skip != before.skip || next.alarmSound != before.alarmSound
             if (alarmChanged && next.alarmsAt == before.alarmsAt) next = next.copy(alarmsAt = System.currentTimeMillis())
@@ -63,10 +65,8 @@ class Store(private val context: Context) {
         context.store.edit { p ->
             val list = morningsOf(p)
             val current = list.firstOrNull { it.day == day } ?: Morning(day)
-            var next = change(current)
+            val next = change(current)
             if (next == current) return@edit
-            val walkChanged = next.walkStart != current.walkStart || next.walkEnd != current.walkEnd || next.walkSkipped != current.walkSkipped
-            if (walkChanged) next = next.copy(walkAt = System.currentTimeMillis())
             val rest = list.filterNot { it.day == day }
             p[morningsKey] = json.encodeToString((rest + next).sortedBy { it.day })
             p[dirtyKey] = p[dirtyKey].orEmpty() + day
@@ -95,11 +95,7 @@ class Store(private val context: Context) {
     suspend fun sent(sent: Morning, merged: Morning) = context.store.edit { p ->
         val list = morningsOf(p)
         if (list.firstOrNull { it.day == sent.day } != sent) return@edit
-        // Never let the server's copy drop a walk recorded here.
-        val walked = sent.walkStart != null || sent.walkEnd != null || sent.walkSkipped
-        val lost = merged.walkStart == null && merged.walkEnd == null && !merged.walkSkipped
-        val kept = if (walked && lost) merged.copy(walkStart = sent.walkStart, walkEnd = sent.walkEnd, walkSkipped = sent.walkSkipped, walkAt = sent.walkAt) else merged
-        p[morningsKey] = json.encodeToString((list.filterNot { it.day == sent.day } + kept).sortedBy { it.day })
+        p[morningsKey] = json.encodeToString((list.filterNot { it.day == sent.day } + merged).sortedBy { it.day })
         p[dirtyKey] = p[dirtyKey].orEmpty() - sent.day
     }
 
@@ -124,8 +120,11 @@ class Store(private val context: Context) {
         return changed
     }
 
-    /** Takes in what the server has, except days changed here that are still to send. */
-    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?) = context.store.edit { p ->
+    /**
+     * Takes in what the server has, except days changed here that are still to send. The
+     * settings' routine is null when the server has none yet: the phone's then stays.
+     */
+    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?, routine: List<RoutineItem>?) = context.store.edit { p ->
         val dirty = p[dirtyKey].orEmpty()
         val theirs = mornings.filter { it.day !in dirty }.associateBy { it.day }
         if (theirs.isNotEmpty()) {
@@ -135,7 +134,10 @@ class Store(private val context: Context) {
         val mine = settingsOf(p)
         if (settings != null && settings.updatedAt > mine.updatedAt) {
             p[settingsKey] = json.encodeToString(
-                mine.copy(label = settings.label, focusMinutes = settings.focusMinutes, breakMinutes = settings.breakMinutes, updatedAt = settings.updatedAt),
+                mine.copy(
+                    label = settings.label, focusMinutes = settings.focusMinutes, breakMinutes = settings.breakMinutes,
+                    routine = routine ?: mine.routine, updatedAt = settings.updatedAt,
+                ),
             )
             p[settingsSentKey] = settings.updatedAt
         }
@@ -149,6 +151,10 @@ class Store(private val context: Context) {
         p[settingsSentKey] = 0
         p.remove(alarmSentKey)
     }
+
+    /** Ticks or unticks routine item [id] on [day], now. */
+    suspend fun tick(day: String, id: String, done: Boolean) =
+        updateMorning(day) { it.tick(id, done, System.currentTimeMillis()) }
 
     /** Changes the morning that [millis] falls in. */
     suspend fun updateMorningAt(millis: Long, change: (Morning) -> Morning) =

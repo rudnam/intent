@@ -17,18 +17,25 @@ export type Morning = {
   day: string;
   alarmAt?: number;
   dismissedAt?: number;
-  walkStart?: number;
-  walkEnd?: number;
-  walkSkipped?: boolean;
-  walkAt?: number;
   label?: string;
   pomodoros: Pomodoro[];
+  /** Routine ticks by item id; the later change to an item wins. */
+  routine?: Record<string, Tick>;
 };
+
+export type Tick = { done: boolean; at: number };
+
+/** An item of the morning routine, set up on the phone. */
+export type RoutineItem = { id: string; name: string };
+
+/** Whether every item of the routine is ticked (never, when there are none). */
+export const allDone = (items: RoutineItem[], m?: Morning): boolean => items.length > 0 && items.every((i) => m?.routine?.[i.id]?.done);
 
 export type Settings = {
   label: string;
   focusMinutes: number;
   breakMinutes: number;
+  routine?: RoutineItem[];
   timeZone?: string;
   updatedAt: number;
 };

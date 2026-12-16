@@ -1,4 +1,9 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
     <string name="app_name">Intent</string>
+    <!-- The widgets, as the home screen's widget picker lists them. -->
+    <string name="widget_routine">Routine</string>
+    <string name="widget_routine_description">Your morning routine. Tick items without opening the app.</string>
+    <string name="widget_next">Next routine item</string>
+    <string name="widget_next_description">The next item of your routine. Tap it to tick it.</string>
 </resources>

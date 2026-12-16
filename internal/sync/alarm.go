@@ -87,7 +87,7 @@ func (a Alarm) SkipNext(now time.Time, skip bool) Alarm {
 }
 
 func (s *Store) PutAlarm(ctx context.Context, userID int64, v Alarm) (Alarm, error) {
-	return putDoc(ctx, s, userID, "alarm", v, func(x Alarm) int64 { return x.UpdatedAt })
+	return putDoc(ctx, s, userID, "alarm", v, func(x Alarm) int64 { return x.UpdatedAt }, nil)
 }
 
 // AlarmReceived marks the alarm as on the phone, if it is still the version

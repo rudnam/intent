@@ -64,11 +64,38 @@ button.primary:active, .buttons button:active, .chip:active { transform: scale(.
 aside { flex: 1 1 320px; display: flex; flex-direction: column; gap: 28px; }
 aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .line { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
+/* The routine: a tick fills the circle from its middle, then draws the mark, then strikes the
+   name through left to right (line by line when it wraps); unticking runs back quicker.
+   Done, the list folds away under its heading. */
+.rhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 4px; }
+.rhead h2 { margin: 0; }
+.tag { min-height: 26px; padding: 0 10px; border-radius: 999px; background: none; border: 1px solid rgba(156,201,180,.35); color: var(--done); font-size: 12px; font-weight: 500; transition: border-color .2s; }
+.tag:hover { border-color: var(--done); }
+.rbody { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .32s var(--settle), opacity .26s; }
+.rbody > div { overflow: hidden; }
+.folded .rbody { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .16s ease-in, opacity .12s; }
+.ritem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font-size: 15px; }
+.ritem:last-child { border-bottom: 0; }
+.check { flex: none; overflow: visible; }
+.check .ring { fill: none; stroke: var(--edge); stroke-width: 1.5; transition: stroke .24s; }
+.check .fill { fill: var(--done); transform-origin: 10px 10px; transform: scale(0); transition: transform .14s ease-in; }
+.check .mark { fill: none; stroke: var(--ground); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 13; stroke-dashoffset: 13; transition: stroke-dashoffset .1s; }
+.ritem:hover .ring { stroke: var(--dim); }
+.ritem.on .ring { stroke: var(--done); }
+.ritem.on .fill { transform: scale(1); transition: transform .24s var(--settle); }
+.ritem.on .mark { stroke-dashoffset: 0; transition: stroke-dashoffset .26s var(--settle) .11s; }
+.ritem .name { color: var(--ink); background: linear-gradient(var(--dim), var(--dim)) 0 58% / 0% 1.4px no-repeat; transition: color .26s, background-size .14s; }
+.ritem.on .name { color: var(--dim); background-size: 100% 1.4px; transition: color .26s, background-size .32s var(--settle) .2s; }
+.ritem:active .check { transform: scale(.92); }
+.check { transition: transform .2s var(--settle); }
+@media (prefers-reduced-motion: reduce) {
+  .routine *, .routine *::before { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
+}
 .weekrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 
 .track { position: relative; height: 8px; border-radius: 4px; background: #131B1F; }
 .track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
-.track .walk { background: var(--done); } .track .pom { background: var(--accent); }
+.track .pom { background: var(--accent); }
 /* Hovering a bar says what it was. The hit area is taller than the bar.
    Only where there is hover: on a phone the hidden tips would widen the page. */
 @media (hover: hover) {
@@ -119,7 +146,7 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .log h1 { margin: 0 0 12px; font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.025em; }
 .log section + section { margin-top: 40px; }
 .table { overflow-x: auto; }
-.tr { display: grid; grid-template-columns: 72px minmax(160px, 2fr) minmax(90px, 1fr) minmax(120px, 1.3fr) minmax(100px, 1fr); gap: 24px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); font-size: 14px; min-width: 760px; }
+.tr { display: grid; grid-template-columns: 72px minmax(160px, 2fr) minmax(120px, 1.3fr) minmax(100px, 1fr); gap: 24px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); font-size: 14px; min-width: 640px; }
 .tr.th { min-height: 32px; border: 0; font-size: 12px; color: var(--dim); }
 .tr .day { font-weight: 600; }
 .axis { display: flex; justify-content: space-between; }
@@ -187,12 +214,11 @@ a.back.more:hover svg { translate: 2px 0; }
   .card.focus { padding: 24px; }
   .wrap { padding-inline: 16px; }
   /* The log as the phone app shows it: day and bars, then the times and label under them. */
-  .tr { min-width: 0; grid-template-columns: 52px max-content max-content minmax(0, 1fr); grid-template-areas: 'day line line line' '. walk pom label'; gap: 6px 12px; padding-block: 12px; font-size: 13px; }
+  .tr { min-width: 0; grid-template-columns: 52px max-content minmax(0, 1fr); grid-template-areas: 'day line line' '. pom label'; gap: 6px 12px; padding-block: 12px; font-size: 13px; }
   .tr > :nth-child(1) { grid-area: day; }
   .tr > :nth-child(2) { grid-area: line; }
-  .tr > :nth-child(3) { grid-area: walk; color: var(--dim); }
-  .tr > :nth-child(4) { grid-area: pom; color: var(--dim); }
-  .tr > :nth-child(5) { grid-area: label; justify-self: end; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
+  .tr > :nth-child(3) { grid-area: pom; color: var(--dim); }
+  .tr > :nth-child(4) { grid-area: label; justify-self: end; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
   .tr.th { padding-block: 0; min-height: 0; }
   .tr.th > :nth-child(n+3) { display: none; }
   .tr .faint { color: var(--faint); }

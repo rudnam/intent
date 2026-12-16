@@ -1,7 +1,7 @@
 # Intent
 
-Start each morning with intent: a fixed alarm, a walk, then pomodoros on one
-thing, with a plain log of what happened. No streaks. An Android app (the Play
+Start each morning with intent: a fixed alarm, a short routine of your own, then
+pomodoros on one thing, with a plain log of what happened. No streaks. An Android app (the Play
 package stays `com.rudnam.morning`) and a web app at https://intent.rudnam.com
 for pomodoros at the laptop, kept in step when you sign in with Google. The
 phone works without signing in.
@@ -16,8 +16,14 @@ phone works without signing in.
   Signed in, it can also be set in the web app (Alarm) or by Claude; the phone
   takes the change in on its next sync (at once while open, otherwise within
   about an hour, `sync/SyncWorker.kt`) and the web says until it has.
-- **Walk:** Start and Done stamp the times; Skip today for rain. While it lasts, a
-  notification counts up, with Done on it (a Live Update on Android 16).
+- **Routine:** a short checklist of your own (Stretch, Shower…), set up in
+  Settings (tap to rename, drag to reorder). Today shows it under Focus; a tick
+  fills the circle, draws the mark and strikes the name through, and once all is
+  ticked the card folds to Routine · Done (tap to open it again). It never takes
+  the orange. Two home-screen widgets (`widget/Widgets.kt`, Glance): the whole
+  list (4×3) and the next item only (4×1, tap to tick). Widgets can't animate, so
+  there a ticked item is simply checked and struck through. They redraw on any
+  change and at 04:00.
 - **Focus:** 25/5 pomodoros that repeat until Stop (held, so a stray tap can't end
   one). The label chip opens a sheet to pick what you're working on (recent
   labels a tap away) and the length. A running pomodoro opens full screen. One
@@ -25,9 +31,8 @@ phone works without signing in.
   lock-screen notice (`sounds/make.py` makes both; the channels "Pomodoro
   starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
   a Live Update: a chip in the status bar.
-- **Log:** one row per morning, newest first, with a 5:00–7:30 timeline (walk in
-  green, pomodoros in orange). A day with nothing shows a dash. Tap a row to fix
-  its walk.
+- **Log:** one row per morning, newest first, with a 5:00–7:30 timeline of its
+  pomodoros. A day with nothing shows a dash. Tap a row to fix its routine ticks.
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It
   stays away during a pomodoro, which an update would end. `update/Updates.kt`.
@@ -42,7 +47,7 @@ its reasons are in the spec: https://claude.ai/artifact/TvDMpFUrV5uryg44qwNa5W
 The server (`cmd/server`, `internal/`) is Go with SQLite (`/data/intent.db`,
 copied hourly to `/data/backup/intent.db`); the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
-length, Start, this morning and this week), a bare full-screen timer while a
+length, Start, the routine, this morning and this week), a bare full-screen timer while a
 pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
 (the week's times, skipping the next one and the sound, as on the phone).
 
@@ -52,16 +57,17 @@ pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
 - **Sync:** each device sends a morning when it changes (`PUT
   /api/mornings/{day}`) and asks for what changed since its last revision (`GET
   /api/sync?after=N`). The server merges: pomodoros are a union by start time,
-  the walk goes to the newest change (`walkAt`). The label and lengths (`PUT
-  /api/settings`), the alarm (`PUT /api/alarm`) and the running pomodoro (`PUT
-  /api/focus`) go to the newest write. The phone rings the alarm; when it takes
-  in one set elsewhere it says so (`POST /api/alarm/received`), which the web
-  shows. A pomodoro running on one device shows on the other, which can't stop
-  it.
+  routine ticks go item by item to the newest change (each tick carries its
+  time). The label, lengths and routine items (`PUT /api/settings`; a client
+  that sends no routine keeps the stored one), the alarm (`PUT /api/alarm`) and
+  the running pomodoro (`PUT /api/focus`) go to the newest write. The phone rings
+  the alarm; when it takes in one set elsewhere it says so (`POST
+  /api/alarm/received`), which the web shows. A pomodoro running on one device
+  shows on the other, which can't stop it.
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
-  client registration), for Claude: `get_today`, `get_history`,
-  `set_focus_label`, `get_alarm`, `set_alarm`, `skip_next_alarm` and
-  `set_alarm_sound`.
+  client registration), for Claude: `get_today`, `get_history` (with the routine
+  items missed most), `set_focus_label`, `set_routine_done`, `get_alarm`,
+  `set_alarm`, `skip_next_alarm` and `set_alarm_sound`.
 
 ```sh
 cd web && npm ci && npm test && npm run build && cd ..

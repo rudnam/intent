@@ -1,0 +1,7 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <string name="widget_routine">ルーティン</string>
+    <string name="widget_routine_description">朝のルーティン。アプリを開かずにチェックできます。</string>
+    <string name="widget_next">次のルーティン</string>
+    <string name="widget_next_description">ルーティンの次の項目。タップでチェックします。</string>
+</resources>

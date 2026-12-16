@@ -20,7 +20,6 @@ import com.rudnam.morning.R
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Pomodoro
 import com.rudnam.morning.ui.MainActivity
-import com.rudnam.morning.walk.liveUpdate
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow

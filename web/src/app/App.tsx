@@ -136,6 +136,7 @@ export function App() {
             apply(start(Date.now(), data.settings));
           }}
           onSettings={store.setSettings}
+          onTick={(id, done) => store.tick(today, id, done)}
         />
       )}
     </div>
