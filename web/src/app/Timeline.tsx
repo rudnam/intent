@@ -1,4 +1,4 @@
-import type { Morning } from './api.ts';
+import { counts, type Morning } from './api.ts';
 import { clock, minuteOfDay } from './days.ts';
 import { w } from './words.ts';
 
@@ -14,7 +14,7 @@ export function Timeline({ m }: { m?: Morning }) {
   }
   let n = 0;
   for (const p of m?.pomodoros ?? []) {
-    if (p.end && p.done) bars.push({ from: minuteOfDay(p.start), to: minuteOfDay(p.end), kind: 'pom', tip: w.pomodoroTip(++n, clock(p.start), clock(p.end)) });
+    if (p.end && counts(p)) bars.push({ from: minuteOfDay(p.start), to: minuteOfDay(p.end), kind: 'pom', tip: w.pomodoroTip(++n, clock(p.start), clock(p.end)) });
   }
   return (
     <div className="track" aria-hidden="true">

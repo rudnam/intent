@@ -19,6 +19,12 @@ button { cursor: pointer; }
 /* Screens arrive by settling up a few pixels. */
 .enter { animation: enter .2s ease-out both; }
 @keyframes enter { from { opacity: 0; } }
+/* As on the phone: a changed countdown digit fades in, drifting down a little;
+   a changed state (a label, a button) fades in, rising a little. */
+.roll { display: inline-block; animation: roll .2s var(--settle) both; }
+@keyframes roll { from { opacity: 0; transform: translateY(-7%); } }
+.swap { display: inline-block; animation: swap .28s var(--settle) both; }
+@keyframes swap { from { opacity: 0; transform: translateY(16%); } }
 
 .wrap { width: 100%; max-width: 1160px; margin: 0 auto; padding-inline: 24px; }
 .top { border-bottom: 1px solid var(--line); }

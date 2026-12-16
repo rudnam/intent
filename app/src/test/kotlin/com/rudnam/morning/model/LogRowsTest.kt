@@ -5,6 +5,7 @@ import org.junit.Test
 import java.time.LocalDate
 import java.time.ZoneId
 import java.time.ZonedDateTime
+import com.rudnam.morning.model.words
 
 class LogRowsTest {
     private val zone = ZoneId.of("Asia/Tokyo")
@@ -46,8 +47,16 @@ class LogRowsTest {
         assertEquals("", rows[0].walk)
     }
 
-    @Test fun aStoppedPomodoroIsNotShown() {
-        val rows = LogRows.build(listOf(Morning("2026-12-15", pomodoros = pomos(15, 5 to 0, done = false))), LocalDate.of(2026, 12, 15), zone)
+    @Test fun aStoppedPomodoroShowsAsAnyOtherJustShorter() {
+        val stopped = Pomodoro(t(15, 5, 0), t(15, 5, 10), done = false)
+        val rows = LogRows.build(listOf(Morning("2026-12-15", pomodoros = listOf(stopped))), LocalDate.of(2026, 12, 15), zone)
+        assertEquals(words.focusSpan("5:00", "5:10", 1), rows[0].focus)
+        assertEquals(listOf(Span(300, 310, Span.Kind.Pomodoro)), rows[0].spans)
+    }
+
+    @Test fun aStopWithinAMinuteIsLeftOut() {
+        val slip = Pomodoro(t(15, 5, 0), t(15, 5, 0) + 30_000, done = false)
+        val rows = LogRows.build(listOf(Morning("2026-12-15", pomodoros = listOf(slip))), LocalDate.of(2026, 12, 15), zone)
         assertEquals("", rows[0].focus)
         assertEquals(emptyList<Span>(), rows[0].spans)
     }

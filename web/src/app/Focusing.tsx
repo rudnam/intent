@@ -3,6 +3,7 @@ import type { Focus } from './api.ts';
 import { clock, countdown } from './days.ts';
 import { remaining } from './timer.ts';
 import { w } from './words.ts';
+import { Rolling } from './Rolling.tsx';
 
 type Props = {
   focus: Focus;
@@ -56,23 +57,23 @@ export function Focusing({ focus: f, now, label, controls, onPause, onResume, on
   return (
     <main className={`focusing enter${awake ? '' : ' still'}`}>
       <div className="inner">
-        <span className="label">{brk ? w.focusBreak : label || w.pomodoro(f.number)}</span>
-        <span className="huge" role="timer" aria-live="off">
-          {countdown(left)}
-        </span>
+        <span className="label swap" key={brk ? 'break' : `focus${f.number}`}>{brk ? w.focusBreak : label || w.pomodoro(f.number)}</span>
+        <Rolling className="huge" role="timer" text={countdown(left)} />
         <div className="bar">
           <i className={brk ? 'break' : ''} style={{ width: `${done * 100}%` }} />
         </div>
         <div className="foot">
           {controls ? (
             <div className="buttons">
-              <button onClick={f.paused ? onResume : onPause}>{f.paused ? w.resume : w.pause}</button>
+              <button onClick={f.paused ? onResume : onPause}>
+                <span className="swap" key={String(f.paused)}>{f.paused ? w.resume : w.pause}</span>
+              </button>
               <HoldButton onDone={onStop}>{w.holdToStop}</HoldButton>
             </div>
           ) : (
             <span className="dim">{w.onYourPhone}</span>
           )}
-          <span className="dim">{f.paused ? w.paused : w.ends(clock(f.endsAt))}</span>
+          <span className="dim swap" key={f.paused ? 'paused' : `ends${f.endsAt}`}>{f.paused ? w.paused : w.ends(clock(f.endsAt))}</span>
         </div>
       </div>
     </main>

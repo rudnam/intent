@@ -37,7 +37,7 @@ object LogRows {
         fun min(t: Long) = java.time.Instant.ofEpochMilli(t).atZone(zone).let { z -> z.hour * 60 + z.minute + if (z.hour < Days.START_HOUR) 24 * 60 else 0 }
         val out = ArrayList<Span>()
         if (m.walkStart != null && m.walkEnd != null) out += Span(min(m.walkStart), min(m.walkEnd), Span.Kind.Walk)
-        for (p in m.pomodoros) if (p.end != null && p.done) out += Span(min(p.start), min(p.end), Span.Kind.Pomodoro)
+        for (p in m.pomodoros) if (p.end != null && p.counts) out += Span(min(p.start), min(p.end), Span.Kind.Pomodoro)
         return out
     }
 
@@ -45,15 +45,14 @@ object LogRows {
         m == null -> "—"
         m.walkSkipped -> words.noWalk
         m.walkStart != null -> words.walkSpan(Days.time(m.walkStart, zone), m.walkEnd?.let { Days.time(it, zone) } ?: if (today) "…" else "?")
-        m.pomodoros.none { it.done || it.end == null } -> "—"
+        m.pomodoros.none { it.counts } -> "—"
         else -> ""
     }
 
     fun focus(m: Morning?, zone: ZoneId): String {
-        // A pomodoro stopped early isn't shown: only finished ones and the one running.
-        val p = m?.pomodoros.orEmpty().filter { it.done || it.end == null }
+        val p = m?.pomodoros.orEmpty().filter { it.counts }
         if (p.isEmpty()) return ""
         val end = p.last().end?.let { Days.time(it, zone) } ?: "…"
-        return words.focusSpan(Days.time(p.first().start, zone), end, p.count { it.done })
+        return words.focusSpan(Days.time(p.first().start, zone), end, p.count { it.end != null })
     }
 }

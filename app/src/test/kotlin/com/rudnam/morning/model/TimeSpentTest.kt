@@ -12,10 +12,11 @@ class TimeSpentTest {
         val mornings = listOf(
             Morning("2026-11-30", label = "CS50x", pomodoros = listOf(p(0, 25))),
             Morning("2026-12-01", label = "Full Stack Open", pomodoros = listOf(p(0, 25), p(30 * m, 10, done = false))),
-            Morning("2026-12-02", label = "Full Stack Open", pomodoros = listOf(p(0, 25), Pomodoro(60 * m))),
+            Morning("2026-12-02", label = "Full Stack Open", pomodoros = listOf(p(0, 25), Pomodoro(60 * m), Pomodoro(90 * m, 90 * m + 30_000))),
         )
-        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 50), TimeSpent.Total("CS50x", 25)), TimeSpent.totals(mornings))
-        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 50)), TimeSpent.totals(mornings, LocalDate.of(2026, 12, 1)))
+        // The pomodoro stopped at 10 minutes counts; the 30-second slip and the running one don't.
+        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 60), TimeSpent.Total("CS50x", 25)), TimeSpent.totals(mornings))
+        assertEquals(listOf(TimeSpent.Total("Full Stack Open", 60)), TimeSpent.totals(mornings, LocalDate.of(2026, 12, 1)))
     }
 
     @Test fun format() {
