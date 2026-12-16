@@ -7,6 +7,7 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,6 +16,7 @@ import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
@@ -31,6 +33,7 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Morning
@@ -43,7 +46,17 @@ fun TimeSpentScreen(mornings: List<Morning>, today: LocalDate, onBack: () -> Uni
     BackHandler(onBack = onBack)
     var allTime by rememberSaveable { mutableStateOf(false) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Box(Modifier.offset(x = (-12).dp)) { QuietButton("Log", onClick = onBack) }
+        Box(Modifier.offset(x = (-8).dp)) {
+            Row(
+                Modifier.clip(RoundedCornerShape(8.dp)).clickable(onClick = onBack)
+                    .heightIn(min = 44.dp).padding(horizontal = 8.dp),
+                verticalAlignment = Alignment.CenterVertically,
+                horizontalArrangement = Arrangement.spacedBy(2.dp),
+            ) {
+                Box(Modifier.rotate(90f)) { Chevron() }
+                Text("Log", style = MaterialTheme.typography.labelLarge, color = Palette.Dim)
+            }
+        }
         Text("Time spent", style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 4.dp, bottom = 16.dp))
         Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(Palette.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
             Segment("This month", !allTime, Modifier.weight(1f)) { allTime = false }

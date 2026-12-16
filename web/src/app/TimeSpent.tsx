@@ -10,6 +10,9 @@ export function TimeSpent({ mornings, today, onBack }: { mornings: Record<string
   return (
     <main className="wrap spent enter">
       <a className="back" href="/app/log" onClick={(e) => (e.preventDefault(), onBack())}>
+        <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+          <path d="M8.4 3.5 4.9 7l3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+        </svg>
         Log
       </a>
       <div className="head">
