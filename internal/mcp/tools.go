@@ -112,15 +112,14 @@ func describe(day string, m *sync.Morning, loc *time.Location) dayOut {
 		out.Label = *m.Label
 	}
 	for _, p := range m.Pomodoros {
-		// A pomodoro stopped early isn't shown, as in the apps.
-		if !p.Done && p.End != nil {
+		// As in the apps: one stopped early counts like any other, just
+		// shorter, unless it was stopped within its first minute (a slip).
+		if !p.Done && p.End != nil && *p.End-p.Start < minCountedMS {
 			continue
 		}
-		po := pomodoroOut{Start: clock(p.Start), Finished: p.Done}
+		po := pomodoroOut{Start: clock(p.Start), Finished: p.End != nil}
 		if p.End != nil {
 			po.End = clock(*p.End)
-		}
-		if p.Done {
 			out.Finished++
 		}
 		out.Pomodoros = append(out.Pomodoros, po)
@@ -226,3 +225,6 @@ func setLabel(ctx context.Context, h *Handler, userID int64, args json.RawMessag
 	}
 	return map[string]string{"focus_label": label}, nil
 }
+
+// minCountedMS is how long a pomodoro stopped early must have run to count.
+const minCountedMS = 60_000

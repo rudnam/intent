@@ -1,4 +1,4 @@
-import type { Morning } from './api.ts';
+import { counts, type Morning } from './api.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
 import { Timeline } from './Timeline.tsx';
 import { w } from './words.ts';
@@ -24,14 +24,14 @@ function walk(m?: Morning): string {
   if (!m) return '—';
   if (m.walkSkipped) return w.noWalk;
   if (m.walkStart) return `${clock(m.walkStart)}–${m.walkEnd ? clock(m.walkEnd) : '…'}`;
-  return m.pomodoros.some((x) => x.done || !x.end) ? '' : '—';
+  return m.pomodoros.some(counts) ? '' : '—';
 }
 
 function focus(m?: Morning): string {
-  const p = (m?.pomodoros ?? []).filter((x) => x.done || !x.end);
+  const p = (m?.pomodoros ?? []).filter(counts);
   if (p.length === 0) return '';
   const end = p[p.length - 1].end;
-  return `${clock(p[0].start)}–${end ? clock(end) : '…'} · ${p.filter((x) => x.done).length}`;
+  return `${clock(p[0].start)}–${end ? clock(end) : '…'} · ${p.filter((x) => x.end).length}`;
 }
 
 export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string, Morning>; today: string; onTimeSpent: () => void }) {

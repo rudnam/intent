@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Morning, Settings } from './api.ts';
+import { counts, type Morning, type Settings } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
 import type { Data } from './store.ts';
 import { Timeline } from './Timeline.tsx';
 import { w } from './words.ts';
+import { Rolling } from './Rolling.tsx';
 
 type Props = {
   today: string;
@@ -33,7 +34,7 @@ export function Today({ today, data, onStart, onSettings }: Props) {
             {picking && <LabelPicker mornings={data.mornings} settings={s} onChange={onSettings} onClose={() => setPicking(false)} />}
           </div>
         </div>
-        <span className="big">{String(s.focusMinutes).padStart(2, '0')}:00</span>
+        <Rolling className="big" text={`${String(s.focusMinutes).padStart(2, '0')}:00`} />
         <div className="bar" />
         <div className="actions">
           <button className="primary" onClick={onStart}>
@@ -65,8 +66,7 @@ function MorningRows({ m }: { m?: Morning }) {
   const rows: [string, string][] = [];
   if (m?.walkSkipped) rows.push([w.walk, w.skipped]);
   else if (m?.walkStart) rows.push([w.walk, `${clock(m.walkStart)} – ${m.walkEnd ? clock(m.walkEnd) : '…'}`]);
-  // A pomodoro stopped early isn't shown: only finished ones and the one running.
-  m?.pomodoros.filter((p) => p.done || !p.end).forEach((p, i) => rows.push([w.pomodoro(i + 1), `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}`]));
+  m?.pomodoros.filter(counts).forEach((p, i) => rows.push([w.pomodoro(i + 1), `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}`]));
   if (rows.length === 0) return <p className="dim empty">{w.nothingYet}</p>;
   return (
     <>

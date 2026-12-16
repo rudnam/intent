@@ -2,6 +2,15 @@
 
 export type Pomodoro = { start: number; end?: number; done?: boolean };
 
+/** A stop within a pomodoro's first minute is taken as a slip and left out. */
+export const MIN_COUNTED_MS = 60_000;
+
+/**
+ * Whether a pomodoro counts: running, finished, or stopped after at least a minute.
+ * One stopped early counts for the time it ran and looks like any other, just shorter.
+ */
+export const counts = (p: Pomodoro): boolean => !p.end || !!p.done || p.end - p.start >= MIN_COUNTED_MS;
+
 export type Morning = {
   day: string;
   alarmAt?: number;
