@@ -21,17 +21,21 @@ func TestMergeKeepsBothDevicesPomodoros(t *testing.T) {
 	}
 }
 
-func TestMergeWalkLatestChangeWins(t *testing.T) {
-	have := Morning{WalkStart: ptr[int64](10), WalkEnd: ptr[int64](20), WalkAt: 20}
-	// A device that never saw the walk sends pomodoros with no walk.
+func TestMergeRoutineLaterChangeWins(t *testing.T) {
+	have := Morning{Routine: map[string]Tick{"a": {Done: true, At: 10}, "b": {Done: true, At: 10}}}
+	// A device that never saw the routine sends pomodoros only.
 	got := Merge(have, Morning{Pomodoros: []Pomodoro{{Start: 30}}})
-	if got.WalkStart == nil || got.WalkEnd == nil {
-		t.Fatalf("a write without walk changes erased the walk: %+v", got)
+	if !got.Routine["a"].Done || !got.Routine["b"].Done {
+		t.Fatalf("a write without ticks erased them: %+v", got.Routine)
 	}
-	// Skipping later clears it.
-	got = Merge(got, Morning{WalkSkipped: true, WalkAt: 40})
-	if !got.WalkSkipped || got.WalkStart != nil {
-		t.Errorf("the later skip should win: %+v", got)
+	// An untick made later wins; an older tick doesn't undo it.
+	got = Merge(got, Morning{Routine: map[string]Tick{"a": {Done: false, At: 20}, "c": {Done: true, At: 5}}})
+	got = Merge(got, Morning{Routine: map[string]Tick{"a": {Done: true, At: 15}}})
+	if got.Routine["a"].Done || !got.Routine["b"].Done || !got.Routine["c"].Done {
+		t.Errorf("routine = %+v", got.Routine)
+	}
+	if have.Routine["a"].At != 10 {
+		t.Errorf("merge changed the stored copy: %+v", have.Routine)
 	}
 }
 
@@ -39,19 +43,5 @@ func TestMergeKeepsFirstLabel(t *testing.T) {
 	got := Merge(Morning{Label: ptr("CS50x")}, Morning{Label: ptr("Anki")})
 	if *got.Label != "CS50x" {
 		t.Errorf("label = %q", *got.Label)
-	}
-}
-
-func TestMergeKeepsUnstampedWalk(t *testing.T) {
-	start, end := int64(100), int64(200)
-	got := Merge(Morning{Day: "2026-12-10"}, Morning{Day: "2026-12-10", WalkStart: &start, WalkEnd: &end})
-	if got.WalkStart == nil || *got.WalkStart != start || got.WalkEnd == nil || *got.WalkEnd != end {
-		t.Fatalf("walk lost: %+v", got)
-	}
-	// An unstamped walk doesn't replace one the server already has.
-	other := int64(150)
-	got = Merge(Morning{Day: "2026-12-10", WalkStart: &other}, Morning{Day: "2026-12-10", WalkStart: &start})
-	if *got.WalkStart != other {
-		t.Fatalf("walk replaced: %+v", got)
 	}
 }

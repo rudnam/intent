@@ -19,6 +19,11 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.distinctUntilChanged
+import kotlinx.coroutines.flow.drop
+import kotlinx.coroutines.flow.map
+import com.rudnam.morning.widget.Widgets
 
 /** The app's few long-lived objects (no DI framework: there are four). */
 class IntentApp : Application() {
@@ -37,6 +42,13 @@ class IntentApp : Application() {
         sync.start()
         // Cheap and idempotent: puts back the alarm after an update, a crash or a restore.
         scope.launch { Alarms.schedule(this@IntentApp, store.settingsNow()) }
+        // The widgets show the routine and today's ticks: redraw them whenever either changes,
+        // from the app, a widget, or a sync that brought in the web's.
+        scope.launch {
+            combine(store.settings.map { it.routine }, store.mornings) { routine, mornings -> routine to mornings }
+                .distinctUntilChanged().drop(1).collect { Widgets.update(this@IntentApp) }
+        }
+        Widgets.scheduleDayStart(this)
     }
 
     private fun channels() {
@@ -47,7 +59,6 @@ class IntentApp : Application() {
             lockscreenVisibility = Notification.VISIBILITY_PUBLIC
         }
         val focus = NotificationChannel(FOCUS_CHANNEL, words.channelFocus, NotificationManager.IMPORTANCE_LOW)
-        val walk = NotificationChannel(WALK_CHANNEL, words.walk, NotificationManager.IMPORTANCE_LOW)
         // A channel's sound is fixed once made, so the two sounds get channels of their own.
         // High importance with public visibility: they sound, buzz and show on a locked phone.
         fun bell(id: String, name: String, sound: Int, buzz: LongArray) = NotificationChannel(id, name, NotificationManager.IMPORTANCE_HIGH).apply {
@@ -62,7 +73,8 @@ class IntentApp : Application() {
         val starts = bell(START_CHANNEL, words.channelStart, R.raw.start, longArrayOf(0, 120))
         val ends = bell(END_CHANNEL, words.channelEnd, R.raw.end, longArrayOf(0, 120, 110, 120))
         nm.deleteNotificationChannel("chime") // the old single sound
-        nm.createNotificationChannels(listOf(alarm, focus, starts, ends, walk))
+        nm.deleteNotificationChannel("walk") // the walk's, from before the routine replaced it
+        nm.createNotificationChannels(listOf(alarm, focus, starts, ends))
     }
 
     companion object {
@@ -70,6 +82,5 @@ class IntentApp : Application() {
         const val FOCUS_CHANNEL = "focus"
         const val START_CHANNEL = "pomodoro_start"
         const val END_CHANNEL = "pomodoro_end"
-        const val WALK_CHANNEL = "walk"
     }
 }

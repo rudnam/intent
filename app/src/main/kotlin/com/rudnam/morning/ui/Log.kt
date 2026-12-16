@@ -16,10 +16,10 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.Checkbox
-import androidx.compose.material3.CheckboxDefaults
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -40,6 +40,8 @@ import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.LogRow
 import com.rudnam.morning.model.Morning
+import com.rudnam.morning.model.RoutineItem
+import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.Span
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
@@ -47,7 +49,6 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import java.time.LocalDate
-import java.time.ZoneId
 
 private sealed interface LogItem {
     val key: String
@@ -64,13 +65,13 @@ private fun items(rows: List<LogRow>, today: LocalDate): List<LogItem> = buildLi
     }
 }
 
-/** One plain row per morning, newest first. Tap a row to fix its times. */
+/** One plain row per morning, newest first. Tap a row to fix its routine. */
 @Composable
 fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}, onTap: (LocalDate) -> Unit) {
     if (rows.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Text(
-                "Each morning gets one row here, starting with your first walk, pomodoro or alarm.",
+                words.logEmpty,
                 style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, textAlign = TextAlign.Center,
             )
         }
@@ -107,7 +108,7 @@ private fun Axis() {
     }
 }
 
-/** A morning as a bar: the walk in green, finished pomodoros in orange. */
+/** A morning as a bar: finished pomodoros in orange. */
 @Composable
 private fun Timeline(spans: List<Span>, modifier: Modifier = Modifier) {
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
@@ -117,8 +118,7 @@ private fun Timeline(spans: List<Span>, modifier: Modifier = Modifier) {
             val l = ((s.from - FROM) / SPAN).coerceIn(0f, 1f)
             val w = ((s.to - FROM) / SPAN).coerceIn(0f, 1f) - l
             if (w <= 0f) continue
-            val c = when (s.kind) { Span.Kind.Walk -> Palette.Done; Span.Kind.Pomodoro -> Palette.Accent }
-            drawRoundRect(c, topLeft = Offset(l * size.width, 0f), size = Size(maxOf(w * size.width, 3.dp.toPx()), size.height), cornerRadius = r)
+            drawRoundRect(Palette.Accent, topLeft = Offset(l * size.width, 0f), size = Size(maxOf(w * size.width, 3.dp.toPx()), size.height), cornerRadius = r)
         }
     }
 }
@@ -147,7 +147,7 @@ private fun DayRow(r: LogRow, modifier: Modifier, onClick: () -> Unit) {
             )
             Timeline(r.spans, Modifier.weight(1f))
         }
-        val text = listOf(r.walk, r.focus).filter { it.isNotEmpty() }.joinToString(" · ")
+        val text = r.focus.ifEmpty { "—" }
         Row(Modifier.padding(start = 56.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, color = if (text == "—") Palette.Faint else Palette.Dim, modifier = Modifier.weight(1f))
             r.label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Accent, modifier = Modifier.padding(start = 8.dp)) }
@@ -156,23 +156,15 @@ private fun DayRow(r: LogRow, modifier: Modifier, onClick: () -> Unit) {
     }
 }
 
-/** Minutes after midnight, read back as millis on [day] (a day runs 04:00 to 04:00). */
-fun atDay(day: LocalDate, minutes: Int, zone: ZoneId = ZoneId.systemDefault()): Long {
-    val date = if (minutes < Days.START_HOUR * 60) day.plusDays(1) else day
-    return date.atTime(minutes / 60, minutes % 60).atZone(zone).toInstant().toEpochMilli()
-}
-
-private fun minutesOf(millis: Long, zone: ZoneId = ZoneId.systemDefault()): Int =
-    java.time.Instant.ofEpochMilli(millis).atZone(zone).let { it.hour * 60 + it.minute }
-
 /**
- * A morning's details, opened by tapping its row in the log. Each detail is a
- * [DetailSection]; the walk (its start and end, or no walk) is the first.
+ * A past morning's routine, opened by tapping its row in the log, to tick what was done
+ * but not recorded. Saving sends only the items changed here, so nothing else on that
+ * morning is overwritten.
  */
 @Composable
-fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDismiss: () -> Unit) {
-    var m by remember { mutableStateOf(morning ?: Morning(day.toString())) }
-    var picking by remember { mutableStateOf<String?>(null) }
+fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave: (Map<String, Tick>) -> Unit, onDismiss: () -> Unit) {
+    var changed by remember { mutableStateOf(emptyMap<String, Tick>()) }
+    fun done(item: RoutineItem) = changed[item.id]?.done ?: (morning?.done(item) == true)
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.CardHigh,
@@ -183,55 +175,28 @@ fun EditDay(day: LocalDate, morning: Morning?, onSave: (Morning) -> Unit, onDism
             }
         },
         text = {
-            Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
-                Text(words.editDetailsHint, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 12.dp))
-                DetailSection(words.walk)
-                TimeRow(words.start, m.walkStart?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "start" }
-                TimeRow(words.end, m.walkEnd?.let { Days.time(it) } ?: words.notSet, enabled = !m.walkSkipped) { picking = "end" }
-                Row(verticalAlignment = Alignment.CenterVertically, modifier = Modifier.clickable { m = m.copy(walkSkipped = !m.walkSkipped) }) {
-                    Checkbox(
-                        m.walkSkipped, onCheckedChange = { m = m.copy(walkSkipped = it) },
-                        colors = CheckboxDefaults.colors(checkedColor = Palette.Accent, checkmarkColor = Palette.OnAccent),
-                    )
-                    Text(words.noWalk, style = MaterialTheme.typography.bodyLarge)
+            Column(Modifier.verticalScroll(rememberScrollState())) {
+                Text(
+                    if (items.isEmpty()) words.widgetEmpty else words.editDetailsHint,
+                    style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 12.dp),
+                )
+                if (items.isNotEmpty()) DetailSection(words.routine)
+                for (item in items) {
+                    RoutineRow(item.name, done(item), Modifier.heightIn(min = 44.dp)) {
+                        changed = changed + (item.id to Tick(it, System.currentTimeMillis()))
+                    }
                 }
             }
         },
-        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(if (m.walkSkipped) m.copy(walkStart = null, walkEnd = null) else m) } },
+        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(changed) } },
         dismissButton = { QuietButton(words.cancel, onClick = onDismiss) },
     )
-    picking?.let { which ->
-        val current = if (which == "start") m.walkStart else m.walkEnd
-        PickTime(
-            title = if (which == "start") words.walkStart else words.walkEnd,
-            initial = current?.let { minutesOf(it) } ?: (m.walkStart?.let { minutesOf(it) + 20 } ?: 5 * 60 + 10),
-            onPick = { min ->
-                if (min != null) {
-                    val at = atDay(day, min)
-                    m = if (which == "start") m.copy(walkStart = at) else m.copy(walkEnd = at)
-                }
-                picking = null
-            },
-            onDismiss = { picking = null },
-        )
-    }
 }
 
-/** The heading of one detail in [EditDay], e.g. "Walk". */
+/** The heading of one detail in [EditDay], e.g. "Routine". */
 @Composable
 private fun DetailSection(name: String) {
     Text(name, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 2.dp))
-}
-
-@Composable
-private fun TimeRow(name: String, value: String, enabled: Boolean, onClick: () -> Unit) {
-    Row(
-        Modifier.fillMaxWidth().clickable(enabled = enabled, onClick = onClick).padding(vertical = 10.dp),
-        verticalAlignment = Alignment.CenterVertically,
-    ) {
-        Text(name, style = MaterialTheme.typography.bodyLarge, color = if (enabled) Palette.Ink else Palette.Faint, modifier = Modifier.weight(1f))
-        Text(value, style = MaterialTheme.typography.bodyLarge, color = if (enabled) Palette.Accent else Palette.Faint)
-    }
 }
 
 /** A 24-hour time picker. With [offLabel], it also offers turning the time off (onPick(null)). */

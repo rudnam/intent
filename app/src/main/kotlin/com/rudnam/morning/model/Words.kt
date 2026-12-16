@@ -20,7 +20,7 @@ interface Words {
     fun dayAt(day: String, time: String): String
     fun minutesLong(minutes: Long): String
     fun minutesShort(minutes: Long): String
-    /** A walk's length: "24 min", "1 h 5 min". */
+    /** A length of time: "24 min", "1 h 5 min". */
     fun duration(minutes: Long): String
 
     // Tabs and shared
@@ -49,16 +49,16 @@ interface Words {
     val opensMorning: String
     val dismissOpens: String
 
-    // Walk
-    val walk: String
-    val walking: String
-    val skipped: String
-    val skipToday: String
-    val noWalk: String
-    val noWalkToday: String
-    fun since(time: String): String
-    fun sinceFor(time: String, length: String): String
-    fun walkSpan(from: String, to: String): String
+    // Routine
+    val routine: String
+    val routineDoneShowList: String
+    val addItem: String
+    val routineItem: String
+    val newRoutineItem: String
+    val name: String
+    val remove: String
+    val dragToReorder: String
+    val widgetEmpty: String
 
     // Focus
     val focus: String
@@ -98,11 +98,7 @@ interface Words {
     val noPomodorosYet: String
     val editDetails: String
     val editDetailsHint: String
-    /** "End" of a detail, under its heading in the day editor (with [start]). */
-    val end: String
-    val walkStart: String
-    val walkEnd: String
-    val notSet: String
+    val logEmpty: String
 
     // Settings
     fun next(what: String): String
@@ -138,7 +134,6 @@ interface Words {
     // Notification channels
     val channelAlarm: String
     val channelFocus: String
-    val channelWalk: String
     val channelStart: String
     val channelEnd: String
     val channelSync: String
@@ -185,15 +180,15 @@ object En : Words {
     override val opensMorning = "Opens the morning screen"
     override val dismissOpens = "Dismiss opens the morning screen"
 
-    override val walk = "Walk"
-    override val walking = "Walking"
-    override val skipped = "Skipped"
-    override val skipToday = "Skip today"
-    override val noWalk = "No walk"
-    override val noWalkToday = "No walk today"
-    override fun since(time: String) = "Since $time"
-    override fun sinceFor(time: String, length: String) = "Since $time · $length"
-    override fun walkSpan(from: String, to: String) = "Walk $from–$to"
+    override val routine = "Routine"
+    override val routineDoneShowList = "Routine, all done. Show the list"
+    override val addItem = "Add item"
+    override val routineItem = "Routine item"
+    override val newRoutineItem = "New routine item"
+    override val name = "Name"
+    override val remove = "Remove"
+    override val dragToReorder = "Drag to reorder"
+    override val widgetEmpty = "Add your routine in Intent's settings."
 
     override val focus = "Focus"
     override val focusBreak = "Break"
@@ -230,10 +225,7 @@ object En : Words {
     override val noPomodorosYet = "No pomodoros yet."
     override val editDetails = "Edit details"
     override val editDetailsHint = "Fix anything you forgot to record."
-    override val end = "End"
-    override val walkStart = "Walk start"
-    override val walkEnd = "Walk end"
-    override val notSet = "Not set"
+    override val logEmpty = "Each morning gets one row here, starting with your first pomodoro, tick or alarm."
 
     override fun next(what: String) = "Next: $what"
     override val noAlarmSet = "No alarm set"
@@ -265,7 +257,6 @@ object En : Words {
 
     override val channelAlarm = "Alarm"
     override val channelFocus = "Focus timer"
-    override val channelWalk = "Walk"
     override val channelStart = "Pomodoro starts"
     override val channelEnd = "Pomodoro ends"
     override val channelSync = "Sync"
@@ -305,15 +296,15 @@ object Ja : Words {
     override val opensMorning = "朝の画面を開きます"
     override val dismissOpens = "止めると朝の画面が開きます"
 
-    override val walk = "散歩"
-    override val walking = "散歩中"
-    override val skipped = "スキップ"
-    override val skipToday = "今日は休む"
-    override val noWalk = "散歩なし"
-    override val noWalkToday = "今日は散歩なし"
-    override fun since(time: String) = "$time から"
-    override fun sinceFor(time: String, length: String) = "$time から · $length"
-    override fun walkSpan(from: String, to: String) = "散歩 $from–$to"
+    override val routine = "ルーティン"
+    override val routineDoneShowList = "ルーティン完了。一覧を表示"
+    override val addItem = "項目を追加"
+    override val routineItem = "ルーティンの項目"
+    override val newRoutineItem = "新しい項目"
+    override val name = "名前"
+    override val remove = "削除"
+    override val dragToReorder = "ドラッグで並べ替え"
+    override val widgetEmpty = "Intentの設定でルーティンを追加してください。"
 
     override val focus = "集中"
     override val focusBreak = "休憩"
@@ -350,10 +341,7 @@ object Ja : Words {
     override val noPomodorosYet = "まだポモドーロはありません。"
     override val editDetails = "詳細を編集"
     override val editDetailsHint = "記録し忘れたことを、ここで直せます。"
-    override val end = "終了"
-    override val walkStart = "散歩の開始"
-    override val walkEnd = "散歩の終了"
-    override val notSet = "未設定"
+    override val logEmpty = "最初のポモドーロ、チェック、アラームから、朝ごとに一行ずつ記録されます。"
 
     override fun next(what: String) = "次回: $what"
     override val noAlarmSet = "アラームなし"
@@ -385,7 +373,6 @@ object Ja : Words {
 
     override val channelAlarm = "アラーム"
     override val channelFocus = "集中タイマー"
-    override val channelWalk = "散歩"
     override val channelStart = "ポモドーロ開始"
     override val channelEnd = "ポモドーロ終了"
     override val channelSync = "同期"

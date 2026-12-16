@@ -30,6 +30,9 @@ import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Pomodoro
+import com.rudnam.morning.model.RoutineItem
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.setValue
 import com.rudnam.morning.model.Settings
 import org.junit.Before
 import org.junit.Rule
@@ -53,7 +56,15 @@ class ScreensTest {
     private val zone = ZoneId.of("Asia/Tokyo")
     private val today = LocalDate.of(2026, 12, 15)
     private fun t(day: Int, h: Int, m: Int, s: Int = 0) = ZonedDateTime.of(2026, 12, day, h, m, s, 0, zone).toInstant().toEpochMilli()
-    private val settings = Settings(label = "Full Stack Open", alarms = listOf(null, 300, 300, 300, 300, 300, 420))
+    private val items = listOf(
+        RoutineItem("toilet", "Toilet"), RoutineItem("weigh", "Weigh in"), RoutineItem("stretch", "Stretch"),
+        RoutineItem("tidy", "Tidy up a bit"), RoutineItem("shower", "Shower"), RoutineItem("teeth", "Brush teeth"),
+        RoutineItem("bag", "Bring power bank, gym clothes"), RoutineItem("shake", "Protein shake"),
+    )
+    private val settings = Settings(label = "Full Stack Open", alarms = listOf(null, 300, 300, 300, 300, 300, 420), routine = items)
+
+    /** A morning with the first [n] routine items ticked. */
+    private fun Morning.ticked(n: Int) = items.take(n).fold(this) { m, it -> m.tick(it.id, true, 1) }
 
     @Before fun tz() = TimeZone.setDefault(TimeZone.getTimeZone(zone))
 
@@ -77,17 +88,36 @@ class ScreensTest {
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0))) }
 
-    @Test fun jaToday() = shotJa("ja-1-today") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0), walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27), walkAt = 1)) }
+    @Test fun jaToday() = shotJa("ja-1-today") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0)).ticked(3)) }
 
     @Test fun jaSettings() = shotJa("ja-3-settings") { SettingsScreen(settings, next = "12月16日(水), 5:00", skipping = null, a = SettingsActions(), email = "you@example.com") }
 
-    @Test fun todayWalking() = shot("2-today-walking") { today(Morning("2026-12-15", walkStart = t(15, 5, 4)), now = t(15, 5, 21)) }
+    @Test fun todayRoutine() = shot("2-today-routine") { today(Morning("2026-12-15").ticked(3), now = t(15, 6, 16)) }
+
+    @Test fun todayRoutineDone() = shot("2b-today-routine-done") {
+        today(Morning("2026-12-15", pomodoros = listOf(Pomodoro(t(15, 6, 37), t(15, 7, 2), true))).ticked(8), now = t(15, 7, 58))
+    }
+
+    /** A tick landing, frame by frame: the check fills, the mark draws, the line strikes through. */
+    @Test fun tickFrames() {
+        compose.mainClock.autoAdvance = false
+        var done by androidx.compose.runtime.mutableStateOf(false)
+        compose.setContent { MorningTheme { Surface(color = Palette.Card) { RoutineRow("Bring power bank, gym clothes", done) {} } } }
+        compose.mainClock.advanceTimeBy(500)
+        done = true
+        var at = 0L
+        for ((i, ms) in listOf(0L, 80L, 160L, 240L, 340L, 440L, 600L).withIndex()) {
+            compose.mainClock.advanceTimeBy(ms - at)
+            at = ms
+            captureScreenRoboImage("build/outputs/roborazzi/tick/%02d.png".format(i))
+        }
+    }
 
     @Test fun todayFocus() = shot("3-today-focus") {
         val start = t(15, 5, 58)
         today(
-            Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27), label = "Full Stack Open",
-                pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true), Pomodoro(start))),
+            Morning("2026-12-15", label = "Full Stack Open",
+                pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true), Pomodoro(start))).ticked(5),
             focus = FocusState(Phase.Focus, startedAt = start, endsAt = start + 25 * 60_000, number = 2, length = 25 * 60_000),
             now = t(15, 6, 9, 18),
         )
@@ -96,7 +126,7 @@ class ScreensTest {
     @Test fun todayBreak() = shot("4-today-break") {
         val start = t(15, 5, 56)
         today(
-            Morning("2026-12-15", walkSkipped = true, pomodoros = listOf(Pomodoro(t(15, 5, 31), start, true))),
+            Morning("2026-12-15", pomodoros = listOf(Pomodoro(t(15, 5, 31), start, true))),
             focus = FocusState(Phase.Break, startedAt = start, endsAt = start + 5 * 60_000, number = 1, length = 5 * 60_000),
             now = t(15, 5, 58, 40),
         )
@@ -105,7 +135,7 @@ class ScreensTest {
     @Test fun todayIssues() = shot("5-today-issues") { today(null, issues = listOf(Issue.ExactAlarms, Issue.FullScreen)) }
 
     @Test fun todayUpdate() = shot("10-today-update") {
-        today(Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27), pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true))), now = t(15, 6, 2), update = "1.4")
+        today(Morning("2026-12-15", pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true))), now = t(15, 6, 2), update = "1.4")
     }
 
     @Test fun log() = shot("6-log") { logScreen() }
@@ -113,26 +143,26 @@ class ScreensTest {
     private val editDay = LocalDate.of(2026, 12, 15)
 
     @Test fun editDetails() = shot("15-edit-details") {
-        EditDay(editDay, com.rudnam.morning.model.Morning(editDay.toString(), walkStart = atDay(editDay, 5 * 60 + 4), walkEnd = atDay(editDay, 5 * 60 + 27)), {}, {})
+        EditDay(editDay, Morning(editDay.toString()).ticked(2), items, {}, {})
     }
 
     @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
 
     @Test fun jaEditDetails() = shotJa("ja-4-edit-details") {
-        EditDay(editDay, com.rudnam.morning.model.Morning(editDay.toString()), {}, {})
+        EditDay(editDay, Morning(editDay.toString()), items, {}, {})
     }
 
     @Composable
     private fun logScreen() {
         fun p(d: Int, h: Int, m: Int, done: Boolean = true) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, done)
         val mornings = listOf(
-            Morning("2026-11-27", walkStart = t(27, 5, 6), walkEnd = t(27, 5, 30), label = "CS50 AI", pomodoros = listOf(p(27, 5, 35))),
-            Morning("2026-11-30", walkStart = t(30, 5, 2), walkEnd = t(30, 5, 26), label = "CS50 AI", pomodoros = listOf(p(30, 5, 30), p(30, 6, 0))),
-            Morning("2026-12-10", walkStart = t(10, 5, 8), walkEnd = t(10, 5, 31), label = "Full Stack Open", pomodoros = listOf(p(10, 5, 36), p(10, 6, 6), p(10, 6, 36))),
-            Morning("2026-12-11", walkSkipped = true, label = "Full Stack Open", pomodoros = listOf(p(11, 5, 12))),
-            Morning("2026-12-13", walkStart = t(13, 6, 40), walkEnd = t(13, 7, 15)),
-            Morning("2026-12-14", walkStart = t(14, 5, 5), walkEnd = t(14, 5, 29), label = "Full Stack Open", pomodoros = listOf(p(14, 5, 33), p(14, 6, 3, done = false))),
-            Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27), label = "Full Stack Open", pomodoros = listOf(p(15, 5, 31))),
+            Morning("2026-11-27", label = "CS50 AI", pomodoros = listOf(p(27, 5, 35))),
+            Morning("2026-11-30", label = "CS50 AI", pomodoros = listOf(p(30, 5, 30), p(30, 6, 0))),
+            Morning("2026-12-10", label = "Full Stack Open", pomodoros = listOf(p(10, 5, 36), p(10, 6, 6), p(10, 6, 36))),
+            Morning("2026-12-11", label = "Full Stack Open", pomodoros = listOf(p(11, 5, 12))),
+            Morning("2026-12-13").ticked(8),
+            Morning("2026-12-14", label = "Full Stack Open", pomodoros = listOf(p(14, 5, 33), p(14, 6, 3, done = false))),
+            Morning("2026-12-15", label = "Full Stack Open", pomodoros = listOf(p(15, 5, 31))),
         ) // the log shows times only (H:mm), so November rows can borrow December timestamps
         LogScreen(LogRows.build(mornings, today, zone), today) {}
     }
@@ -160,14 +190,14 @@ class ScreensTest {
     @Test fun todayWeb() = shot("12-today-web") {
         val start = t(15, 6, 12)
         TodayScreen(
-            TodayState(today, Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27)), settings, FocusState(), t(15, 6, 20), "Alarm 5:00",
+            TodayState(today, Morning("2026-12-15").ticked(4), settings, FocusState(), t(15, 6, 20), "Alarm 5:00",
                 web = FocusState(Phase.Focus, startedAt = start, endsAt = start + 25 * 60_000, number = 1, length = 25 * 60_000)),
             TodayActions(),
         )
     }
 
     @Test fun start() = shot("13-start") {
-        today(Morning("2026-12-15", walkStart = t(15, 5, 4), walkEnd = t(15, 5, 27)), now = t(15, 5, 40))
+        today(Morning("2026-12-15"), now = t(15, 5, 40))
         StartSheet("Full Stack Open", 25, listOf("Full Stack Open", "CS50x", "Anki"), {}, {}, {}, {})
     }
 

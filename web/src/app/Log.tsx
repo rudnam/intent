@@ -20,16 +20,9 @@ function rows(mornings: Record<string, Morning>, today: string): Row[] {
   return out.reverse();
 }
 
-function walk(m?: Morning): string {
-  if (!m) return '—';
-  if (m.walkSkipped) return w.noWalk;
-  if (m.walkStart) return `${clock(m.walkStart)}–${m.walkEnd ? clock(m.walkEnd) : '…'}`;
-  return m.pomodoros.some(counts) ? '' : '—';
-}
-
 function focus(m?: Morning): string {
   const p = (m?.pomodoros ?? []).filter(counts);
-  if (p.length === 0) return '';
+  if (p.length === 0) return '—';
   const end = p[p.length - 1].end;
   return `${clock(p[0].start)}–${end ? clock(end) : '…'} · ${p.filter((x) => x.end).length}`;
 }
@@ -74,7 +67,6 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
                 <span>7:00</span>
                 <span>7:30</span>
               </div>
-              <span>{w.walk}</span>
               <span>{w.pomodoros}</span>
               <span>{w.focusOn}</span>
             </div>
@@ -82,8 +74,7 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
               <div className="tr" key={r.day}>
                 <span className="day">{short(r.day)}</span>
                 <Timeline m={r.m} />
-                <span className={walk(r.m) === '—' ? 'faint' : ''}>{walk(r.m)}</span>
-                <span>{focus(r.m)}</span>
+                <span className={focus(r.m) === '—' ? 'faint' : ''}>{focus(r.m)}</span>
                 <span className="accent">{r.label}</span>
               </div>
             ))}

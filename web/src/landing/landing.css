@@ -1,4 +1,4 @@
-:root { color-scheme: dark; --ground: #0B1013; --card-high: #212D33; --edge: #33434B; --ink: #E8EEF0; --dim: #8FA2AB; --line: #1D282D; --walk: #9CC9B4; --pom: #FF9473; --settle: cubic-bezier(.05,.7,.1,1); }
+:root { color-scheme: dark; --ground: #0B1013; --card-high: #212D33; --edge: #33434B; --ink: #E8EEF0; --dim: #8FA2AB; --line: #1D282D; --done: #9CC9B4; --pom: #FF9473; --settle: cubic-bezier(.05,.7,.1,1); }
 * { box-sizing: border-box; min-width: 0; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.55 Inter, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, system-ui, sans-serif; font-feature-settings: 'tnum', 'lnum'; overflow-x: clip; -webkit-font-smoothing: antialiased; }
 a { color: inherit; }
@@ -38,7 +38,7 @@ h1 { margin: 0; font-size: clamp(72px, 12vw, 156px); line-height: .95; font-weig
 .steps { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(280px, 100%), 1fr)); gap: 40px; padding-top: 96px; padding-bottom: 40px; }
 .steps div { border-top: 1px solid #26343B; padding-top: 24px; display: flex; flex-direction: column; gap: 10px; }
 .t { font-size: 56px; line-height: 1; font-weight: 500; letter-spacing: -0.04em; }
-.t.walk { color: var(--walk); } .t.focus { color: var(--pom); }
+.t.routine { color: var(--done); } .t.focus { color: var(--pom); }
 .steps h2 { margin: 8px 0 0; font-size: 20px; font-weight: 600; }
 .steps p { margin: 0; color: var(--dim); }
 
@@ -60,7 +60,7 @@ h1 { margin: 0; font-size: clamp(72px, 12vw, 156px); line-height: .95; font-weig
 }
 .track i:hover { filter: brightness(1.12); }
 .track i:hover::after { opacity: 1; translate: -50% 0; }
-.track .walk { background: var(--walk); } .track .pom { background: var(--pom); }
+.track .pom { background: var(--pom); }
 
 footer { border-top: 1px solid var(--line); display: flex; justify-content: space-between; flex-wrap: wrap; gap: 16px; padding-block: 28px; color: var(--dim); font-size: 14px; max-width: none; padding-inline: max(24px, calc((100% - 1112px) / 2)); }
 footer .mark { color: var(--ink); font-size: 15px; }

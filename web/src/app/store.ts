@@ -18,10 +18,14 @@ export type Status = 'loading' | 'signed-out' | 'ready';
 
 const POLL_MS = 15_000;
 
-/** Merges pomodoros by start time, the way the server does. */
-function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
+/** Merges pomodoros by start time and routine ticks by item, the way the server does. */
+export function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
   const out: Morning = m ? { ...m, pomodoros: [...m.pomodoros] } : { day: w.day, pomodoros: [] };
   if (!out.label && w.label) out.label = w.label;
+  if (w.routine) {
+    out.routine = { ...out.routine };
+    for (const [id, t] of Object.entries(w.routine)) if (t.at > (out.routine[id]?.at ?? 0)) out.routine[id] = t;
+  }
   for (const p of w.pomodoros) {
     const i = out.pomodoros.findIndex((q) => q.start === p.start);
     if (i < 0) out.pomodoros.push(p);
@@ -164,5 +168,11 @@ export function useStore() {
     [send],
   );
 
-  return { status, email, data, offline, writeMornings, setFocus, setSettings };
+  /** Ticks or unticks a routine item. */
+  const tick = useCallback(
+    (day: string, id: string, done: boolean) => writeMornings([{ day, pomodoros: [], routine: { [id]: { done, at: Date.now() } } }]),
+    [writeMornings],
+  );
+
+  return { status, email, data, offline, writeMornings, setFocus, setSettings, tick };
 }

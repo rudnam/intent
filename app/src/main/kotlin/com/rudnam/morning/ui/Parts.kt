@@ -51,14 +51,18 @@ import androidx.compose.foundation.BorderStroke
 
 /** A rounded card that resizes smoothly when what's inside changes. */
 @Composable
-fun Panel(modifier: Modifier = Modifier, content: @Composable ColumnScope.() -> Unit) {
+fun Panel(
+    modifier: Modifier = Modifier,
+    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    content: @Composable ColumnScope.() -> Unit,
+) {
     Column(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
             .background(Palette.Card)
             .animateContentSize(Motion.soft())
-            .padding(horizontal = 16.dp, vertical = 14.dp),
+            .padding(contentPadding),
         content = content,
     )
 }

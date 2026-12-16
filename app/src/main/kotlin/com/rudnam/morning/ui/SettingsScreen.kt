@@ -7,6 +7,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
+import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
@@ -39,6 +40,7 @@ import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Days
+import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Settings
 
 class SettingsActions(
@@ -47,11 +49,17 @@ class SettingsActions(
     val focusMinutes: (Int) -> Unit = {},
     val breakMinutes: (Int) -> Unit = {},
     val skipNext: (Boolean) -> Unit = {},
+    val routine: (List<RoutineItem>) -> Unit = {},
     val signIn: () -> Unit = {},
     val signOut: () -> Unit = {},
 )
 
-private enum class Editing { Label, Pomodoro }
+private sealed interface Editing {
+    data object Label : Editing
+    data object Pomodoro : Editing
+    /** A routine item; null [item] for a new one. */
+    data class Item(val item: RoutineItem?) : Editing
+}
 
 /**
  * The week's alarms as seven tiles, then one row per setting: what it is, and what it's set to.
@@ -87,6 +95,11 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
             ListRow(words.alarmSound, last = true) { Value(words.alarmSoundValue) }
         }
 
+        SectionLabel(words.routine, Modifier.padding(top = 28.dp))
+        Panel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)) {
+            RoutineList(s.routine, a.routine, onEdit = { editing = Editing.Item(it) }, onAdd = { editing = Editing.Item(null) })
+        }
+
         SectionLabel(words.sync, Modifier.padding(top = 28.dp))
         Panel {
             Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
@@ -113,9 +126,21 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
             offLabel = words.off,
         )
     }
-    when (editing) {
+    when (val e = editing) {
         Editing.Label -> EditLabel(s.label, onSave = { a.label(it); editing = null }, onDismiss = { editing = null })
         Editing.Pomodoro -> EditPomodoro(s, a) { editing = null }
+        is Editing.Item -> {
+            val item = e.item
+            EditRoutineItem(
+                item,
+                onSave = { name ->
+                    a.routine(if (item == null) s.routine + RoutineItem.new(name) else s.routine.map { if (it.id == item.id) it.copy(name = name) else it })
+                    editing = null
+                },
+                onRemove = { a.routine(s.routine.filterNot { it.id == item?.id }); editing = null },
+                onDismiss = { editing = null },
+            )
+        }
         null -> {}
     }
 }

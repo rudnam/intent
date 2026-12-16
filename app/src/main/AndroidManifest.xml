@@ -7,7 +7,7 @@
     <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
     <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
-    <!-- Android 16: the walk and the focus countdown as Live Updates, chips in the status bar. -->
+    <!-- Android 16: the focus countdown as a Live Update, a chip in the status bar. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
@@ -73,8 +73,29 @@
             android:name=".alarm.AlarmReceiver"
             android:exported="false" />
 
+        <!-- The routine on the home screen: the whole list, and the next item only. -->
         <receiver
-            android:name=".walk.WalkReceiver"
+            android:name=".widget.RoutineWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_routine">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_routine" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.NextWidgetReceiver"
+            android:exported="true"
+            android:label="@string/widget_next">
+            <intent-filter>
+                <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
+            </intent-filter>
+            <meta-data android:name="android.appwidget.provider" android:resource="@xml/widget_next" />
+        </receiver>
+
+        <receiver
+            android:name=".widget.DayStartReceiver"
             android:exported="false" />
 
         <receiver

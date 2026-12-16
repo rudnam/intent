@@ -2,13 +2,13 @@
 // FocusService: focus, a break, focus again, until Stop. Each step returns
 // the new timer and the morning writes it implies; App.tsx applies them.
 
-import type { Focus, Pomodoro, Settings } from './api.ts';
+import type { Focus, Morning, Pomodoro, Settings } from './api.ts';
 import { dayOf } from './days.ts';
 
 const MINUTE = 60_000;
 
 /** A change to the morning of day: pomodoros to merge in, a label to set. */
-export type MorningWrite = { day: string; pomodoros: Pomodoro[]; label?: string };
+export type MorningWrite = { day: string; pomodoros: Pomodoro[]; label?: string; routine?: Morning['routine'] };
 
 /** Which sound to play: start when a pomodoro begins, end when one finishes. */
 export type Sound = 'start' | 'end' | null;
