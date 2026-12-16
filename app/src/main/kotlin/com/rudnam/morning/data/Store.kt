@@ -51,7 +51,7 @@ class Store(private val context: Context) {
             next = change(before)
             val synced = next.label != before.label || next.focusMinutes != before.focusMinutes || next.breakMinutes != before.breakMinutes
             if (synced && next.updatedAt == before.updatedAt) next = next.copy(updatedAt = System.currentTimeMillis())
-            val alarmChanged = next.alarms != before.alarms || next.skip != before.skip
+            val alarmChanged = next.alarms != before.alarms || next.skip != before.skip || next.alarmSound != before.alarmSound
             if (alarmChanged && next.alarmsAt == before.alarmsAt) next = next.copy(alarmsAt = System.currentTimeMillis())
             p[settingsKey] = json.encodeToString(next)
         }
@@ -107,16 +107,16 @@ class Store(private val context: Context) {
 
     /**
      * The alarm as the server keeps it, after sending ours or from another device. Takes it in
-     * when it is newer than the one here; returns whether the alarms or the skip changed, so the
-     * caller sets the alarm again.
+     * when it is newer than the one here; returns whether the times or the skip changed, so the
+     * caller sets the alarm again (the sound is read when it rings).
      */
-    suspend fun receivedAlarm(alarms: List<Int?>, skip: String?, alarmsAt: Long): Boolean {
+    suspend fun receivedAlarm(alarms: List<Int?>, skip: String?, sound: String, alarmsAt: Long): Boolean {
         var changed = false
         context.store.edit { p ->
             val mine = settingsOf(p)
             if (alarms.size == 7 && alarmsAt > mine.alarmsAt) {
                 changed = alarms != mine.alarms || skip != mine.skip
-                p[settingsKey] = json.encodeToString(mine.copy(alarms = alarms, skip = skip, alarmsAt = alarmsAt))
+                p[settingsKey] = json.encodeToString(mine.copy(alarms = alarms, skip = skip, alarmSound = sound, alarmsAt = alarmsAt))
             }
             // The server has ours (or newer): nothing to send until it changes here again.
             if (alarmsAt >= mine.alarmsAt) p[alarmSentKey] = alarmsAt

@@ -53,7 +53,7 @@ func init() {
 		`Changes what the user's pomodoros are on, e.g. "Full Stack Open". The phone and web pick it up on their next sync.`,
 		false, map[string]any{"label": map[string]any{"type": "string", "maxLength": 200}}, []string{"label"}, setLabel)
 	add("get_alarm", "The alarm",
-		"The phone's alarm for each weekday (Su to Sa, 24-hour local time, or off), when it rings next, the date skipped once if any, and whether the phone has the latest change yet.",
+		"The phone's alarm for each weekday (Su to Sa, 24-hour local time, or off), its sound, when it rings next, the date skipped once if any, and whether the phone has the latest change yet.",
 		true, map[string]any{}, nil, getAlarm)
 	add("set_alarm", "Set the alarm",
 		`Sets the alarm time on the given weekdays, or turns them off; other days keep theirs. The phone rings it once it has synced: on_phone in the result says whether it has yet.`,
@@ -65,6 +65,9 @@ func init() {
 	add("skip_next_alarm", "Skip the next alarm",
 		"Skips the next alarm once (it turns itself back on after that day), or with skip false undoes the skip.",
 		false, map[string]any{"skip": map[string]any{"type": "boolean", "description": "true to skip, false to undo (default true)."}}, nil, skipAlarm)
+	add("set_alarm_sound", "Set the alarm sound",
+		`What the alarm rings with; every sound rises from quiet over 30 seconds. "phone" is the phone's own alarm sound; "marimba" (a dry marimba rising three notes), "bell" (one soft bell every two seconds) and "pulse" (two short soft beeps) are Intent's own.`,
+		false, map[string]any{"sound": map[string]any{"type": "string", "enum": sync.Sounds}}, []string{"sound"}, setAlarmSound)
 }
 
 var weekdays = [7]string{"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"}
@@ -93,7 +96,11 @@ func describeAlarm(a sync.Alarm, loc *time.Location) map[string]any {
 			week[weekdays[i]] = fmt.Sprintf("%02d:%02d", *m/60, *m%60)
 		}
 	}
-	out := map[string]any{"week": week, "on_phone": a.OnPhone}
+	sound := a.Sound
+	if sound == "" {
+		sound = "phone"
+	}
+	out := map[string]any{"week": week, "sound": sound, "on_phone": a.OnPhone}
 	if at, ok := a.Next(time.Now().In(loc)); ok {
 		out["next"] = at.Format("Mon 2006-01-02 15:04")
 	} else {
@@ -151,6 +158,8 @@ func setAlarm(ctx context.Context, h *Handler, userID int64, args json.RawMessag
 		}
 		a.Alarms[i] = minutes
 	}
+	// As on the phone: changing a day undoes a skip.
+	a.Skip = ""
 	return h.saveAlarm(ctx, userID, a, loc)
 }
 
@@ -343,3 +352,16 @@ func setLabel(ctx context.Context, h *Handler, userID int64, args json.RawMessag
 
 // minCountedMS is how long a pomodoro stopped early must have run to count.
 const minCountedMS = 60_000
+
+func setAlarmSound(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct{ Sound string }
+	if err := json.Unmarshal(args, &in); err != nil || !slices.Contains(sync.Sounds, in.Sound) {
+		return nil, fail("sound must be one of %s", strings.Join(sync.Sounds, ", "))
+	}
+	a, loc, err := h.alarm(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	a.Sound = in.Sound
+	return h.saveAlarm(ctx, userID, a, loc)
+}

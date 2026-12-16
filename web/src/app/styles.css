@@ -163,6 +163,12 @@ a.back.more:hover svg { translate: 2px 0; }
 .rows .line { width: 100%; background: none; border: 0; border-top: 1px solid var(--line); text-align: left; min-height: 52px; align-items: center; }
 .rows .line:hover span:first-child { color: var(--ink); }
 .alarm .pending { margin: 16px 0 0; font-size: 14px; }
+.alarm .sounds { font-size: 13px; gap: 8px; }
+.sounds [role='radiogroup'] { display: flex; flex-direction: column; }
+.sounds [role='radio'] { display: flex; align-items: center; justify-content: space-between; min-height: 48px; background: none; border: 0; border-top: 1px solid var(--edge); font-size: 15px; text-align: left; padding: 0 2px; }
+.sounds [role='radio']:first-child { border-top: 0; }
+.sounds [role='radio'] i { width: 10px; height: 10px; border-radius: 50%; background: var(--edge); transition: background-color .2s; }
+.sounds [role='radio'][aria-checked='true'] i { background: var(--accent); }
 
 /* Sign in and Connect */
 .signin { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 24px; text-align: center; }

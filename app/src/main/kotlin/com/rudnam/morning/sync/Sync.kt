@@ -9,6 +9,7 @@ import com.rudnam.morning.IntentApp
 import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
+import com.rudnam.morning.model.AlarmSound
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Settings
 import kotlinx.coroutines.Dispatchers
@@ -39,7 +40,7 @@ data class SharedSettings(val label: String, val focusMinutes: Int, val breakMin
  * [onPhone]: the phone has this version (it says so once it has set it).
  */
 @Serializable
-data class SharedAlarm(val alarms: List<Int?>, val skip: String? = null, val updatedAt: Long, val onPhone: Boolean = false)
+data class SharedAlarm(val alarms: List<Int?>, val skip: String? = null, val sound: String? = null, val updatedAt: Long, val onPhone: Boolean = false)
 
 /** A running pomodoro as the server keeps it, on whichever device runs it. */
 @Serializable
@@ -130,7 +131,7 @@ class Sync(private val app: IntentApp) {
         }
         // The server answers with the alarm it keeps: ours, or a newer one from elsewhere.
         var alarm = p.alarm?.let { s ->
-            json.decodeFromString<SharedAlarm>(call("PUT", "/api/alarm", json.encodeToString(SharedAlarm(s.alarms, s.skip, s.alarmsAt, onPhone = true))))
+            json.decodeFromString<SharedAlarm>(call("PUT", "/api/alarm", json.encodeToString(SharedAlarm(s.alarms, s.skip, s.alarmSound, s.alarmsAt, onPhone = true))))
         }
         val c = json.decodeFromString<Changes>(call("GET", "/api/sync?after=${p.rev}&tz=${java.net.URLEncoder.encode(ZoneId.systemDefault().id, "UTF-8")}"))
         c.alarm?.let { if (it.updatedAt >= (alarm?.updatedAt ?: Long.MIN_VALUE)) alarm = it }
@@ -145,7 +146,7 @@ class Sync(private val app: IntentApp) {
 
     /** Sets an alarm changed elsewhere, then tells the server the phone has it, so the web can say so. */
     private suspend fun takeAlarm(a: SharedAlarm) {
-        if (app.store.receivedAlarm(a.alarms, a.skip, a.updatedAt)) Alarms.schedule(app, app.store.settingsNow())
+        if (app.store.receivedAlarm(a.alarms, a.skip, AlarmSound.of(a.sound), a.updatedAt)) Alarms.schedule(app, app.store.settingsNow())
         if (!a.onPhone && app.store.settingsNow().alarmsAt == a.updatedAt) {
             call("POST", "/api/alarm/received", json.encodeToString(Received(a.updatedAt)))
         }

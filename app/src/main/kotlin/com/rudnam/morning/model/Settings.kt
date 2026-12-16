@@ -15,11 +15,22 @@ data class Settings(
     val updatedAt: Long = 0,
     /** The date (yyyy-MM-dd) whose alarm is skipped once, or null. */
     val skip: String? = null,
-    /** When the alarms or the skip last changed, here or on the web: they sync too, newest wins. */
+    /** What the alarm rings with: one of [AlarmSound.ALL]. */
+    val alarmSound: String = AlarmSound.PHONE,
+    /** When the alarms, the skip or the sound last changed, here or on the web: they sync too, newest wins. */
     val alarmsAt: Long = 0,
     /** The versionCode "Later" was chosen for: its update isn't offered again, a newer one is. */
     val updateLater: Int = 0,
 )
+
+/** The alarm's sounds: the phone's own alarm sound, or one of Intent's (sounds/make.py), which the web plays too. */
+object AlarmSound {
+    const val PHONE = "phone"
+    val ALL = listOf(PHONE, "marimba", "bell", "pulse")
+
+    /** A sound from the server, or the phone's own for one this version doesn't know. */
+    fun of(name: String?): String = name?.takeIf { it in ALL } ?: PHONE
+}
 
 object Schedule {
     /** When the alarm rings next, strictly after [now]; null when every day is off. */

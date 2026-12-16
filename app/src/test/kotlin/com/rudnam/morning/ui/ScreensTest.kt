@@ -139,6 +139,8 @@ class ScreensTest {
 
     @Test fun settings() = shot("7-settings") { SettingsScreen(settings, next = "We 16 Dec, 5:00", skipping = null, a = SettingsActions(), email = "you@example.com") }
 
+    @Test fun alarmSound() = shot("7b-alarm-sound") { EditSound("bell", SettingsActions()) {} }
+
     @Test fun timeSpent() = shot("14-time-spent") {
         fun p(d: Int, h: Int, m: Int) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, true)
         TimeSpentScreen(

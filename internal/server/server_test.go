@@ -206,6 +206,10 @@ func TestMCPConnectAndTools(t *testing.T) {
 	if !strings.Contains(string(text), `skipped`) {
 		t.Errorf("skip_next_alarm: %s", text)
 	}
+	text, _ = json.Marshal(rpc(`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"set_alarm_sound","arguments":{"sound":"bell"}}}`))
+	if !strings.Contains(string(text), `\"sound\":\"bell\"`) {
+		t.Errorf("set_alarm_sound: %s", text)
+	}
 	var al struct{ Alarm struct{ Alarms []*int } }
 	call(t, c, srv, "GET", "/api/sync?after=0", "", &al)
 	if m := al.Alarm.Alarms[0]; m == nil || *m != 450 {

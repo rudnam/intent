@@ -11,6 +11,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,6 +39,7 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
+import com.rudnam.morning.model.AlarmSound
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Settings
 
@@ -47,11 +49,14 @@ class SettingsActions(
     val focusMinutes: (Int) -> Unit = {},
     val breakMinutes: (Int) -> Unit = {},
     val skipNext: (Boolean) -> Unit = {},
+    val sound: (String) -> Unit = {},
+    /** Plays a few seconds of a sound; null stops it. */
+    val preview: (String?) -> Unit = {},
     val signIn: () -> Unit = {},
     val signOut: () -> Unit = {},
 )
 
-private enum class Editing { Label, Pomodoro }
+private enum class Editing { Label, Pomodoro, Sound }
 
 /**
  * The week's alarms as seven tiles, then one row per setting: what it is, and what it's set to.
@@ -84,7 +89,7 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
             ListRow(words.skipNextAlarm, onClick = { a.skipNext(skipping == null) }) {
                 Value(skipping?.let { words.offOn(it) } ?: words.no, on = skipping != null)
             }
-            ListRow(words.alarmSound, last = true) { Value(words.alarmSoundValue) }
+            ListRow(words.alarmSound, onClick = { editing = Editing.Sound }, last = true) { Value(words.soundName(s.alarmSound)) }
         }
 
         SectionLabel(words.sync, Modifier.padding(top = 28.dp))
@@ -116,6 +121,7 @@ fun SettingsScreen(s: Settings, next: String?, skipping: String?, a: SettingsAct
     when (editing) {
         Editing.Label -> EditLabel(s.label, onSave = { a.label(it); editing = null }, onDismiss = { editing = null })
         Editing.Pomodoro -> EditPomodoro(s, a) { editing = null }
+        Editing.Sound -> EditSound(s.alarmSound, a) { a.preview(null); editing = null }
         null -> {}
     }
 }
@@ -189,6 +195,29 @@ private fun EditPomodoro(s: Settings, a: SettingsActions, onDismiss: () -> Unit)
                 Choices(listOf(25, 30, 45, 50), s.focusMinutes, a.focusMinutes)
                 SectionLabel(words.breakMinutes, Modifier.padding(top = 16.dp))
                 Choices(listOf(5, 10, 15), s.breakMinutes, a.breakMinutes)
+            }
+        },
+        confirmButton = { QuietButton(words.done, Palette.Accent, onDismiss) },
+    )
+}
+
+/** The alarm's sounds, one per row; tapping one chooses it and plays a few seconds of it. */
+@Composable
+internal fun EditSound(selected: String, a: SettingsActions, onDismiss: () -> Unit) {
+    AlertDialog(
+        onDismissRequest = onDismiss,
+        containerColor = Palette.CardHigh,
+        title = { Text(words.alarmSound) },
+        text = {
+            Column {
+                Text(words.alarmSoundHint, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(bottom = 8.dp))
+                AlarmSound.ALL.forEachIndexed { i, sound ->
+                    ListRow(words.soundName(sound), onClick = { a.sound(sound); a.preview(sound) }, last = i == AlarmSound.ALL.lastIndex) {
+                        val on = sound == selected
+                        val dot by animateColorAsState(if (on) Palette.Accent else Palette.Edge, Motion.enter(), label = "sound")
+                        Box(Modifier.size(10.dp).clip(CircleShape).background(dot))
+                    }
+                }
             }
         },
         confirmButton = { QuietButton(words.done, Palette.Accent, onDismiss) },

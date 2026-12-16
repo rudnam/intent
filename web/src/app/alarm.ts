@@ -6,10 +6,19 @@ import { parseDay } from './days.ts';
 export type Alarm = {
   alarms: (number | null)[];
   skip?: string;
+  /** What it rings with; missing is the phone's own alarm sound. */
+  sound?: Sound;
   updatedAt: number;
   /** The phone has this version and will ring it. */
   onPhone?: boolean;
 };
+
+/** The phone's own alarm sound, or one of Intent's (sounds/make.py), which play here too. */
+export const SOUNDS = ['phone', 'marimba', 'bell', 'pulse'] as const;
+export type Sound = (typeof SOUNDS)[number];
+
+/** The file of one of Intent's sounds; the phone's own can't be played here. */
+export const soundFile = (s: Sound): string | null => (s === 'phone' ? null : `/sounds/alarm_${s}.wav`);
 
 const pad = (n: number) => String(n).padStart(2, '0');
 /** "2026-12-17" */

@@ -75,6 +75,9 @@ const en = {
   skipNextAlarm: 'Skip the next alarm',
   offOn: (day: string) => `Off on ${day}`,
   waitingForPhone: 'Your phone rings this once it syncs.',
+  alarmSound: 'Alarm sound',
+  soundName: (s: string) => ({ marimba: 'Marimba', bell: 'Bell', pulse: 'Pulse' } as Record<string, string>)[s] ?? "Phone's alarm",
+  alarmSoundHint: 'Each rises from quiet over 30 seconds. Pick one to hear it; your phone plays its own.',
 
   connect: (name: string) => `Connect ${name}?`,
   connectBody: (host: string) => `It will be able to read your mornings and change what you focus on and your alarm. You'll go back to ${host}.`,
@@ -156,6 +159,9 @@ const ja: Words = {
   skipNextAlarm: '次のアラームを休む',
   offOn: (day) => `${day} は鳴りません`,
   waitingForPhone: 'スマホが同期すると、このとおりに鳴ります。',
+  alarmSound: 'アラーム音',
+  soundName: (s) => ({ marimba: 'マリンバ', bell: 'ベル', pulse: 'パルス' } as Record<string, string>)[s] ?? '端末のアラーム音',
+  alarmSoundHint: 'どれも30秒かけて小さな音から大きくなります。選ぶと試聴できます（端末のアラーム音はスマホでのみ）。',
 
   connect: (name) => `${name} と連携しますか？`,
   connectBody: (host) => `朝の記録を読み、取り組むことやアラームを変更できるようになります。このあと ${host} に戻ります。`,

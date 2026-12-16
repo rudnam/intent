@@ -11,6 +11,8 @@ phone works without signing in.
   opens over the lock screen as a ten-second sunrise: stars fade as the sky warms
   through the blue hour and the sun comes up. "Skip the next alarm" skips one day
   and turns itself back off.
+  The sound is the phone's own alarm sound or one of Intent's three (Marimba,
+  Bell, Pulse; `sounds/make.py`), chosen with a few seconds' preview.
   Signed in, it can also be set in the web app (Alarm) or by Claude; the phone
   takes the change in on its next sync (at once while open, otherwise within
   about an hour, `sync/SyncWorker.kt`) and the web says until it has.
@@ -42,7 +44,7 @@ copied hourly to `/data/backup/intent.db`); the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
 length, Start, this morning and this week), a bare full-screen timer while a
 pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
-(the week's times and skipping the next one, as on the phone).
+(the week's times, skipping the next one and the sound, as on the phone).
 
 - **Sign-in:** Google. The web gets a cookie; the phone opens the browser and
   comes back through `com.rudnam.morning://auth` with a one-time code it trades
@@ -58,7 +60,8 @@ pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
   it.
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
   client registration), for Claude: `get_today`, `get_history`,
-  `set_focus_label`, `get_alarm`, `set_alarm` and `skip_next_alarm`.
+  `set_focus_label`, `get_alarm`, `set_alarm`, `skip_next_alarm` and
+  `set_alarm_sound`.
 
 ```sh
 cd web && npm ci && npm test && npm run build && cd ..

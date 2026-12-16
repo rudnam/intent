@@ -6,6 +6,7 @@ import (
 	"encoding/json"
 	"errors"
 	"net/http"
+	"slices"
 	"time"
 
 	"github.com/rudnam/intent/internal/auth"
@@ -19,7 +20,9 @@ type Alarm struct {
 	// midnight; null when that day has no alarm.
 	Alarms []*int `json:"alarms"`
 	// Skip is the date (YYYY-MM-DD) whose alarm is skipped once, if any.
-	Skip      string `json:"skip,omitempty"`
+	Skip string `json:"skip,omitempty"`
+	// Sound is what it rings with: one of Sounds; empty is "phone".
+	Sound     string `json:"sound,omitempty"`
 	UpdatedAt int64  `json:"updatedAt"`
 	// OnPhone says the phone has this version and will ring it. The phone
 	// sends its own changes with it set; a change from elsewhere clears it
@@ -27,8 +30,15 @@ type Alarm struct {
 	OnPhone bool `json:"onPhone,omitempty"`
 }
 
-// Valid reports whether a has seven days of times within a day.
+// Sounds the alarm can ring with: the phone's own alarm sound, or one of
+// Intent's (sounds/make.py), which the web can play too.
+var Sounds = []string{"phone", "marimba", "bell", "pulse"}
+
+// Valid reports whether a has seven days of times within a day and a known sound.
 func (a Alarm) Valid() bool {
+	if a.Sound != "" && !slices.Contains(Sounds, a.Sound) {
+		return false
+	}
 	if len(a.Alarms) != 7 {
 		return false
 	}
@@ -121,7 +131,7 @@ func (s *Store) putAlarm(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	if !v.Valid() {
-		return httpx.Errorf(http.StatusBadRequest, "alarms must be seven times (minutes after midnight) or null, Su to Sa")
+		return httpx.Errorf(http.StatusBadRequest, "alarms must be seven times (minutes after midnight) or null, Su to Sa, and sound one of phone, marimba, bell, pulse")
 	}
 	out, err := s.PutAlarm(r.Context(), auth.UserFrom(r.Context()).ID, v)
 	if err != nil {

@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { dateOf, hhmm, hm, minutesOf, nextAlarm, skipNext, skipping, type Alarm } from './alarm.ts';
+import { dateOf, hhmm, hm, minutesOf, nextAlarm, skipNext, skipping, soundFile, SOUNDS, type Alarm, type Sound } from './alarm.ts';
 import { label, WEEKDAYS } from './days.ts';
 import { w } from './words.ts';
 
@@ -12,6 +12,7 @@ type Props = {
 /** The week's alarms as seven tiles, when it rings next, and skipping it once. The phone rings it. */
 export function AlarmScreen({ alarm, now, onChange }: Props) {
   const [day, setDay] = useState<number | null>(null);
+  const [choosing, setChoosing] = useState(false);
   if (!alarm) {
     return (
       <main className="wrap alarm enter">
@@ -42,7 +43,8 @@ export function AlarmScreen({ alarm, now, onChange }: Props) {
             day={day}
             minutes={alarm.alarms[day]}
             onSave={(m) => {
-              onChange((a) => ({ ...a, alarms: a.alarms.map((x, i) => (i === day ? m : x)) }));
+              // As on the phone: changing a day undoes a skip.
+              onChange((a) => ({ ...a, alarms: a.alarms.map((x, i) => (i === day ? m : x)), skip: undefined }));
               setDay(null);
             }}
             onClose={() => setDay(null)}
@@ -55,6 +57,13 @@ export function AlarmScreen({ alarm, now, onChange }: Props) {
           <span>{w.skipNextAlarm}</span>
           <span className={skipped ? 'accent' : 'dim'}>{skipped ? w.offOn(label(skipped)) : w.no}</span>
         </button>
+        <div className="anchor">
+          <button className="line" aria-expanded={choosing} onClick={() => setChoosing((c) => !c)}>
+            <span>{w.alarmSound}</span>
+            <span className="dim">{w.soundName(alarm.sound ?? 'phone')}</span>
+          </button>
+          {choosing && <SoundPicker sound={alarm.sound ?? 'phone'} onPick={(sound) => onChange((a) => ({ ...a, sound }))} onClose={() => setChoosing(false)} />}
+        </div>
       </div>
       {!alarm.onPhone && <p className="dim pending swap">{w.waitingForPhone}</p>}
     </main>
@@ -97,6 +106,57 @@ function EditDay({ day, minutes, onSave, onClose }: { day: number; minutes: numb
           {w.save}
         </button>
         {minutes != null && <button onClick={() => onSave(null)}>{w.turnOff}</button>}
+      </div>
+    </div>
+  );
+}
+
+/** The sounds, one per row; picking one plays a few seconds of it (the phone's own can only play there). */
+function SoundPicker({ sound, onPick, onClose }: { sound: Sound; onPick: (s: Sound) => void; onClose: () => void }) {
+  const ref = useRef<HTMLDivElement>(null);
+  const audio = useRef<HTMLAudioElement | null>(null);
+
+  const stop = () => {
+    audio.current?.pause();
+    audio.current = null;
+  };
+
+  useEffect(() => {
+    const away = (e: MouseEvent) => !ref.current?.parentElement?.contains(e.target as Node) && onClose();
+    const esc = (e: KeyboardEvent) => e.key === 'Escape' && onClose();
+    document.addEventListener('mousedown', away);
+    document.addEventListener('keydown', esc);
+    return () => {
+      document.removeEventListener('mousedown', away);
+      document.removeEventListener('keydown', esc);
+    };
+  });
+  useEffect(() => stop, []);
+
+  const pick = (s: Sound) => {
+    stop();
+    const file = soundFile(s);
+    if (file) {
+      const a = new Audio(file);
+      a.loop = true;
+      a.volume = 0.6;
+      void a.play().catch(() => {});
+      audio.current = a;
+      setTimeout(() => audio.current === a && stop(), 5000);
+    }
+    if (s !== sound) onPick(s);
+  };
+
+  return (
+    <div className="picker sounds" ref={ref} role="dialog" aria-label={w.alarmSound}>
+      <span className="dim">{w.alarmSoundHint}</span>
+      <div role="radiogroup" aria-label={w.alarmSound}>
+        {SOUNDS.map((s) => (
+          <button key={s} role="radio" aria-checked={s === sound} onClick={() => pick(s)}>
+            <span>{w.soundName(s)}</span>
+            <i />
+          </button>
+        ))}
       </div>
     </div>
   );
