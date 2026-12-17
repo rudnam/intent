@@ -39,10 +39,12 @@ import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.LogRow
+import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.Span
+import com.rudnam.morning.model.TimelineWindow
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.layout.height
 import androidx.compose.ui.geometry.CornerRadius
@@ -52,16 +54,20 @@ import java.time.LocalDate
 
 private sealed interface LogItem {
     val key: String
-    data class Month(val name: String) : LogItem { override val key get() = "m$name" }
-    data class Day(val row: LogRow) : LogItem { override val key get() = row.date.toString() }
+    data class Month(val name: String, val window: TimelineWindow) : LogItem { override val key get() = "m$name" }
+    data class Day(val row: LogRow, val window: TimelineWindow) : LogItem { override val key get() = row.date.toString() }
 }
 
 private fun items(rows: List<LogRow>, today: LocalDate): List<LogItem> = buildList {
-    var month: String? = null
+    val groups = LinkedHashMap<String, MutableList<LogRow>>()
     for (r in rows) {
         val name = words.month(r.date, withYear = r.date.year != today.year)
-        if (name != month) add(LogItem.Month(name)).also { month = name }
-        add(LogItem.Day(r))
+        groups.getOrPut(name) { mutableListOf() }.add(r)
+    }
+    for ((name, monthRows) in groups) {
+        val window = LogRows.window(monthRows.flatMap { it.spans })
+        add(LogItem.Month(name, window))
+        for (r in monthRows) add(LogItem.Day(r, window))
     }
 }
 
@@ -87,36 +93,39 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}
                         // Only beside the newest month: one way in is enough.
                         if (item == list.first()) Box(Modifier.offset(x = 8.dp)) { OpenLink(words.timeSpent, onTimeSpent) }
                     }
-                    Axis()
+                    Axis(item.window)
                 }
-                is LogItem.Day -> DayRow(item.row, Modifier.animateItem()) { onTap(item.row.date) }
+                is LogItem.Day -> DayRow(item.row, item.window, Modifier.animateItem()) { onTap(item.row.date) }
             }
         }
     }
 }
 
-/** The timeline's span: 5:00 to 7:30, where mornings happen. */
-private const val FROM = 5 * 60
-private const val SPAN = 150f
-
 /** The hours over the timelines, once per month. */
 @Composable
-private fun Axis() {
-    Row(Modifier.fillMaxWidth().padding(start = 56.dp, bottom = 4.dp)) {
-        listOf("5:00", "6:00", "7:00").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Faint, modifier = Modifier.weight(if (it == "7:00") 0.2f else 0.4f)) }
-        Text("7:30", style = MaterialTheme.typography.labelSmall, color = Palette.Faint)
+private fun Axis(window: TimelineWindow) {
+    if (window == LogRows.DEFAULT_WINDOW) {
+        Row(Modifier.fillMaxWidth().padding(start = 56.dp, bottom = 4.dp)) {
+            listOf("5:00", "6:00", "7:00").forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Faint, modifier = Modifier.weight(if (it == "7:00") 0.2f else 0.4f)) }
+            Text("7:30", style = MaterialTheme.typography.labelSmall, color = Palette.Faint)
+        }
+    } else {
+        Row(Modifier.fillMaxWidth().padding(start = 56.dp, bottom = 4.dp), horizontalArrangement = Arrangement.SpaceBetween) {
+            window.ticks.forEach { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Faint) }
+        }
     }
 }
 
 /** A morning as a bar: finished pomodoros in orange. */
 @Composable
-private fun Timeline(spans: List<Span>, modifier: Modifier = Modifier) {
+private fun Timeline(spans: List<Span>, window: TimelineWindow, modifier: Modifier = Modifier) {
+    val span = (window.to - window.from).toFloat().coerceAtLeast(1f)
     Canvas(modifier.fillMaxWidth().height(8.dp)) {
         val r = CornerRadius(4.dp.toPx())
         drawRoundRect(Color(0xFF131B1F), cornerRadius = r)
         for (s in spans) {
-            val l = ((s.from - FROM) / SPAN).coerceIn(0f, 1f)
-            val w = ((s.to - FROM) / SPAN).coerceIn(0f, 1f) - l
+            val l = ((s.from - window.from) / span).coerceIn(0f, 1f)
+            val w = ((s.to - window.from) / span).coerceIn(0f, 1f) - l
             if (w <= 0f) continue
             drawRoundRect(Palette.Accent, topLeft = Offset(l * size.width, 0f), size = Size(maxOf(w * size.width, 3.dp.toPx()), size.height), cornerRadius = r)
         }
@@ -138,14 +147,14 @@ private fun OpenLink(text: String, onClick: () -> Unit) {
 }
 
 @Composable
-private fun DayRow(r: LogRow, modifier: Modifier, onClick: () -> Unit) {
+private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
         Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 words.logDay(r.date),
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(56.dp),
             )
-            Timeline(r.spans, Modifier.weight(1f))
+            Timeline(r.spans, window, Modifier.weight(1f))
         }
         val text = r.focus.ifEmpty { "—" }
         Row(Modifier.padding(start = 56.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
