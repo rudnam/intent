@@ -25,7 +25,7 @@ class LogRowsTest {
         assertEquals("Focus 5:40–6:05 · 1", rows[0].focus)
         assertEquals("CS50 AI", rows[0].label)
 
-        assertEquals(null, rows[1].label) // same label as the morning before it
+        assertEquals("Full Stack Open", rows[1].label) // shown again, though the morning before it had it too
 
         assertEquals("", rows[2].focus)
 

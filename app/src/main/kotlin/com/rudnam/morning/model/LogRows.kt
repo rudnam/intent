@@ -15,19 +15,17 @@ data class LogRow(val date: LocalDate, val focus: String, val label: String?, va
 object LogRows {
     /**
      * Every day from the first morning on record to [today], newest first. A day with
-     * no focus shows a dash. The focus label shows only where it changed.
+     * no focus shows a dash. Every day with pomodoros shows what they were on.
      */
     fun build(mornings: List<Morning>, today: LocalDate, zone: ZoneId = ZoneId.systemDefault()): List<LogRow> {
         val byDay = mornings.associateBy { LocalDate.parse(it.day) }
         val first = byDay.keys.minOrNull() ?: return emptyList()
         val rows = ArrayList<LogRow>()
-        var lastLabel: String? = null
         var d = first
         while (!d.isAfter(today)) {
             val m = byDay[d]
             val label = m?.label?.takeIf { it.isNotBlank() && m.pomodoros.isNotEmpty() }
-            rows += LogRow(d, focus(m, zone), label?.takeIf { it != lastLabel }, spans(m, zone))
-            if (label != null) lastLabel = label
+            rows += LogRow(d, focus(m, zone), label, spans(m, zone))
             d = d.plusDays(1)
         }
         return rows.asReversed()

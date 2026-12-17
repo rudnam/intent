@@ -11,12 +11,11 @@ function rows(mornings: Record<string, Morning>, today: string): Row[] {
   const days = Object.keys(mornings).sort();
   if (days.length === 0) return [];
   const out: Row[] = [];
-  let last: string | undefined;
   for (let d = days[0]; d <= today; d = addDays(d, 1)) {
     const m = mornings[d];
     const l = m?.pomodoros.length ? m.label : undefined;
-    out.push({ day: d, m, label: l && l !== last ? l : undefined });
-    if (l) last = l;
+    // Every day with pomodoros says what they were on, even the same as the day before.
+    out.push({ day: d, m, label: l || undefined });
   }
   return out.reverse();
 }
