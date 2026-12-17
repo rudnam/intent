@@ -1,26 +1,23 @@
-import { counts, type Morning } from './api.ts';
-import { clock, minuteOfDay } from './days.ts';
-import { w } from './words.ts';
+import type { Morning } from './api.ts';
+import { barsOf, DEFAULT_WINDOW, type Window } from './timeline.ts';
 
-/** A morning as a bar from 5:00 to 7:30, its pomodoros in orange. */
-export const FROM = 5 * 60;
-export const SPAN = 150;
-
-export function Timeline({ m }: { m?: Morning }) {
-  // tip is what hovering a bar says.
-  const bars: { from: number; to: number; kind: string; tip: string }[] = [];
-  let n = 0;
-  for (const p of m?.pomodoros ?? []) {
-    if (p.end && counts(p)) bars.push({ from: minuteOfDay(p.start), to: minuteOfDay(p.end), kind: 'pom', tip: w.pomodoroTip(++n, clock(p.start), clock(p.end)) });
-  }
+export function Timeline({ m, window = DEFAULT_WINDOW }: { m?: Morning; window?: Window }) {
+  const bars = barsOf(m, window);
   return (
     <div className="track" aria-hidden="true">
-      {bars.map((b, i) => {
-        const left = Math.max(0, (b.from - FROM) / SPAN);
-        const right = Math.min(1, (b.to - FROM) / SPAN);
-        if (right <= 0 || left >= 1) return null;
-        return <i key={i} className={b.kind} data-tip={b.tip} style={{ left: `${left * 100}%`, width: `${Math.max(0.6, (right - left) * 100)}%` }} />;
-      })}
+      {bars.map((b, i) => (
+        <i key={i} className="pom" data-tip={b.tip} style={{ left: `${b.left * 100}%`, width: `${Math.max(0.6, b.width * 100)}%` }} />
+      ))}
+    </div>
+  );
+}
+
+export function TimelineAxis({ window }: { window: Window }) {
+  return (
+    <div className="axis">
+      {window.ticks.map((t, i) => (
+        <span key={i}>{t}</span>
+      ))}
     </div>
   );
 }

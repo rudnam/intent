@@ -33,7 +33,7 @@ phone works without signing in.
   lock-screen notice (`sounds/make.py` makes both; the channels "Pomodoro
   starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
   a Live Update: a chip in the status bar.
-- **Log:** one row per morning, newest first, with a 5:00–7:30 timeline of its
+- **Log:** one row per morning, newest first, with an adaptive timeline of its
   pomodoros. A day with nothing shows a dash. Tap a row to fix its routine ticks.
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It

@@ -91,16 +91,17 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 @media (prefers-reduced-motion: reduce) {
   .routine *, .routine *::before { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
 }
+.weekaxis { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 11px; color: var(--faint); margin-bottom: 4px; }
 .weekrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 
 .track { position: relative; height: 8px; border-radius: 4px; background: #131B1F; }
-.track i { position: absolute; top: 0; bottom: 0; border-radius: 4px; }
+.track i { position: absolute; top: 0; bottom: 0; min-width: 4px; border-radius: 4px; }
 .track .pom { background: var(--accent); }
 /* Hovering a bar says what it was. The hit area is taller than the bar.
    Only where there is hover: on a phone the hidden tips would widen the page. */
 @media (hover: hover) {
   .track i { transition: filter .15s; }
-  .track i::before { content: ''; position: absolute; inset: -8px 0; }
+  .track i::before { content: ''; position: absolute; inset: -8px -3px; }
   .track i::after {
     content: attr(data-tip); position: absolute; bottom: calc(100% + 8px); left: 50%; translate: -50% 2px; z-index: 2;
     white-space: nowrap; pointer-events: none; padding: 6px 10px; border-radius: 8px; background: var(--card-high);

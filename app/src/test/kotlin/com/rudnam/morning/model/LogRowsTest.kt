@@ -54,6 +54,29 @@ class LogRowsTest {
         assertEquals(emptyList<Span>(), rows[0].spans)
     }
 
+    @Test fun adaptiveWindowFitsMorningAfternoonMixedAndPostMidnight() {
+        assertEquals(LogRows.DEFAULT_WINDOW, LogRows.window(emptyList()))
+        assertEquals(LogRows.DEFAULT_WINDOW, LogRows.window(listOf(Span(5 * 60 + 10, 5 * 60 + 35))))
+        assertEquals(
+            TimelineWindow(14 * 60, 17 * 60, listOf("14:00", "15:00", "16:00", "17:00")),
+            LogRows.window(listOf(Span(14 * 60 + 10, 14 * 60 + 35), Span(16 * 60, 16 * 60 + 25))),
+        )
+        assertEquals(
+            TimelineWindow(5 * 60, 23 * 60, listOf("5:00", "11:00", "17:00", "23:00")),
+            LogRows.window(listOf(Span(5 * 60 + 30, 5 * 60 + 55), Span(21 * 60, 21 * 60 + 25))),
+        )
+        assertEquals(
+            TimelineWindow(24 * 60, 27 * 60, listOf("0:00", "1:00", "2:00", "3:00")),
+            LogRows.window(listOf(Span(24 * 60 + 30, 24 * 60 + 55))),
+        )
+    }
+
+    @Test fun spansHandleFourAmCrossing() {
+        val crossing = Pomodoro(t(16, 3, 50), t(16, 4, 15), done = true)
+        val rows = LogRows.build(listOf(Morning("2026-12-15", pomodoros = listOf(crossing))), LocalDate.of(2026, 12, 15), zone)
+        assertEquals(listOf(Span(27 * 60 + 50, 28 * 60)), rows[0].spans)
+    }
+
     @Test fun noMorningsNoRows() = assertEquals(0, LogRows.build(emptyList(), LocalDate.of(2026, 12, 15), zone).size)
 }
 

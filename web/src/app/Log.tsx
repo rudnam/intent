@@ -1,6 +1,7 @@
 import { counts, type Morning } from './api.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
-import { Timeline } from './Timeline.tsx';
+import { Timeline, TimelineAxis } from './Timeline.tsx';
+import { windowOf } from './timeline.ts';
 import { w } from './words.ts';
 
 type Row = { day: string; m?: Morning; label?: string };
@@ -45,42 +46,40 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
   }
   return (
     <main className="wrap log enter">
-      {groups.map((g, i) => (
-        <section key={g.name}>
-          <div className="month">
-            <h1>{g.name}</h1>
-            {i === 0 && (
-              <a className="back more" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
-                {w.timeSpent}
-                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
-                  <path d="M5.6 3.5 9.1 7l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
-                </svg>
-              </a>
-            )}
-          </div>
-          <div className="table">
-            <div className="tr th">
-              <span />
-              <div className="axis">
-                <span>5:00</span>
-                <span>6:00</span>
-                <span>7:00</span>
-                <span>7:30</span>
-              </div>
-              <span>{w.pomodoros}</span>
-              <span>{w.focusOn}</span>
+      {groups.map((g, i) => {
+        const win = windowOf(g.rows.map((r) => r.m));
+        return (
+          <section key={g.name}>
+            <div className="month">
+              <h1>{g.name}</h1>
+              {i === 0 && (
+                <a className="back more" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
+                  {w.timeSpent}
+                  <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                    <path d="M5.6 3.5 9.1 7l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
+                  </svg>
+                </a>
+              )}
             </div>
-            {g.rows.map((r) => (
-              <div className="tr" key={r.day}>
-                <span className="day">{short(r.day)}</span>
-                <Timeline m={r.m} />
-                <span className={focus(r.m) === '—' ? 'faint' : ''}>{focus(r.m)}</span>
-                <span className="accent">{r.label}</span>
+            <div className="table">
+              <div className="tr th">
+                <span />
+                <TimelineAxis window={win} />
+                <span>{w.pomodoros}</span>
+                <span>{w.focusOn}</span>
               </div>
-            ))}
-          </div>
-        </section>
-      ))}
+              {g.rows.map((r) => (
+                <div className="tr" key={r.day}>
+                  <span className="day">{short(r.day)}</span>
+                  <Timeline m={r.m} window={win} />
+                  <span className={focus(r.m) === '—' ? 'faint' : ''}>{focus(r.m)}</span>
+                  <span className="accent">{r.label}</span>
+                </div>
+              ))}
+            </div>
+          </section>
+        );
+      })}
     </main>
   );
 }

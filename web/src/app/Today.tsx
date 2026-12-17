@@ -2,7 +2,8 @@ import { useEffect, useRef, useState } from 'react';
 import { allDone, counts, type Morning, type RoutineItem, type Settings } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
 import type { Data } from './store.ts';
-import { Timeline } from './Timeline.tsx';
+import { Timeline, TimelineAxis } from './Timeline.tsx';
+import { windowOf } from './timeline.ts';
 import { w } from './words.ts';
 import { Rolling } from './Rolling.tsx';
 
@@ -19,6 +20,7 @@ export function Today({ today, data, onStart, onSettings, onTick }: Props) {
   const s = data.settings;
   const [picking, setPicking] = useState(false);
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart(today), i)).filter((d) => d <= today);
+  const win = windowOf(week.map((d) => data.mornings[d]));
 
   return (
     <main className="wrap today enter">
@@ -52,10 +54,14 @@ export function Today({ today, data, onStart, onSettings, onTick }: Props) {
         </section>
         <section>
           <h2>{w.thisWeek}</h2>
+          <div className="weekaxis" aria-hidden="true">
+            <span />
+            <TimelineAxis window={win} />
+          </div>
           {week.map((d) => (
             <div className="weekrow" key={d}>
               <span>{short(d)}</span>
-              <Timeline m={data.mornings[d]} />
+              <Timeline m={data.mornings[d]} window={win} />
             </div>
           ))}
         </section>
