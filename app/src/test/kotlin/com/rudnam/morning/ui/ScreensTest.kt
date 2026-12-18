@@ -34,6 +34,8 @@ import com.rudnam.morning.model.RoutineItem
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.setValue
 import com.rudnam.morning.model.Settings
+import com.rudnam.morning.model.WeatherSnapshot
+import com.rudnam.morning.weather.WeatherState
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -83,10 +85,30 @@ class ScreensTest {
     }
 
     @Composable
-    private fun today(morning: Morning?, focus: FocusState = FocusState(), now: Long = t(15, 5, 2), issues: List<Issue> = emptyList(), update: String? = null) =
-        TodayScreen(TodayState(today, morning, settings, focus, now, words.alarmAt("5:00"), issues, update), TodayActions())
+    private fun today(
+        morning: Morning?,
+        focus: FocusState = FocusState(),
+        now: Long = t(15, 5, 2),
+        issues: List<Issue> = emptyList(),
+        update: String? = null,
+        weather: WeatherState? = null,
+    ) = TodayScreen(TodayState(today, morning, settings, focus, now, words.alarmAt("5:00"), issues, update, weather = weather), TodayActions())
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0))) }
+
+    @Test fun todayWeatherWalk() = shot("1b-today-weather-walk") {
+        today(
+            Morning("2026-12-15", alarmAt = t(15, 5, 0)),
+            weather = WeatherState.Ready(WeatherSnapshot(14.0, 14.0, 1, 0.0, 8.0, 10, t(15, 5, 0))),
+        )
+    }
+
+    @Test fun todayWeatherIndoors() = shot("1c-today-weather-indoors") {
+        today(
+            Morning("2026-12-15", alarmAt = t(15, 5, 0)),
+            weather = WeatherState.Ready(WeatherSnapshot(7.0, 5.0, 61, 1.4, 22.0, 80, t(15, 5, 0))),
+        )
+    }
 
     @Test fun jaToday() = shotJa("ja-1-today") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0)).ticked(3)) }
 

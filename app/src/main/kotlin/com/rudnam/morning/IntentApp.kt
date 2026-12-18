@@ -12,6 +12,7 @@ import com.rudnam.morning.data.Store
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.sync.Sync
 import com.rudnam.morning.update.Updates
+import com.rudnam.morning.weather.WeatherRepo
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -31,6 +32,7 @@ class IntentApp : Application() {
     val store by lazy { Store(this) }
     val updates by lazy { Updates(this) }
     val sync by lazy { Sync(this) }
+    val weather by lazy { WeatherRepo(this) }
 
     /** The settings as last read, for code that can't wait for DataStore (starting the timer). */
     val settings: StateFlow<Settings> by lazy { store.settings.stateIn(scope, SharingStarted.Eagerly, Settings()) }

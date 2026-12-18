@@ -75,7 +75,11 @@ class AlarmActivity : ComponentActivity() {
     private fun dismiss() {
         val app = application as IntentApp
         RingService.dismiss(app)
-        startActivity(Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP))
+        startActivity(
+            Intent(this, MainActivity::class.java)
+                .putExtra(MainActivity.EXTRA_FROM_ALARM, true)
+                .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_CLEAR_TOP),
+        )
         lifecycleScope.launch { finish() }
     }
 }

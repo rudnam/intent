@@ -64,6 +64,7 @@ class RingService : Service() {
         )
         val dismiss = PendingIntent.getActivity(
             this, 11, Intent(this, MainActivity::class.java).setAction(MainActivity.ACTION_DISMISS)
+                .putExtra(MainActivity.EXTRA_FROM_ALARM, true)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK or Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
         )
@@ -88,6 +89,7 @@ class RingService : Service() {
             .apply { acquire(MAX_MS + 5_000) }
         vibrate()
         sound()
+        (application as IntentApp).weather.refresh(force = true)
         main.postDelayed({ stop() }, MAX_MS)
     }
 
@@ -161,6 +163,7 @@ class RingService : Service() {
             val now = System.currentTimeMillis()
             app.startService(Intent(app, RingService::class.java).setAction(ACTION_STOP))
             app.getSystemService(NotificationManager::class.java).cancel(NOTIFICATION)
+            app.weather.refresh()
             app.scope.launch { app.store.updateMorningAt(now) { it.copy(dismissedAt = it.dismissedAt ?: now) } }
         }
     }

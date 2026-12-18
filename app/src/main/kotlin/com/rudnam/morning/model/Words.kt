@@ -124,6 +124,15 @@ interface Words {
     val updateBody: String
     val update: String
 
+    // Weather
+    val weather: String
+    val goodForWalk: String
+    val stayIndoors: String
+    fun weatherCondition(condition: WeatherCondition): String
+    fun indoorsReason(reason: IndoorsReason): String
+    val weatherPermissionHint: String
+    val allowLocation: String
+
     // Problems
     val alarmsOff: String
     val alarmsOffBody: String
@@ -255,6 +264,31 @@ object En : Words {
     override val updateBody = "Play installs it and opens Intent again. Your alarms stay set."
     override val update = "Update"
 
+    override val weather = "Weather"
+    override val goodForWalk = "Good for a walk"
+    override val stayIndoors = "Better to stay indoors"
+    override fun weatherCondition(condition: WeatherCondition) = when (condition) {
+        WeatherCondition.Clear -> "Clear"
+        WeatherCondition.PartlyCloudy -> "Partly cloudy"
+        WeatherCondition.Cloudy -> "Cloudy"
+        WeatherCondition.Fog -> "Fog"
+        WeatherCondition.Drizzle -> "Drizzle"
+        WeatherCondition.Rain -> "Rain"
+        WeatherCondition.FreezingRain -> "Freezing rain"
+        WeatherCondition.Snow -> "Snow"
+        WeatherCondition.Showers -> "Showers"
+        WeatherCondition.Thunderstorm -> "Thunderstorm"
+    }
+    override fun indoorsReason(reason: IndoorsReason) = when (reason) {
+        IndoorsReason.Precipitation -> "Wet outside"
+        IndoorsReason.RainSoon -> "Rain expected soon"
+        IndoorsReason.Wind -> "Strong wind"
+        IndoorsReason.Cold -> "Freezing"
+        IndoorsReason.Hot -> "Too hot"
+    }
+    override val weatherPermissionHint = "Allow location to see morning weather and whether it's good for a walk."
+    override val allowLocation = "Allow location"
+
     override val alarmsOff = "Alarms are off"
     override val alarmsOffBody = "Android isn't letting the app set its alarm. Allow alarms and reminders."
     override val notificationsOff = "Notifications are off"
@@ -376,6 +410,31 @@ object Ja : Words {
     override fun updateReady(version: String) = "Intent $version の準備ができました"
     override val updateBody = "Playでインストールして、Intentを開き直します。アラームはそのままです。"
     override val update = "アップデート"
+
+    override val weather = "天気"
+    override val goodForWalk = "散歩日和"
+    override val stayIndoors = "室内がよさそう"
+    override fun weatherCondition(condition: WeatherCondition) = when (condition) {
+        WeatherCondition.Clear -> "晴れ"
+        WeatherCondition.PartlyCloudy -> "晴れ時々くもり"
+        WeatherCondition.Cloudy -> "くもり"
+        WeatherCondition.Fog -> "霧"
+        WeatherCondition.Drizzle -> "霧雨"
+        WeatherCondition.Rain -> "雨"
+        WeatherCondition.FreezingRain -> "凍雨"
+        WeatherCondition.Snow -> "雪"
+        WeatherCondition.Showers -> "にわか雨"
+        WeatherCondition.Thunderstorm -> "雷雨"
+    }
+    override fun indoorsReason(reason: IndoorsReason) = when (reason) {
+        IndoorsReason.Precipitation -> "雨や雪"
+        IndoorsReason.RainSoon -> "もうすぐ雨"
+        IndoorsReason.Wind -> "強風"
+        IndoorsReason.Cold -> "氷点下"
+        IndoorsReason.Hot -> "暑すぎ"
+    }
+    override val weatherPermissionHint = "位置情報を許可すると、朝の天気と散歩できるかを表示します。"
+    override val allowLocation = "位置情報を許可"
 
     override val alarmsOff = "アラームがオフです"
     override val alarmsOffBody = "Androidがアラームの設定を許可していません。「アラームとリマインダー」を許可してください。"

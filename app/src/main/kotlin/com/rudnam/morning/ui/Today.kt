@@ -41,9 +41,14 @@ import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.FocusService
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Days
+import com.rudnam.morning.model.IndoorsReason
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Settings
+import com.rudnam.morning.model.WalkVerdict
+import com.rudnam.morning.model.WeatherRules
+import com.rudnam.morning.weather.WeatherState
 import java.time.LocalDate
+import kotlin.math.roundToInt
 
 /** Everything the Today screen shows; the screen itself keeps no state. */
 data class TodayState(
@@ -59,6 +64,7 @@ data class TodayState(
     val update: String? = null,
     /** A pomodoro running in the web app: shown here, controlled there. */
     val web: FocusState? = null,
+    val weather: WeatherState? = null,
 )
 
 class TodayActions(
@@ -75,6 +81,8 @@ class TodayActions(
     val open: () -> Unit = {},
     val updateNow: () -> Unit = {},
     val updateLater: () -> Unit = {},
+    val allowLocation: () -> Unit = {},
+    val refreshWeather: () -> Unit = {},
 )
 
 @Composable
@@ -92,6 +100,7 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
                 IssueCard(issue) { a.fix(issue) }
             }
         }
+        WeatherCard(s.weather, a.allowLocation, a.refreshWeather)
         FocusCard(s, a)
         AnimatedVisibility(
             s.settings.routine.isNotEmpty(),
@@ -136,6 +145,75 @@ private fun IssueCard(issue: Issue, onFix: () -> Unit) {
             style = MaterialTheme.typography.labelLarge, color = Palette.Accent,
             modifier = Modifier.padding(top = 10.dp).clickable(onClick = onFix).padding(vertical = 4.dp),
         )
+    }
+}
+
+@Composable
+private fun WeatherCard(state: WeatherState?, onAllowLocation: () -> Unit, onRefresh: () -> Unit) {
+    val showable = state is WeatherState.Ready || state is WeatherState.NeedsPermission
+    var shown by remember { mutableStateOf(state.takeIf { showable }) }
+    if (showable) shown = state
+    AnimatedVisibility(
+        visible = showable,
+        enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
+        exit = fadeOut() + shrinkVertically(),
+    ) {
+        when (val w = shown) {
+            is WeatherState.Ready -> {
+                val snapshot = w.snapshot
+                val condition = words.weatherCondition(WeatherRules.condition(snapshot.weatherCode))
+                val advice = WeatherRules.advice(snapshot)
+                Panel(Modifier.clickable(onClick = onRefresh)) {
+                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
+                        Text(words.weather, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text(
+                            "${snapshot.tempC.roundToInt()}° · $condition",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Palette.Dim,
+                        )
+                    }
+                    if (advice.verdict == WalkVerdict.Good) {
+                        Text(
+                            words.goodForWalk,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.Done,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    } else {
+                        val reason = advice.reason
+                        val note = if (reason != null && reason != IndoorsReason.Precipitation) {
+                            "${words.stayIndoors} · ${words.indoorsReason(reason)}"
+                        } else {
+                            words.stayIndoors
+                        }
+                        Text(
+                            note,
+                            style = MaterialTheme.typography.bodyMedium,
+                            color = Palette.Dim,
+                            modifier = Modifier.padding(top = 4.dp),
+                        )
+                    }
+                }
+            }
+            WeatherState.NeedsPermission -> {
+                Panel {
+                    Text(words.weather, style = MaterialTheme.typography.titleMedium)
+                    Text(
+                        words.weatherPermissionHint,
+                        style = MaterialTheme.typography.bodySmall,
+                        color = Palette.Dim,
+                        modifier = Modifier.padding(top = 2.dp),
+                    )
+                    Text(
+                        words.allowLocation,
+                        style = MaterialTheme.typography.labelLarge,
+                        color = Palette.Accent,
+                        modifier = Modifier.padding(top = 10.dp).clickable(onClick = onAllowLocation).padding(vertical = 4.dp),
+                    )
+                }
+            }
+            else -> {}
+        }
     }
 }
 

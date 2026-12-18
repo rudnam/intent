@@ -50,13 +50,20 @@ import com.rudnam.morning.model.Schedule
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.update.Updates
 import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.StateFlow
+import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
 import java.time.ZonedDateTime
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as IntentApp
+    private val openToday = MutableStateFlow(0)
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
+    private val askLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
+        app.weather.refresh(force = true)
+    }
 
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
@@ -67,7 +74,15 @@ class MainActivity : ComponentActivity() {
         ) {
             askNotifications.launch(Manifest.permission.POST_NOTIFICATIONS)
         }
-        setContent { MorningTheme { Main(app) } }
+        setContent {
+            MorningTheme {
+                Main(
+                    app = app,
+                    openToday = openToday.asStateFlow(),
+                    onRequestLocation = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
+                )
+            }
+        }
     }
 
     override fun onNewIntent(intent: Intent) {
@@ -77,11 +92,15 @@ class MainActivity : ComponentActivity() {
 
     private fun handle(intent: Intent?) {
         if (intent?.action == ACTION_DISMISS) RingService.dismiss(app)
+        if (intent?.action == ACTION_DISMISS || intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true) {
+            openToday.value += 1
+        }
         intent?.data?.takeIf { it.scheme == packageName && it.host == "auth" }?.let { app.sync.finishSignIn(it) }
     }
 
     companion object {
         const val ACTION_DISMISS = "com.rudnam.morning.DISMISS"
+        const val EXTRA_FROM_ALARM = "com.rudnam.morning.FROM_ALARM"
     }
 }
 
@@ -97,18 +116,28 @@ private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
 }
 
 @Composable
-private fun Main(app: IntentApp) {
+private fun Main(app: IntentApp, openToday: StateFlow<Int>, onRequestLocation: () -> Unit) {
     val settings by app.settings.collectAsStateWithLifecycle()
     val mornings by app.store.mornings.collectAsStateWithLifecycle(emptyList())
     val focus by FocusService.current.collectAsStateWithLifecycle()
     val webFocus by app.sync.web.collectAsStateWithLifecycle()
     val email by app.sync.email.collectAsStateWithLifecycle()
+    val weather by app.weather.state.collectAsStateWithLifecycle()
+    val openCount by openToday.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
     var timeSpent by rememberSaveable { mutableStateOf(false) }
     // The running pomodoro opens full screen; back (or "Today") goes to the tabs, the card opens it again.
     var focusOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<LocalDate?>(null) }
+
+    LaunchedEffect(openCount) {
+        if (openCount > 0) {
+            tab = 0
+            focusOpen = false
+            app.weather.refresh(force = true)
+        }
+    }
 
     // A clock for the screen: every second while visible, which also moves the day on at 04:00.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -124,6 +153,7 @@ private fun Main(app: IntentApp) {
     LaunchedEffect(lifecycle) {
         lifecycle.repeatOnLifecycle(Lifecycle.State.RESUMED) {
             issues = Issue.check(app)
+            app.weather.refresh()
             launch { app.updates.check() }
             // While the app is open, it shows what the web did within seconds.
             launch { while (true) { app.sync.now(); delay(15_000) } }
@@ -140,7 +170,9 @@ private fun Main(app: IntentApp) {
         choose = { choosing = true },
         open = { focusOpen = true },
         started = { focusOpen = true },
-    ) { activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } } }
+        allowLocation = onRequestLocation,
+        updateNow = { activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } } },
+    )
 
     if (focus.phase != Phase.Idle && focusOpen) {
         FocusingScreen(focus, settings.label, now, actions) { focusOpen = false }
@@ -182,6 +214,7 @@ private fun Main(app: IntentApp) {
                                 ?.takeIf { it > settings.updateLater && focus.phase == Phase.Idle }
                                 ?.let(Updates::name),
                             web = web,
+                            weather = weather,
                         ),
                         actions,
                     )
@@ -251,6 +284,7 @@ private fun todayActions(
     choose: () -> Unit,
     open: () -> Unit,
     started: () -> Unit,
+    allowLocation: () -> Unit,
     updateNow: () -> Unit,
 ): TodayActions {
     val day = today.toString()
@@ -268,5 +302,7 @@ private fun todayActions(
             val version = app.updates.available.value ?: 0
             app.scope.launch { app.store.updateSettings { it.copy(updateLater = version) } }
         },
+        allowLocation = allowLocation,
+        refreshWeather = { app.weather.refresh(force = true) },
     )
 }
