@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import type { Focus } from './api.ts';
 import { clock, countdown } from './days.ts';
@@ -28,8 +28,8 @@ export async function openPopout(): Promise<PopoutHandle | null> {
   let win: Window | null = null;
   try {
     win = pip
-      ? await pip.requestWindow({ width: 320, height: 176 })
-      : window.open('', 'intent-timer', 'popup,width=320,height=176');
+      ? await pip.requestWindow({ width: 256, height: 148 })
+      : window.open('', 'intent-timer', 'popup,width=256,height=148');
   } catch {
     return null;
   }
@@ -81,41 +81,71 @@ type Props = {
   onPause: () => void;
   onResume: () => void;
   onStop: () => void;
-  onReturn: () => void;
 };
 
-const IDLE_MS = 3000;
-
 /** Compact floating timer rendered into the pop-out window via a React portal. */
-export function Popout({ win, container, focus: f, now, label, controls, onPause, onResume, onStop, onReturn }: Props) {
+export function Popout({ win, container, focus: f, now, label, controls, onPause, onResume, onStop }: Props) {
   const left = remaining(f, now);
   const done = f.length > 0 ? 1 - left / f.length : 0;
   const brk = f.phase === 'break';
 
-  const [awake, setAwake] = useState(true);
-  useEffect(() => {
-    let t = setTimeout(() => setAwake(false), IDLE_MS);
-    const wake = () => {
-      setAwake(true);
-      clearTimeout(t);
-      t = setTimeout(() => setAwake(false), IDLE_MS);
-    };
-    const leave = () => {
-      const active = win.document.activeElement;
-      if (!active || active === win.document.body) {
-        clearTimeout(t);
-        setAwake(false);
-      }
-    };
-    const events = ['mousemove', 'keydown', 'touchstart', 'focusin'];
-    events.forEach((e) => win.addEventListener(e, wake));
-    win.document.documentElement.addEventListener('mouseleave', leave);
-    return () => {
-      clearTimeout(t);
-      events.forEach((e) => win.removeEventListener(e, wake));
-      win.document.documentElement.removeEventListener('mouseleave', leave);
-    };
+  const [open, setOpen] = useState(false);
+  const mainRef = useRef<HTMLElement>(null);
+  const footRef = useRef<HTMLDivElement>(null);
+  const grownBy = useRef<{ dx: number; dy: number } | null>(null);
+
+  const restoreSize = useCallback(() => {
+    const g = grownBy.current;
+    if (!g) return;
+    grownBy.current = null;
+    if (win.closed) return;
+    try {
+      win.resizeBy(-g.dx, -g.dy);
+    } catch {
+      // Ignore browsers that restrict resizeBy.
+    }
   }, [win]);
+
+  const growToFit = useCallback(() => {
+    const main = mainRef.current;
+    const foot = footRef.current;
+    if (!main || !foot || win.closed) return;
+    const cs = win.getComputedStyle(main);
+    const padX = (parseFloat(cs.paddingLeft) || 0) + (parseFloat(cs.paddingRight) || 0);
+    const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
+    const gap = parseFloat(cs.rowGap) || 6;
+    const head = main.querySelector<HTMLElement>('.phead');
+    const time = main.querySelector<HTMLElement>('.ptime');
+    const bar = main.querySelector<HTMLElement>('.bar');
+    const neededW = Math.ceil(foot.scrollWidth + padX + 4);
+    const neededH = Math.ceil(padY + (head?.offsetHeight ?? 18) + (time?.offsetHeight ?? 40) + (bar?.offsetHeight ?? 4) + foot.offsetHeight + gap * 3 + 6);
+    const dx = Math.max(0, neededW - win.innerWidth);
+    const dy = Math.max(0, neededH - win.innerHeight);
+    if (dx > 0 || dy > 0) {
+      try {
+        win.resizeBy(dx, dy);
+        grownBy.current = { dx, dy };
+      } catch {
+        // Ignore browsers that restrict resizeBy.
+      }
+    }
+  }, [win]);
+
+  useEffect(() => {
+    const hide = () => {
+      setOpen(false);
+      restoreSize();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (e.key === 'Escape') hide();
+    };
+    win.addEventListener('blur', hide);
+    win.addEventListener('keydown', onKey);
+    return () => {
+      win.removeEventListener('blur', hide);
+      win.removeEventListener('keydown', onKey);
+    };
+  }, [win, restoreSize]);
 
   useEffect(() => {
     win.document.title = `${countdown(left)} · Intent`;
@@ -132,8 +162,19 @@ export function Popout({ win, container, focus: f, now, label, controls, onPause
     return () => win.removeEventListener('keydown', key);
   }, [win, controls, f.paused, onPause, onResume]);
 
+  const onMainClick = (e: React.MouseEvent) => {
+    if ((e.target as HTMLElement | null)?.closest('button')) return;
+    if (open) {
+      setOpen(false);
+      restoreSize();
+    } else {
+      growToFit();
+      setOpen(true);
+    }
+  };
+
   return createPortal(
-    <main className={`popout${awake ? '' : ' still'}`}>
+    <main ref={mainRef} className={`popout${open ? '' : ' still'}`} onClick={onMainClick}>
       <div className="phead">
         <span className="label swap" key={brk ? 'break' : `focus${f.number}`}>
           {brk ? w.focusBreak : label || w.pomodoro(f.number)}
@@ -148,7 +189,7 @@ export function Popout({ win, container, focus: f, now, label, controls, onPause
       </div>
       <div className="pfoot-wrap">
         <div>
-          <div className="pfoot">
+          <div className="pfoot" ref={footRef}>
             {controls ? (
               <div className="buttons">
                 <button onClick={f.paused ? onResume : onPause}>
@@ -161,11 +202,6 @@ export function Popout({ win, container, focus: f, now, label, controls, onPause
             ) : (
               <span className="dim">{w.onYourPhone}</span>
             )}
-            <button className="popbtn" onClick={onReturn} aria-label={w.returnToTab} title={w.returnToTab}>
-              <svg width="16" height="16" viewBox="0 0 16 16" fill="none" aria-hidden="true">
-                <path d="M9 3h4v4M13 3L7.5 8.5M6.5 3.5H4a1.5 1.5 0 0 0-1.5 1.5v7A1.5 1.5 0 0 0 4 13.5h7a1.5 1.5 0 0 0 1.5-1.5V9.5" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round" />
-              </svg>
-            </button>
           </div>
         </div>
       </div>
