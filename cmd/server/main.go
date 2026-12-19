@@ -65,12 +65,28 @@ func run(addr string) error {
 	}
 
 	dataDir := env("DATA_DIR", "data")
-	d, err := db.Open(ctx, filepath.Join(dataDir, "intent.db"))
+	path := filepath.Join(dataDir, "app.db")
+	// Earlier releases kept the database as intent.db: in this folder, or,
+	// in Docker, in the volume that docker-compose.yml now mounts at MOVE_FROM.
+	for _, from := range []string{os.Getenv("MOVE_FROM"), filepath.Join(dataDir, "intent.db")} {
+		if from == "" {
+			continue
+		}
+		moved, err := db.Move(ctx, from, path)
+		if err != nil {
+			return err
+		}
+		if moved {
+			slog.Info("database moved", "from", from, "to", path)
+			break
+		}
+	}
+	d, err := db.Open(ctx, path)
 	if err != nil {
 		return err
 	}
 	defer d.Close()
-	go db.BackupEvery(ctx, d, filepath.Join(dataDir, "backup", "intent.db"), time.Hour)
+	go db.BackupEvery(ctx, d, filepath.Join(dataDir, "backup", "app.db"), time.Hour)
 
 	h := server.New(d, web.Files(), server.Config{
 		Version: version,

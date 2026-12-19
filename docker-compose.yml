@@ -12,13 +12,21 @@ services:
         VERSION: ${APP_VERSION:-dev}
     restart: unless-stopped
     volumes:
-      - intent_data:/data
+      # The database, /data/app.db. Litestream on the host (rudnam-infra)
+      # replicates it.
+      - data:/data
+      # Where earlier releases kept it, as intent.db: on its first start the
+      # app copies it to /data/app.db (and leaves it, for a rollback). Remove
+      # this, and the volume, once every copy of the app has moved.
+      - intent_data:/old
     environment:
       PUBLIC_ORIGIN: https://${DOMAIN:-localhost}
       GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
       GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
       ALLOWED_EMAILS: ${ALLOWED_EMAILS:-}
       DEV_SIGNIN_EMAIL: ${DEV_SIGNIN_EMAIL:-}
+      MOVE_FROM: /old/intent.db
 
 volumes:
+  data:
   intent_data:
