@@ -96,12 +96,6 @@ export function Focusing({ focus: f, now, label, controls, onPause, onResume, on
     setPopout(handle);
   };
 
-  const returnToTab = () => {
-    if (popout && !popout.win.closed) popout.win.close();
-    setPopout(null);
-    window.focus();
-  };
-
   return (
     <main className={`focusing enter${awake ? '' : ' still'}`}>
       <div className="inner">
@@ -149,7 +143,6 @@ export function Focusing({ focus: f, now, label, controls, onPause, onResume, on
           onPause={onPause}
           onResume={onResume}
           onStop={onStop}
-          onReturn={returnToTab}
         />
       )}
     </main>

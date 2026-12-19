@@ -146,21 +146,22 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .hold span { position: relative; }
 
 /* Pop-out timer */
-#popout-root { height: 100%; }
-.popout { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px 18px 16px; background: var(--ground); }
-.phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+#popout-root { height: 100%; overflow: hidden; }
+.popout { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 6px; padding: clamp(10px, 5vw, 18px) clamp(12px, 6vw, 20px); background: var(--ground); cursor: pointer; user-select: none; overflow: hidden; }
+.phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; transition: gap .28s var(--settle); }
 .phead .label { color: var(--dim); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
-.phead .dim { flex: none; font-size: 12px; transition: opacity .45s ease; }
-.ptime { font-size: clamp(44px, min(26vw, 44vh), 160px); line-height: .97; font-weight: 500; letter-spacing: -0.055em; padding: 2px 0 6px; }
+.phead .dim { flex: none; font-size: 12px; overflow: hidden; white-space: nowrap; max-width: 120px; transition: opacity .28s ease, max-width .28s var(--settle); }
+.ptime { font-size: clamp(36px, min(33vw, calc(100vh - 102px)), 180px); line-height: .95; font-weight: 500; letter-spacing: -0.055em; padding: 2px 0 4px; }
+.popout.still .ptime { font-size: clamp(36px, min(33vw, calc(100vh - 54px)), 180px); }
 .popout .bar { background: var(--card); flex: none; }
-.pfoot-wrap { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .35s var(--settle), opacity .35s ease; }
+.pfoot-wrap { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .28s var(--settle), opacity .24s ease; }
 .pfoot-wrap > div { overflow: hidden; }
-.popout.still .phead .dim { opacity: 0; }
+.popout.still .phead { gap: 0; }
+.popout.still .phead .dim { opacity: 0; max-width: 0; }
 .popout.still .pfoot-wrap { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
-.pfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; }
+.pfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 8px; }
 .pfoot .buttons { gap: 8px; flex-wrap: nowrap; }
-.pfoot .buttons button { min-height: 32px; padding: 0 14px; font-size: 13px; }
-.pfoot .popbtn { min-height: 32px; min-width: 32px; justify-content: center; }
+.pfoot .buttons button { min-height: 32px; padding: 0 14px; font-size: 13px; white-space: nowrap; }
 
 /* Log */
 .log { padding-block: 40px; }
