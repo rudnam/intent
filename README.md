@@ -46,8 +46,10 @@ its reasons are in the spec: https://claude.ai/artifact/TvDMpFUrV5uryg44qwNa5W
 
 ## Web app and sync
 
-The server (`cmd/server`, `internal/`) is Go with SQLite (`/data/intent.db`,
-copied hourly to `/data/backup/intent.db`); the React app (`web/`) is built into
+The server (`cmd/server`, `internal/`) is Go with SQLite (`/data/app.db` on the
+`data` volume, copied hourly to `/data/backup/app.db`; in production Litestream
+on the host also streams it to S3). Releases before it kept `intent.db` in the
+`intent_data` volume, which the app copies across on its first start; the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
 length, Start, the routine, this morning and this week), a bare full-screen timer while a
 pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
