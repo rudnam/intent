@@ -129,3 +129,38 @@ func BackupEvery(ctx context.Context, d *sql.DB, dest string, interval time.Dura
 // Time is how timestamps are stored: UTC RFC 3339 with fixed nanoseconds,
 // so text order is time order.
 func Time(t time.Time) string { return t.UTC().Format("2006-01-02T15:04:05.000000000Z") }
+
+// Move copies the database at from to path, if path doesn't exist yet and
+// from does, and reports whether it did. Intent kept its database as
+// intent.db in a volume of its own; the host's backups (rudnam-infra) expect
+// every app's at /data/app.db in its "data" volume. The copy is VACUUM INTO,
+// so it holds everything in from's WAL too, and from is left as it was, so
+// the release before this one still finds it.
+func Move(ctx context.Context, from, path string) (bool, error) {
+	if _, err := os.Stat(path); !errors.Is(err, fs.ErrNotExist) {
+		return false, err
+	}
+	if _, err := os.Stat(from); err != nil {
+		if errors.Is(err, fs.ErrNotExist) {
+			return false, nil
+		}
+		return false, err
+	}
+	if err := os.MkdirAll(filepath.Dir(path), 0o755); err != nil {
+		return false, err
+	}
+	old, err := sql.Open("sqlite", "file:"+from+"?_pragma=busy_timeout(5000)")
+	if err != nil {
+		return false, err
+	}
+	defer old.Close()
+	tmp := path + ".tmp"
+	_ = os.Remove(tmp)
+	if _, err := old.ExecContext(ctx, "VACUUM INTO ?", tmp); err != nil {
+		return false, fmt.Errorf("copy %s: %w", from, err)
+	}
+	if err := os.Rename(tmp, path); err != nil {
+		return false, err
+	}
+	return true, nil
+}
