@@ -60,6 +60,7 @@ import java.time.ZonedDateTime
 class MainActivity : ComponentActivity() {
     private val app get() = application as IntentApp
     private val openToday = MutableStateFlow(0)
+    private val openTodayFlow = openToday.asStateFlow()
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         app.weather.refresh(force = true)
@@ -78,7 +79,7 @@ class MainActivity : ComponentActivity() {
             MorningTheme {
                 Main(
                     app = app,
-                    openToday = openToday.asStateFlow(),
+                    openToday = openTodayFlow,
                     onRequestLocation = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                 )
             }

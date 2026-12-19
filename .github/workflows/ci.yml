@@ -25,7 +25,8 @@ jobs:
     if: github.event_name != 'workflow_dispatch'
     runs-on: ubuntu-latest
     permissions:
-      contents: read
+      contents: write # PR artifact image upload grant
+      pull-requests: write # PR artifact publishing
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
@@ -42,6 +43,20 @@ jobs:
           name: screenshots
           path: app/build/outputs/roborazzi/
           retention-days: 7
+      - name: Publish screenshots as PR artifact
+        if: always() && !cancelled() && github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository
+        continue-on-error: true
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh extension install github/gh-pr-artifact --pin v0.5.1
+          python3 .github/scripts/publish-pr-screenshots.py \
+            --pr "${{ github.event.pull_request.number }}" \
+            --sha "${{ github.event.pull_request.head.sha }}" \
+            --name android-screenshots \
+            --title "Android screenshots" \
+            --mode android \
+            --root .
 
   server:
     if: github.event_name != 'workflow_dispatch'
