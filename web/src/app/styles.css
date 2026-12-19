@@ -131,16 +131,36 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 /* Focusing: the timer and nothing else. */
 .focusing { min-height: 100%; display: flex; align-items: center; justify-content: center; padding: 48px 24px; }
 .focusing .inner { width: 100%; max-width: 760px; display: flex; flex-direction: column; gap: 10px; }
+.fhead { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
 .focusing .label { font-size: 20px; font-weight: 500; color: var(--dim); }
+.popbtn { display: inline-flex; align-items: center; gap: 6px; background: none; border: 0; color: var(--dim); font-size: 14px; min-height: 44px; padding: 0; flex: none; transition: color .2s, opacity .6s ease; }
+.popbtn:hover { color: var(--ink); }
 .huge { font-size: clamp(120px, 22vw, 240px); line-height: .97; font-weight: 500; letter-spacing: -0.06em; padding: 8px 0 28px; }
 .focusing .bar { background: var(--card); }
 .foot { display: flex; justify-content: space-between; align-items: center; gap: 16px; flex-wrap: wrap; padding-top: 24px; min-height: 72px; transition: opacity .6s ease; }
-.focusing.still .foot { opacity: 0; }
+.focusing.still .foot, .focusing.still .popbtn { opacity: 0; }
 .focusing.still { cursor: none; }
 .hold { position: relative; overflow: hidden; }
 .hold i { position: absolute; inset: 0; background: rgba(255,148,115,.22); transform: scaleX(0); transform-origin: left; transition: transform .2s ease; }
 .hold.held i { transform: scaleX(1); transition: transform var(--hold) linear; }
 .hold span { position: relative; }
+
+/* Pop-out timer */
+#popout-root { height: 100%; }
+.popout { height: 100%; display: flex; flex-direction: column; justify-content: center; gap: 8px; padding: 14px 18px 16px; background: var(--ground); }
+.phead { display: flex; align-items: center; justify-content: space-between; gap: 10px; font-size: 13px; }
+.phead .label { color: var(--dim); font-weight: 500; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.phead .dim { flex: none; font-size: 12px; transition: opacity .45s ease; }
+.ptime { font-size: clamp(44px, min(26vw, 44vh), 160px); line-height: .97; font-weight: 500; letter-spacing: -0.055em; padding: 2px 0 6px; }
+.popout .bar { background: var(--card); flex: none; }
+.pfoot-wrap { display: grid; grid-template-rows: 1fr; opacity: 1; transition: grid-template-rows .35s var(--settle), opacity .35s ease; }
+.pfoot-wrap > div { overflow: hidden; }
+.popout.still .phead .dim { opacity: 0; }
+.popout.still .pfoot-wrap { grid-template-rows: 0fr; opacity: 0; pointer-events: none; }
+.pfoot { display: flex; align-items: center; justify-content: space-between; gap: 8px; padding-top: 6px; }
+.pfoot .buttons { gap: 8px; flex-wrap: nowrap; }
+.pfoot .buttons button { min-height: 32px; padding: 0 14px; font-size: 13px; }
+.pfoot .popbtn { min-height: 32px; min-width: 32px; justify-content: center; }
 
 /* Log */
 .log { padding-block: 40px; }

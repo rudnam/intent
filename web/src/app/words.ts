@@ -52,6 +52,8 @@ const en = {
   ends: (t: string) => `Ends ${t}`,
   holdToStop: 'Hold to stop',
   onYourPhone: 'On your phone',
+  popOut: 'Pop out',
+  returnToTab: 'Return to tab',
   pomodoroTip: (n: number, from: string, to: string) => `Pomodoro ${n} · ${from}–${to}`,
 
   logEmpty: 'Each morning gets one row here, starting with your first pomodoro, tick or alarm.',
@@ -135,6 +137,8 @@ const ja: Words = {
   ends: (t) => `${t} 終了`,
   holdToStop: '長押しで停止',
   onYourPhone: 'スマホで実行中',
+  popOut: 'ポップアウト',
+  returnToTab: 'タブに戻す',
   pomodoroTip: (n, from, to) => `ポモドーロ ${n} · ${from}–${to}`,
 
   logEmpty: '最初のポモドーロ、チェック、アラームから、朝ごとに一行ずつ記録されます。',
