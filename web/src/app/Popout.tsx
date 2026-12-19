@@ -28,8 +28,8 @@ export async function openPopout(): Promise<PopoutHandle | null> {
   let win: Window | null = null;
   try {
     win = pip
-      ? await pip.requestWindow({ width: 256, height: 148 })
-      : window.open('', 'intent-timer', 'popup,width=256,height=148');
+      ? await pip.requestWindow({ width: 256, height: 152 })
+      : window.open('', 'intent-timer', 'popup,width=256,height=152');
   } catch {
     return null;
   }
@@ -83,6 +83,8 @@ type Props = {
   onStop: () => void;
 };
 
+const MIN_TIME_H = 40;
+
 /** Compact floating timer rendered into the pop-out window via a React portal. */
 export function Popout({ win, container, focus: f, now, label, controls, onPause, onResume, onStop }: Props) {
   const left = remaining(f, now);
@@ -92,17 +94,19 @@ export function Popout({ win, container, focus: f, now, label, controls, onPause
   const [open, setOpen] = useState(false);
   const mainRef = useRef<HTMLElement>(null);
   const footRef = useRef<HTMLDivElement>(null);
-  const grownBy = useRef<{ dx: number; dy: number } | null>(null);
+  const savedSize = useRef<{ w: number; h: number } | null>(null);
 
   const restoreSize = useCallback(() => {
-    const g = grownBy.current;
-    if (!g) return;
-    grownBy.current = null;
-    if (win.closed) return;
+    const saved = savedSize.current;
+    if (!saved || win.closed) return;
+    // Document PiP requires transient user activation to resize; keep savedSize if inactive.
+    const ua = (win.navigator as Navigator & { userActivation?: { isActive: boolean } }).userActivation;
+    if (ua && !ua.isActive) return;
+    savedSize.current = null;
     try {
-      win.resizeBy(-g.dx, -g.dy);
+      win.resizeTo(saved.w, saved.h);
     } catch {
-      // Ignore browsers that restrict resizeBy.
+      // Ignore browsers that restrict resizeTo.
     }
   }, [win]);
 
@@ -115,18 +119,17 @@ export function Popout({ win, container, focus: f, now, label, controls, onPause
     const padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0);
     const gap = parseFloat(cs.rowGap) || 6;
     const head = main.querySelector<HTMLElement>('.phead');
-    const time = main.querySelector<HTMLElement>('.ptime');
     const bar = main.querySelector<HTMLElement>('.bar');
     const neededW = Math.ceil(foot.scrollWidth + padX + 4);
-    const neededH = Math.ceil(padY + (head?.offsetHeight ?? 18) + (time?.offsetHeight ?? 40) + (bar?.offsetHeight ?? 4) + foot.offsetHeight + gap * 3 + 6);
+    const neededH = Math.ceil(padY + (head?.offsetHeight ?? 18) + MIN_TIME_H + (bar?.offsetHeight ?? 4) + foot.offsetHeight + gap * 3 + 6);
     const dx = Math.max(0, neededW - win.innerWidth);
     const dy = Math.max(0, neededH - win.innerHeight);
     if (dx > 0 || dy > 0) {
+      if (!savedSize.current) savedSize.current = { w: win.outerWidth, h: win.outerHeight };
       try {
-        win.resizeBy(dx, dy);
-        grownBy.current = { dx, dy };
+        win.resizeTo(win.outerWidth + dx, win.outerHeight + dy);
       } catch {
-        // Ignore browsers that restrict resizeBy.
+        // Ignore browsers that restrict resizeTo.
       }
     }
   }, [win]);
