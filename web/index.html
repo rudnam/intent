@@ -15,17 +15,30 @@
 </head>
 <body>
   <section class="hero">
-    <svg class="stars" aria-hidden="true">
-      <circle cx="8%" cy="14%" r="1.2"/><circle cx="17%" cy="31%" r="1"/><circle cx="26%" cy="9%" r="1.4"/>
-      <circle cx="39%" cy="22%" r="0.9"/><circle cx="58%" cy="12%" r="1.2"/><circle cx="67%" cy="34%" r="1"/>
-      <circle cx="74%" cy="7%" r="1.5"/><circle cx="86%" cy="24%" r="1"/><circle cx="93%" cy="11%" r="1.2"/>
-      <circle cx="48%" cy="40%" r="0.8"/><circle cx="33%" cy="44%" r="0.7"/><circle cx="80%" cy="46%" r="0.8"/>
-    </svg>
-    <div class="glow" aria-hidden="true"></div>
+    <div class="sky-drift" aria-hidden="true">
+      <svg class="stars">
+        <circle cx="5%" cy="11%" r="1.1" opacity=".8"/><circle cx="11%" cy="27%" r="0.8" opacity=".55"/>
+        <circle class="twinkle" cx="16%" cy="17%" r="1.3" opacity=".85"/><circle cx="22%" cy="8%" r="1" opacity=".7"/>
+        <circle cx="26%" cy="35%" r="0.9" opacity=".5"/><circle cx="31%" cy="19%" r="1.2" opacity=".75"/>
+        <circle class="twinkle" cx="37%" cy="7%" r="0.9" opacity=".6"/><circle cx="42%" cy="26%" r="1.1" opacity=".65"/>
+        <circle cx="48%" cy="14%" r="0.8" opacity=".55"/><circle cx="54%" cy="38%" r="0.8" opacity=".4"/>
+        <circle class="twinkle" cx="59%" cy="9%" r="1.3" opacity=".9"/><circle cx="64%" cy="24%" r="1" opacity=".65"/>
+        <circle cx="69%" cy="16%" r="0.9" opacity=".6"/><circle class="twinkle" cx="74%" cy="7%" r="1.5" opacity=".95"/>
+        <circle cx="79%" cy="31%" r="1" opacity=".55"/><circle cx="84%" cy="13%" r="1.1" opacity=".75"/>
+        <circle class="twinkle" cx="89%" cy="23%" r="0.9" opacity=".6"/><circle cx="94%" cy="10%" r="1.2" opacity=".85"/>
+        <circle cx="9%" cy="42%" r="0.7" opacity=".4"/><circle cx="29%" cy="45%" r="0.7" opacity=".35"/>
+        <circle cx="46%" cy="41%" r="0.8" opacity=".4"/><circle cx="67%" cy="39%" r="0.9" opacity=".45"/>
+        <circle cx="81%" cy="44%" r="0.8" opacity=".4"/><circle cx="91%" cy="37%" r="0.7" opacity=".45"/>
+      </svg>
+      <div class="glow"></div>
+    </div>
     <div class="sun" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
     <header class="bar">
       <span class="mark">Intent</span>
-      <a href="/app/">Sign in</a>
+      <nav class="bar-nav" aria-label="Primary">
+        <a class="lang" href="/ja/" lang="ja">日本語</a>
+        <a class="signin" href="/app/">Sign in</a>
+      </nav>
     </header>
     <div class="lead">
       <h1>Intent</h1>
@@ -37,19 +50,128 @@
     </div>
   </section>
 
-  <section class="steps">
-    <div><span class="t">5:00</span><h2>Alarm</h2><p>A time for each weekday. No snooze. It opens as a ten-second sunrise.</p></div>
-    <div><span class="t routine">5:04</span><h2>Routine</h2><p>A short checklist of your own, like stretch and shower. Tick it off on your phone, the web or a home-screen widget.</p></div>
-    <div><span class="t focus">6:12</span><h2>Focus</h2><p>Pomodoros on whatever you've chosen to focus on, from your phone or your laptop.</p></div>
-  </section>
+  <main>
+    <section class="stage" aria-label="How Intent works">
+      <div class="stage-nav" role="tablist" aria-orientation="vertical">
+        <button type="button" class="stage-tab" role="tab" id="tab-alarm" aria-controls="scene-alarm" aria-selected="true" data-stage="alarm">
+          <span class="t">5:00</span>
+          <span class="tab-title">Alarm</span>
+          <span class="tab-copy">A time for each weekday. No snooze. It opens as a ten-second sunrise.</span>
+        </button>
+        <button type="button" class="stage-tab" role="tab" id="tab-routine" aria-controls="scene-routine" aria-selected="false" data-stage="routine">
+          <span class="t routine">5:04</span>
+          <span class="tab-title">Routine</span>
+          <span class="tab-copy">A short checklist of your own, like stretch and shower. Tick it off on your phone, the web or a home-screen widget.</span>
+        </button>
+        <button type="button" class="stage-tab" role="tab" id="tab-focus" aria-controls="scene-focus" aria-selected="false" data-stage="focus">
+          <span class="t focus">6:12</span>
+          <span class="tab-title">Focus</span>
+          <span class="tab-copy">Pomodoros on whatever you've chosen to focus on, from your phone or your laptop.</span>
+        </button>
+      </div>
 
-  <section class="log">
-    <div class="panel">
-      <h2>The log</h2>
-      <div class="axis"><span></span><div><span>5:00</span><span>6:00</span><span>7:00</span><span>7:30</span></div></div>
-      <div id="rows"></div>
-    </div>
-  </section>
+      <div class="stage-frame">
+        <div class="scene scene-alarm is-active" id="scene-alarm" role="tabpanel" aria-labelledby="tab-alarm">
+          <svg class="mini-stars" aria-hidden="true">
+            <circle cx="12%" cy="18%" r="1" opacity=".7"/><circle cx="28%" cy="12%" r="1.2" opacity=".8"/>
+            <circle cx="46%" cy="22%" r="0.9" opacity=".55"/><circle cx="66%" cy="14%" r="1.1" opacity=".75"/>
+            <circle cx="82%" cy="24%" r="1" opacity=".65"/><circle cx="91%" cy="12%" r="0.8" opacity=".5"/>
+          </svg>
+          <div class="mini-glow" aria-hidden="true"></div>
+          <div class="mini-sun" aria-hidden="true"><i></i><i></i><b></b></div>
+          <div class="scene-body">
+            <div class="scene-clock">5:00</div>
+            <div class="scene-note">No snooze</div>
+            <button type="button" class="alarm-stop" id="demo-alarm-replay">Stop</button>
+          </div>
+        </div>
+
+        <div class="scene scene-routine" id="scene-routine" role="tabpanel" aria-labelledby="tab-routine" hidden>
+          <div class="rhead">
+            <span class="rtitle">Routine</span>
+            <span class="done-badge" id="demo-routine-badge" hidden>Done</span>
+          </div>
+          <div class="rlist" role="group" aria-label="Routine checklist preview">
+            <button type="button" class="ritem on" aria-pressed="true">
+              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="8.5"/>
+                <circle class="fill" cx="10" cy="10" r="8.5"/>
+                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+              </svg>
+              <span class="name">Stretch</span>
+            </button>
+            <button type="button" class="ritem" aria-pressed="false">
+              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="8.5"/>
+                <circle class="fill" cx="10" cy="10" r="8.5"/>
+                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+              </svg>
+              <span class="name">Shower</span>
+            </button>
+            <button type="button" class="ritem" aria-pressed="false">
+              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="8.5"/>
+                <circle class="fill" cx="10" cy="10" r="8.5"/>
+                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+              </svg>
+              <span class="name">Make coffee</span>
+            </button>
+            <button type="button" class="ritem" aria-pressed="false">
+              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="8.5"/>
+                <circle class="fill" cx="10" cy="10" r="8.5"/>
+                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+              </svg>
+              <span class="name">Review today</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="scene scene-focus" id="scene-focus" role="tabpanel" aria-labelledby="tab-focus" hidden>
+          <div class="focus-head">
+            <div class="focus-anchor">
+              <button type="button" class="focus-chip" id="demo-focus-chip" aria-expanded="false" aria-controls="demo-focus-picker">
+                <span id="demo-focus-label">Writing</span>
+                <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
+                  <path d="M3.5 5.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
+                </svg>
+              </button>
+              <div class="picker" id="demo-focus-picker" role="dialog" aria-label="Focus on" hidden>
+                <label>
+                  <span class="picker-label">Focus on</span>
+                  <input id="demo-focus-input" type="text" value="Writing" maxlength="60" placeholder="e.g. Writing">
+                </label>
+                <div class="chips" role="group" aria-label="Recent categories">
+                  <button type="button" class="on">Writing</button>
+                  <button type="button">Reading</button>
+                  <button type="button">Design</button>
+                  <button type="button">Deep work</button>
+                </div>
+                <div class="seg" role="group" aria-label="Length">
+                  <button type="button" data-minutes="25" aria-pressed="true">25 min</button>
+                  <button type="button" data-minutes="50" aria-pressed="false">50 min</button>
+                </div>
+              </div>
+            </div>
+          </div>
+          <div class="scene-clock" id="demo-focus-time">25:00</div>
+          <div class="focus-bar" aria-hidden="true"><i id="demo-focus-bar"></i></div>
+          <div class="focus-actions">
+            <button type="button" class="focus-primary" id="demo-focus-btn">Start</button>
+            <button type="button" class="focus-reset" id="demo-focus-reset" hidden>Reset</button>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <section class="log">
+      <div class="panel">
+        <h2>The log</h2>
+        <div class="axis"><span></span><div><span>5:00</span><span>6:00</span><span>7:00</span><span>7:30</span></div></div>
+        <div id="rows"></div>
+      </div>
+    </section>
+  </main>
 
   <footer><span class="mark">Intent</span><span>rudnam.com</span></footer>
   <script type="module" src="/src/landing/landing.ts"></script>

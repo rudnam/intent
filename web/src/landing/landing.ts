@@ -1,36 +1,253 @@
-// The log on the landing page: a few made-up mornings drawn as timelines,
-// the same way the app's log draws them. Minutes after midnight, 5:00–7:30.
-const pom = (a: number): [number, number, string] => [a, a + 25, 'pom'];
+// Landing page interactions: minimalist 3-step stage and the log timeline.
+const pom = (a: number): [number, number] => [a, a + 25];
 const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 
-// Day names follow the page's language (ja/index.html is lang="ja").
+// Day names and labels follow the page's language (ja/index.html is lang="ja").
 const ja = document.documentElement.lang === 'ja';
-const day = (en: string, jp: string) => (ja ? jp : en);
-const rows: [string, [number, number, string][]][] = [
-  [day('We 16', '16(水)'), [pom(332), pom(362), pom(392)]],
-  [day('Tu 15', '15(火)'), [pom(320), pom(350), pom(380), pom(410)]],
-  [day('Mo 14', '14(月)'), [pom(330), pom(360)]],
-  [day('Su 13', '13(日)'), []],
-  [day('Sa 12', '12(土)'), [pom(400)]],
+const text = (en: string, jp: string) => (ja ? jp : en);
+
+// 1. Minimalist stage tabs + keyboard navigation
+const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.stage-tab'));
+const scenes = Array.from(document.querySelectorAll<HTMLElement>('.scene'));
+const alarmScene = document.getElementById('scene-alarm');
+const focusChip = document.getElementById('demo-focus-chip') as HTMLButtonElement | null;
+const focusPicker = document.getElementById('demo-focus-picker');
+
+const closePicker = () => {
+  if (!focusChip || !focusPicker || focusPicker.hidden) return;
+  focusPicker.hidden = true;
+  focusChip.setAttribute('aria-expanded', 'false');
+};
+
+const replayAlarm = () => {
+  if (!alarmScene) return;
+  alarmScene.classList.add('replaying');
+  void alarmScene.offsetWidth;
+  alarmScene.classList.remove('replaying');
+};
+
+const activateTab = (tab: HTMLButtonElement) => {
+  const targetId = tab.getAttribute('aria-controls');
+  for (const t of tabs) {
+    t.setAttribute('aria-selected', String(t === tab));
+  }
+  for (const s of scenes) {
+    const active = s.id === targetId;
+    s.hidden = !active;
+    s.classList.toggle('is-active', active);
+  }
+  if (targetId !== 'scene-focus') closePicker();
+  if (targetId === 'scene-alarm') replayAlarm();
+};
+
+for (const [index, tab] of tabs.entries()) {
+  tab.addEventListener('click', () => activateTab(tab));
+  tab.addEventListener('keydown', (e) => {
+    let next = -1;
+    if (e.key === 'ArrowDown' || e.key === 'ArrowRight') next = (index + 1) % tabs.length;
+    else if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') next = (index - 1 + tabs.length) % tabs.length;
+    else if (e.key === 'Home') next = 0;
+    else if (e.key === 'End') next = tabs.length - 1;
+    if (next >= 0) {
+      e.preventDefault();
+      tabs[next].focus();
+      activateTab(tabs[next]);
+    }
+  });
+}
+
+// 2. Alarm scene replay
+const alarmReplayBtn = document.getElementById('demo-alarm-replay');
+if (alarmReplayBtn) {
+  alarmReplayBtn.addEventListener('click', replayAlarm);
+}
+
+// 3. Routine scene checklist
+const routineScene = document.getElementById('scene-routine');
+const routineBadge = document.getElementById('demo-routine-badge');
+if (routineScene) {
+  const items = Array.from(routineScene.querySelectorAll<HTMLButtonElement>('.ritem'));
+  const syncBadge = () => {
+    if (!routineBadge) return;
+    const allDone = items.length > 0 && items.every((item) => item.classList.contains('on'));
+    routineBadge.hidden = !allDone;
+  };
+  for (const item of items) {
+    item.addEventListener('click', () => {
+      const on = item.classList.toggle('on');
+      item.setAttribute('aria-pressed', String(on));
+      syncBadge();
+    });
+  }
+  syncBadge();
+}
+
+// 4. Focus scene timer + category/length picker
+const focusBtn = document.getElementById('demo-focus-btn') as HTMLButtonElement | null;
+const focusResetBtn = document.getElementById('demo-focus-reset') as HTMLButtonElement | null;
+const focusTime = document.getElementById('demo-focus-time');
+const focusBar = document.getElementById('demo-focus-bar');
+const focusLabel = document.getElementById('demo-focus-label');
+const focusInput = document.getElementById('demo-focus-input') as HTMLInputElement | null;
+const focusAnchor = document.querySelector<HTMLElement>('.focus-anchor');
+
+if (focusBtn && focusResetBtn && focusTime && focusBar) {
+  let total = 25 * 60;
+  let remaining = total;
+  let timer: number | undefined;
+
+  const renderFocus = () => {
+    const mins = Math.floor(remaining / 60);
+    const secs = remaining % 60;
+    focusTime.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
+    focusBar.style.transform = `scaleX(${(total - remaining) / total})`;
+    focusResetBtn.hidden = remaining === total;
+  };
+
+  const stopTimer = () => {
+    if (timer !== undefined) {
+      window.clearInterval(timer);
+      timer = undefined;
+    }
+    focusBtn.textContent = text('Start', '開始');
+  };
+
+  focusBtn.addEventListener('click', () => {
+    if (timer !== undefined) {
+      stopTimer();
+      return;
+    }
+    if (remaining === 0) remaining = total;
+    focusBtn.textContent = text('Pause', '一時停止');
+    timer = window.setInterval(() => {
+      remaining = Math.max(0, remaining - 1);
+      renderFocus();
+      if (remaining === 0) stopTimer();
+    }, 1000);
+  });
+
+  focusResetBtn.addEventListener('click', () => {
+    stopTimer();
+    remaining = total;
+    renderFocus();
+  });
+
+  if (focusChip && focusPicker && focusLabel && focusInput && focusAnchor) {
+    const chipButtons = Array.from(focusPicker.querySelectorAll<HTMLButtonElement>('.chips button'));
+    const lengthButtons = Array.from(focusPicker.querySelectorAll<HTMLButtonElement>('.seg button[data-minutes]'));
+
+    const applyLabel = (raw: string) => {
+      const next = raw.trim() || focusLabel.textContent || text('Writing', '執筆');
+      focusLabel.textContent = next;
+      focusInput.value = next;
+      for (const c of chipButtons) {
+        c.classList.toggle('on', c.textContent === next);
+      }
+    };
+
+    const openPicker = () => {
+      focusPicker.hidden = false;
+      focusChip.setAttribute('aria-expanded', 'true');
+      focusInput.focus();
+      focusInput.select();
+    };
+
+    focusChip.addEventListener('click', () => {
+      if (focusPicker.hidden) openPicker();
+      else {
+        applyLabel(focusInput.value);
+        closePicker();
+      }
+    });
+
+    focusInput.addEventListener('keydown', (e) => {
+      if (e.key === 'Enter') {
+        e.preventDefault();
+        applyLabel(focusInput.value);
+        closePicker();
+      }
+    });
+
+    for (const c of chipButtons) {
+      c.addEventListener('click', () => {
+        applyLabel(c.textContent ?? '');
+        closePicker();
+      });
+    }
+
+    for (const segBtn of lengthButtons) {
+      segBtn.addEventListener('click', () => {
+        const mins = Number(segBtn.dataset.minutes);
+        if (!Number.isFinite(mins) || mins <= 0) return;
+        for (const b of lengthButtons) {
+          b.setAttribute('aria-pressed', String(b === segBtn));
+        }
+        stopTimer();
+        total = mins * 60;
+        remaining = total;
+        renderFocus();
+      });
+    }
+
+    document.addEventListener('mousedown', (e) => {
+      if (!focusPicker.hidden && !focusAnchor.contains(e.target as Node)) {
+        applyLabel(focusInput.value);
+        closePicker();
+      }
+    });
+
+    document.addEventListener('keydown', (e) => {
+      if (e.key === 'Escape' && !focusPicker.hidden) {
+        closePicker();
+        focusChip.focus();
+      }
+    });
+  }
+
+  renderFocus();
+}
+
+// 5. The log timeline: made-up mornings drawn the same way the app's log draws them (5:00–7:30).
+const rows: [string, [number, number][]][] = [
+  [text('We 16', '16(水)'), [pom(332), pom(362), pom(392)]],
+  [text('Tu 15', '15(火)'), [pom(320), pom(350), pom(380), pom(410)]],
+  [text('Mo 14', '14(月)'), [pom(330), pom(360)]],
+  [text('Su 13', '13(日)'), []],
+  [text('Sa 12', '12(土)'), [pom(400)]],
 ];
 
-const el = document.getElementById('rows')!;
-for (const [name, bars] of rows) {
-  const row = document.createElement('div');
-  row.className = 'row';
-  const label = document.createElement('span');
-  label.textContent = name;
-  const track = document.createElement('div');
-  track.className = 'track';
-  let n = 0;
-  for (const [from, to, kind] of bars) {
-    const b = document.createElement('i');
-    b.className = kind;
-    b.dataset.tip = `Pomodoro ${++n} · ${clock(from)}–${clock(to)}`;
-    b.style.left = `${((from - 300) / 150) * 100}%`;
-    b.style.width = `${((to - from) / 150) * 100}%`;
-    track.append(b);
+const el = document.getElementById('rows');
+if (el) {
+  for (const [name, bars] of rows) {
+    const row = document.createElement('div');
+    row.className = 'row';
+    const label = document.createElement('span');
+    label.textContent = name;
+    const track = document.createElement('div');
+    track.className = 'track';
+
+    if (bars.length === 0) {
+      const dash = document.createElement('span');
+      dash.className = 'empty-dash';
+      dash.textContent = '—';
+      dash.setAttribute('aria-label', text('No pomodoros', 'ポモドーロなし'));
+      track.append(dash);
+    } else {
+      let n = 0;
+      for (const [from, to] of bars) {
+        const b = document.createElement('button');
+        b.type = 'button';
+        b.className = 'pom';
+        const tip = `${text('Pomodoro', 'ポモドーロ')} ${++n} · ${clock(from)}–${clock(to)}`;
+        b.dataset.tip = tip;
+        b.setAttribute('aria-label', tip);
+        b.style.left = `${((from - 300) / 150) * 100}%`;
+        b.style.width = `${((to - from) / 150) * 100}%`;
+        track.append(b);
+      }
+    }
+
+    row.append(label, track);
+    el.append(row);
   }
-  row.append(label, track);
-  el.append(row);
 }
