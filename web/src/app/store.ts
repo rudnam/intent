@@ -166,7 +166,12 @@ export function useStore() {
   const setSettings = useCallback(
     (change: Partial<Settings>) => {
       setData((d) => {
-        const s = { ...d.settings, ...change, timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone, updatedAt: Date.now() };
+        const s = {
+          ...d.settings,
+          ...change,
+          timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
+          updatedAt: Math.max(Date.now(), d.settings.updatedAt + 1),
+        };
         send({ kind: 'settings', body: s });
         return { ...d, settings: s };
       });

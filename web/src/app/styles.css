@@ -69,6 +69,10 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
    Done, the list folds away under its heading. */
 .rhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 4px; }
 .rhead h2 { margin: 0; }
+.rhead-actions { display: flex; align-items: center; gap: 10px; }
+.rbtn { background: none; border: 0; padding: 2px 0; font-size: 13px; font-weight: 500; color: var(--dim); transition: color .18s; }
+.rbtn:hover { color: var(--ink); }
+.rbtn.accent { color: var(--accent); }
 .tag { min-height: 26px; padding: 0 10px; border-radius: 999px; background: none; border: 1px solid rgba(156,201,180,.35); color: var(--done); font-size: 12px; font-weight: 500; transition: border-color .2s; }
 .tag:hover { border-color: var(--done); }
 .rbody { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .32s var(--settle), opacity .26s; }
@@ -76,6 +80,21 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .folded .rbody { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .16s ease-in, opacity .12s; }
 .ritem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font-size: 15px; }
 .ritem:last-child { border-bottom: 0; }
+.erow { display: flex; align-items: center; gap: 6px; min-height: 44px; border-bottom: 1px solid var(--line); background: var(--ground); transition: background-color .15s; }
+.erow.dragging { background: var(--card); border-radius: 10px; border-bottom-color: transparent; box-shadow: 0 8px 24px rgba(0,0,0,.45); position: relative; z-index: 5; }
+.grip { flex: none; width: 28px; height: 36px; display: flex; align-items: center; justify-content: center; background: none; border: 0; padding: 0; margin-left: -6px; color: var(--faint); cursor: grab; touch-action: none; border-radius: 6px; }
+.grip:hover { color: var(--dim); }
+.grip:active { cursor: grabbing; color: var(--ink); }
+.einput { flex: 1; min-width: 0; height: 36px; background: transparent; border: 0; border-radius: 8px; padding: 0 6px; font-size: 15px; color: var(--ink); outline: none; transition: background-color .15s; }
+.einput:hover { background: rgba(255,255,255,.03); }
+.einput:focus { background: var(--card); box-shadow: inset 0 0 0 1px var(--edge); }
+.einput::placeholder { color: var(--faint); }
+.rmbtn { flex: none; width: 32px; height: 32px; display: flex; align-items: center; justify-content: center; background: none; border: 0; border-radius: 8px; color: var(--faint); transition: color .15s, background-color .15s; }
+.rmbtn:hover { color: var(--ink); background: var(--card); }
+.addrow { display: flex; align-items: center; gap: 6px; min-height: 44px; padding-top: 2px; }
+.addrow .plus { flex: none; width: 28px; height: 36px; display: flex; align-items: center; justify-content: center; margin-left: -6px; color: var(--dim); }
+.addbtn { flex: none; height: 30px; padding: 0 10px; border-radius: 999px; border: 1px solid var(--edge); background: var(--card-high); color: var(--ink); font-size: 12px; font-weight: 500; transition: border-color .15s; }
+.addbtn:hover { border-color: var(--dim); }
 .check { flex: none; overflow: visible; }
 .check .ring { fill: none; stroke: var(--edge); stroke-width: 1.5; transition: stroke .24s; }
 .check .fill { fill: var(--done); transform-origin: 10px 10px; transform: scale(0); transition: transform .14s ease-in; }

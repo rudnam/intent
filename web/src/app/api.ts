@@ -25,7 +25,7 @@ export type Morning = {
 
 export type Tick = { done: boolean; at: number };
 
-/** An item of the morning routine, set up on the phone. */
+/** An item of the morning routine. */
 export type RoutineItem = { id: string; name: string };
 
 /** Whether every item of the routine is ticked (never, when there are none). */
