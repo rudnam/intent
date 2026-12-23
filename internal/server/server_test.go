@@ -225,6 +225,57 @@ func TestMCPConnectAndTools(t *testing.T) {
 	if m := al.Alarm.Alarms[0]; m == nil || *m != 450 {
 		t.Errorf("Sunday after set_alarm = %v", m)
 	}
+
+	// Stopping and deleting pomodoros. 1765845120000 is 09:32 in Tokyo.
+	tool := func(name, args string) string {
+		b, _ := json.Marshal(rpc(`{"jsonrpc":"2.0","id":9,"method":"tools/call","params":{"name":"` + name + `","arguments":` + args + `}}`))
+		return string(b)
+	}
+	type state struct {
+		Mornings []struct {
+			Pomodoros []struct{ Start, End int64 }
+			Deleted   []int64
+		}
+		Focus struct {
+			Phase   string
+			Stopped int64
+		}
+	}
+	now := func() (s state) { call(t, c, srv, "GET", "/api/sync?after=0", "", &s); return }
+	if got := tool("stop_pomodoro", `{}`); !strings.Contains(got, "no pomodoro is running") {
+		t.Errorf("stop_pomodoro with none running: %s", got)
+	}
+	const second = "1765846920000" // 10:02
+	run := func(phase, started, updated string) {
+		call(t, c, srv, "PUT", "/api/focus", `{"phase":"`+phase+`","startedAt":`+started+`,"endsAt":1765848420000,"number":2,"length":1500000,"device":"web","run":1765845120000,"updatedAt":`+updated+`}`, nil)
+	}
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"pomodoros":[{"start":`+second+`}]}`, nil)
+	run("focus", second, "20")
+	if got := tool("delete_pomodoros", `{"day":"2026-12-16","starts":["09:32","11:11"]}`); !strings.Contains(got, "they started at 09:32, 10:02") {
+		t.Errorf("delete_pomodoros with an unknown time: %s", got)
+	}
+	if s := now(); len(s.Mornings[0].Pomodoros) != 2 || s.Focus.Phase != "focus" {
+		t.Errorf("a refused delete changed something: %+v", s)
+	}
+	if got := tool("delete_pomodoros", `{"day":"2026-12-16","starts":["10:02"]}`); !strings.Contains(got, `\"finished_pomodoros\":1`) {
+		t.Errorf("delete_pomodoros: %s", got)
+	}
+	// The tab moves on before it hears: neither the timer nor the pomodoro comes back.
+	run("break", "1765848420000", "30")
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"pomodoros":[{"start":`+second+`,"end":1765848420000,"done":true}]}`, nil)
+	if s := now(); len(s.Mornings[0].Pomodoros) != 1 || s.Focus.Phase != "idle" || s.Focus.Stopped != 1765845120000 {
+		t.Errorf("after deleting the running pomodoro: %+v", s)
+	}
+	// A new run starts, and stopping it keeps its pomodoro, ended.
+	const third = "1765850400000"
+	call(t, c, srv, "PUT", "/api/mornings/2025-12-16", `{"pomodoros":[{"start":`+third+`}]}`, nil)
+	call(t, c, srv, "PUT", "/api/focus", `{"phase":"focus","startedAt":`+third+`,"endsAt":1765851900000,"number":1,"length":1500000,"device":"web","run":`+third+`,"updatedAt":40}`, nil)
+	if got := tool("stop_pomodoro", `{}`); !strings.Contains(got, `\"stopped\":\"focus\"`) {
+		t.Errorf("stop_pomodoro: %s", got)
+	}
+	if s := now(); s.Focus.Phase != "idle" || len(s.Mornings) != 2 || len(s.Mornings[0].Pomodoros) != 1 || s.Mornings[0].Pomodoros[0].End != 1765851900000 {
+		t.Errorf("after stop_pomodoro: %+v", s)
+	}
 }
 
 // Settings from a device that doesn't know the routine keep it; an empty

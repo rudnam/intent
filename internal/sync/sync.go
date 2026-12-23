@@ -6,14 +6,17 @@
 // Writes merge rather than overwrite, so two devices that were offline can't
 // undo each other:
 //
-//   - A morning's pomodoros are a set keyed by start time; neither device
-//     ever deletes one, and a finished one beats an unfinished copy.
+//   - A morning's pomodoros are a set keyed by start time, and a finished one
+//     beats an unfinished copy. A deleted one leaves its start time behind
+//     (Morning.Deleted), so a device that still has it can't bring it back.
 //   - A morning's routine ticks are kept per item, each stamped with when it
 //     was ticked or unticked; the later change wins.
 //   - The time the alarm rang and the label are set once and then kept.
 //   - Settings, the week's alarm (alarm.go) and the running pomodoro are
 //     each one value with updatedAt; the later one wins. Settings from a
 //     device that doesn't know the routine keep the routine the server has.
+//   - A pomodoro stopped from elsewhere (stop.go) stays stopped, even if the
+//     device running it moves on to the next phase before it hears.
 package sync
 
 import (
@@ -53,6 +56,8 @@ type Morning struct {
 	DismissedAt *int64     `json:"dismissedAt,omitempty"`
 	Label       *string    `json:"label,omitempty"`
 	Pomodoros   []Pomodoro `json:"pomodoros"`
+	// Deleted is the start times of the pomodoros deleted from this day.
+	Deleted []int64 `json:"deleted,omitempty"`
 	// Routine is the day's ticks, by routine item id.
 	Routine map[string]Tick `json:"routine,omitempty"`
 }
@@ -91,8 +96,13 @@ type Focus struct {
 	Length    int64  `json:"length"`
 	Label     string `json:"label,omitempty"`
 	// Device is "phone" or "web": the one that runs the timer.
-	Device    string `json:"device"`
-	UpdatedAt int64  `json:"updatedAt"`
+	Device string `json:"device"`
+	// Run is when the session's first pomodoro started, the same until Stop.
+	// Zero from a device that doesn't know it.
+	Run int64 `json:"run,omitempty"`
+	// Stopped is the last Run stopped from elsewhere; the server keeps it.
+	Stopped   int64 `json:"stopped,omitempty"`
+	UpdatedAt int64 `json:"updatedAt"`
 }
 
 // Merge combines what the server has with what a device sends.
@@ -118,9 +128,15 @@ func Merge(have, in Morning) Morning {
 	if out.Label == nil || *out.Label == "" {
 		out.Label = in.Label
 	}
+	out.Deleted = slices.Concat(have.Deleted, in.Deleted)
+	slices.Sort(out.Deleted)
+	out.Deleted = slices.Compact(out.Deleted)
 	byStart := map[int64]Pomodoro{}
 	for _, list := range [][]Pomodoro{have.Pomodoros, in.Pomodoros} {
 		for _, p := range list {
+			if _, gone := slices.BinarySearch(out.Deleted, p.Start); gone {
+				continue
+			}
 			q, ok := byStart[p.Start]
 			if !ok || better(p, q) {
 				byStart[p.Start] = p
@@ -163,6 +179,7 @@ func bump(ctx context.Context, tx *sql.Tx, userID int64) (int64, error) {
 }
 
 // PutMorning merges m into the stored morning of its day and returns it.
+// Deleting the pomodoro that is running stops the timer too.
 func (s *Store) PutMorning(ctx context.Context, userID int64, m Morning) (Morning, error) {
 	tx, err := s.db.BeginTx(ctx, nil)
 	if err != nil {
@@ -192,6 +209,13 @@ func (s *Store) PutMorning(ctx context.Context, userID int64, m Morning) (Mornin
 		userID, m.Day, string(data), rev)
 	if err != nil {
 		return Morning{}, err
+	}
+	if len(m.Deleted) > 0 {
+		if _, _, err := stopFocus(ctx, tx, userID, func(f Focus) bool {
+			return f.Phase == "focus" && slices.Contains(m.Deleted, f.StartedAt)
+		}); err != nil {
+			return Morning{}, err
+		}
 	}
 	return out, tx.Commit()
 }
@@ -267,7 +291,7 @@ func (s *Store) PutSettings(ctx context.Context, userID int64, v Settings) (Sett
 }
 
 func (s *Store) PutFocus(ctx context.Context, userID int64, v Focus) (Focus, error) {
-	return putDoc(ctx, s, userID, "focus", v, func(x Focus) int64 { return x.UpdatedAt }, nil)
+	return putDoc(ctx, s, userID, "focus", v, func(x Focus) int64 { return x.UpdatedAt }, keepStopped)
 }
 
 // Changes is everything written after a rev.
@@ -408,6 +432,9 @@ func (s *Store) putMorning(w http.ResponseWriter, r *http.Request) error {
 	}
 	if len(m.Pomodoros) > 200 {
 		return httpx.Errorf(http.StatusBadRequest, "too many pomodoros")
+	}
+	if len(m.Deleted) > 1000 {
+		return httpx.Errorf(http.StatusBadRequest, "too many deleted pomodoros")
 	}
 	if len(m.Routine) > maxRoutine {
 		return httpx.Errorf(http.StatusBadRequest, "too many routine ticks")

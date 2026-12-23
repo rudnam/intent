@@ -19,6 +19,8 @@ export type Morning = {
   dismissedAt?: number;
   label?: string;
   pomodoros: Pomodoro[];
+  /** Start times of the pomodoros deleted from this day. */
+  deleted?: number[];
   /** Routine ticks by item id; the later change to an item wins. */
   routine?: Record<string, Tick>;
 };
@@ -52,6 +54,10 @@ export type Focus = {
   length: number;
   label?: string;
   device: 'phone' | 'web';
+  /** When the session's first pomodoro started: the same until Stop. */
+  run?: number;
+  /** The last run stopped from elsewhere, as the server says. */
+  stopped?: number;
   updatedAt: number;
 };
 

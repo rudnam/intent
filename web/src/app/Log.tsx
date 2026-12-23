@@ -1,7 +1,9 @@
+import { useState } from 'react';
+import { EditDay } from './EditDay.tsx';
 import { counts, type Morning } from './api.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
-import { windowOf } from './timeline.ts';
+import { windowOf, type Window } from './timeline.ts';
 import { w } from './words.ts';
 
 type Row = { day: string; m?: Morning; label?: string };
@@ -27,7 +29,34 @@ function focus(m?: Morning): string {
   return `${clock(p[0].start)}–${end ? clock(end) : '…'} · ${p.filter((x) => x.end).length}`;
 }
 
-export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string, Morning>; today: string; onTimeSpent: () => void }) {
+type Props = {
+  mornings: Record<string, Morning>;
+  today: string;
+  onTimeSpent: () => void;
+  onDelete: (day: string, starts: number[]) => void;
+};
+
+/** The columns of a row; a day with pomodoros opens them. */
+function Day({ r, win, onOpen }: { r: Row; win: Window; onOpen: () => void }) {
+  const text = focus(r.m);
+  const cells = (
+    <>
+      <span className="day">{short(r.day)}</span>
+      <Timeline m={r.m} window={win} />
+      <span className={text === '—' ? 'faint' : ''}>{text}</span>
+      <span className="accent">{r.label}</span>
+    </>
+  );
+  if (text === '—') return <div className="tr">{cells}</div>;
+  return (
+    <button className="tr" aria-haspopup="dialog" onClick={onOpen}>
+      {cells}
+    </button>
+  );
+}
+
+export function Log({ mornings, today, onTimeSpent, onDelete }: Props) {
+  const [editing, setEditing] = useState<Morning>();
   const list = rows(mornings, today);
   if (list.length === 0) {
     return (
@@ -68,17 +97,21 @@ export function Log({ mornings, today, onTimeSpent }: { mornings: Record<string,
                 <span>{w.focusOn}</span>
               </div>
               {g.rows.map((r) => (
-                <div className="tr" key={r.day}>
-                  <span className="day">{short(r.day)}</span>
-                  <Timeline m={r.m} window={win} />
-                  <span className={focus(r.m) === '—' ? 'faint' : ''}>{focus(r.m)}</span>
-                  <span className="accent">{r.label}</span>
-                </div>
+                <Day key={r.day} r={r} win={win} onOpen={() => setEditing(r.m)} />
               ))}
             </div>
           </section>
         );
       })}
+      {editing && (
+        <EditDay
+          m={editing}
+          onSave={(starts) => {
+            if (starts.length) onDelete(editing.day, starts);
+          }}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </main>
   );
 }

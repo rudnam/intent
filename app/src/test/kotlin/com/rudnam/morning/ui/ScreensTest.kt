@@ -165,13 +165,14 @@ class ScreensTest {
     private val editDay = LocalDate.of(2026, 12, 15)
 
     @Test fun editDetails() = shot("15-edit-details") {
-        EditDay(editDay, Morning(editDay.toString()).ticked(2), items, {}, {})
+        fun p(h: Int, m: Int) = Pomodoro(t(15, h, m), t(15, h, m) + 25 * 60_000, true)
+        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30))).ticked(2), items, { _, _ -> }, {})
     }
 
     @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
 
     @Test fun jaEditDetails() = shotJa("ja-4-edit-details") {
-        EditDay(editDay, Morning(editDay.toString()), items, {}, {})
+        EditDay(editDay, Morning(editDay.toString()), items, { _, _ -> }, {})
     }
 
     @Composable

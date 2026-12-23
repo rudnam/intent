@@ -31,6 +31,8 @@ data class Morning(
     val pomodoros: List<Pomodoro> = emptyList(),
     /** The routine's ticks, by [RoutineItem.id]. */
     val routine: Map<String, Tick> = emptyMap(),
+    /** Start times of the pomodoros deleted from this day, so another device can't bring them back. */
+    val deleted: List<Long> = emptyList(),
 ) {
     /** Pomodoros that ended and count, stopped-early ones included. */
     val finished: Int get() = pomodoros.count { it.end != null && it.counts }
@@ -39,6 +41,11 @@ data class Morning(
 
     /** Whether every item of [items] is ticked; false for an empty routine. */
     fun allDone(items: List<RoutineItem>): Boolean = items.isNotEmpty() && items.all(::done)
+
+    /** The morning without the pomodoros that started at [starts]. */
+    fun delete(starts: Set<Long>): Morning =
+        if (starts.isEmpty()) this
+        else copy(pomodoros = pomodoros.filterNot { it.start in starts }, deleted = (deleted + starts).distinct().sorted())
 
     /** The morning with [id] ticked or unticked at [at]. */
     fun tick(id: String, done: Boolean, at: Long): Morning = copy(routine = routine + (id to Tick(done, at)))

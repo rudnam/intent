@@ -7,6 +7,7 @@ import android.util.Base64
 import android.util.Log
 import com.rudnam.morning.IntentApp
 import com.rudnam.morning.alarm.Alarms
+import com.rudnam.morning.focus.FocusService
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.AlarmSound
@@ -65,6 +66,10 @@ data class RemoteFocus(
     val length: Long = 0,
     val label: String? = null,
     val device: String = "phone",
+    /** When the session's first pomodoro started, the same until Stop. */
+    val run: Long = 0,
+    /** The last [run] stopped from elsewhere, as the server says. */
+    val stopped: Long = 0,
     val updatedAt: Long = 0,
 ) {
     fun toState() = FocusState(
@@ -153,7 +158,18 @@ class Sync(private val app: IntentApp) {
             c.settings?.let { Settings(label = it.label, focusMinutes = it.focusMinutes, breakMinutes = it.breakMinutes, updatedAt = it.updatedAt) },
             c.settings?.routine,
         )
-        c.focus?.let { f -> _web.value = f.takeIf { it.device == "web" && it.phase != "idle" } }
+        c.focus?.let { f ->
+            _web.value = f.takeIf { it.device == "web" && it.phase != "idle" }
+            heedStop(f)
+        }
+    }
+
+    /** Stops the timer here when its run was stopped from elsewhere (Claude); false when it wasn't. */
+    private fun heedStop(server: RemoteFocus): Boolean {
+        val mine = FocusService.current.value
+        if (mine.phase == Phase.Idle || mine.run == 0L || server.stopped != mine.run) return false
+        FocusService.stoppedElsewhere(app, server.startedAt)
+        return true
     }
 
     /** Sets an alarm changed elsewhere, then tells the server the phone has it, so the web can say so. */
@@ -171,10 +187,16 @@ class Sync(private val app: IntentApp) {
         if (token == null) return
         val body = RemoteFocus(
             phase = f.phase.name.lowercase(), startedAt = f.startedAt, endsAt = f.endsAt, paused = f.paused, left = f.left,
-            number = f.number, length = f.length, label = label.ifBlank { null }, device = "phone", updatedAt = System.currentTimeMillis(),
+            number = f.number, length = f.length, label = label.ifBlank { null }, device = "phone", run = f.run, updatedAt = System.currentTimeMillis(),
         )
         if (f.phase != Phase.Idle) _web.value = null
-        app.scope.launch(Dispatchers.IO) { runCatching { call("PUT", "/api/focus", json.encodeToString(body)) } }
+        app.scope.launch(Dispatchers.IO) {
+            runCatching {
+                // The server answers with the timer it keeps, which says if this run was stopped meanwhile.
+                val kept = json.decodeFromString<RemoteFocus>(call("PUT", "/api/focus", json.encodeToString(body)))
+                if (heedStop(kept)) now()
+            }.onFailure { Log.i(TAG, "focus: $it") }
+        }
     }
 
     // ---------- Signing in ----------
