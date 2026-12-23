@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { allDone, counts, type Morning, type RoutineItem, type Settings } from './api.ts';
+import { counts, type Morning, type Settings } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
+import { Routine } from './Routine.tsx';
 import type { Data } from './store.ts';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf } from './timeline.ts';
@@ -47,7 +48,7 @@ export function Today({ today, data, onStart, onSettings, onTick }: Props) {
       </section>
 
       <aside>
-        {(s.routine?.length ?? 0) > 0 && <Routine key={today} items={s.routine!} m={m} onTick={onTick} />}
+        <Routine key={today} items={s.routine ?? []} m={m} onTick={onTick} onChange={(routine) => onSettings({ routine })} />
         <section>
           <h2>{w.thisMorning}</h2>
           <MorningRows m={m} />
@@ -83,54 +84,6 @@ function MorningRows({ m }: { m?: Morning }) {
         </div>
       ))}
     </>
-  );
-}
-
-/** How long a finished list stays open before it folds, so the last tick is seen landing. */
-const FOLD_AFTER_MS = 550;
-
-/**
- * The morning checklist, as on the phone: a tick fills the circle, draws the mark and strikes
- * the name through; once everything is ticked the list folds to Routine · Done, and the tag
- * opens it again. It never takes the orange: that stays on Start focus.
- */
-function Routine({ items, m, onTick }: { items: RoutineItem[]; m?: Morning; onTick: (id: string, done: boolean) => void }) {
-  const done = allDone(items, m);
-  const [folded, setFolded] = useState(done);
-  useEffect(() => {
-    if (!done) return setFolded(false);
-    const t = setTimeout(() => setFolded(true), FOLD_AFTER_MS);
-    return () => clearTimeout(t);
-  }, [done]);
-
-  return (
-    <section className={`routine${folded ? ' folded' : ''}`}>
-      <div className="rhead">
-        <h2>{w.routine}</h2>
-        {done && (
-          <button className="tag swap" aria-expanded={!folded} aria-label={folded ? w.routineDoneShowList : undefined} onClick={() => setFolded((f) => !f)}>
-            {w.done}
-          </button>
-        )}
-      </div>
-      <div className="rbody" inert={folded || undefined}>
-        <div>
-          {items.map((i) => {
-            const on = !!m?.routine?.[i.id]?.done;
-            return (
-              <button key={i.id} className={`ritem${on ? ' on' : ''}`} role="checkbox" aria-checked={on} onClick={() => onTick(i.id, !on)}>
-                <svg className="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                  <circle className="ring" cx="10" cy="10" r="9.25" />
-                  <circle className="fill" cx="10" cy="10" r="10" />
-                  <path className="mark" d="M5.8 10.4l3 3 5.5-6" />
-                </svg>
-                <span className="name">{i.name}</span>
-              </button>
-            );
-          })}
-        </div>
-      </div>
-    </section>
   );
 }
 
