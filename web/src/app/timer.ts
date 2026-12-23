@@ -7,21 +7,21 @@ import { dayOf } from './days.ts';
 
 const MINUTE = 60_000;
 
-/** A change to the morning of day: pomodoros to merge in, a label to set. */
-export type MorningWrite = { day: string; pomodoros: Pomodoro[]; label?: string; routine?: Morning['routine'] };
+/** A change to the morning of day: pomodoros to merge in or delete, a label to set. */
+export type MorningWrite = { day: string; pomodoros: Pomodoro[]; label?: string; deleted?: number[]; routine?: Morning['routine'] };
 
 /** Which sound to play: start when a pomodoro begins, end when one finishes. */
 export type Sound = 'start' | 'end' | null;
 
 export type Step = { focus: Focus; writes: MorningWrite[]; sound: Sound };
 
-function focusPhase(now: number, number: number, s: Settings): Focus {
+function focusPhase(now: number, number: number, s: Settings, run?: number): Focus {
   const length = s.focusMinutes * MINUTE;
-  return { phase: 'focus', startedAt: now, endsAt: now + length, number, length, label: s.label || undefined, device: 'web', updatedAt: now };
+  return { phase: 'focus', startedAt: now, endsAt: now + length, number, length, label: s.label || undefined, device: 'web', run, updatedAt: now };
 }
 
 export function start(now: number, s: Settings): Step {
-  const f = focusPhase(now, 1, s);
+  const f = focusPhase(now, 1, s, now);
   return { focus: f, writes: [{ day: dayOf(now), pomodoros: [{ start: now }], label: s.label || undefined }], sound: 'start' };
 }
 
@@ -37,6 +37,17 @@ export function resume(f: Focus, now: number): Focus {
 export function stop(f: Focus, now: number): Step {
   const writes = f.phase === 'focus' ? [{ day: dayOf(f.startedAt), pomodoros: [{ start: f.startedAt, end: now }] }] : [];
   return { focus: { ...f, phase: 'idle', paused: false, updatedAt: now }, writes, sound: null };
+}
+
+/**
+ * The stop when this timer's run was stopped from elsewhere (the server's
+ * copy says so), or null. The server has already ended the pomodoro that was
+ * running then; one begun here since, before hearing of it, ends now.
+ */
+export function stoppedElsewhere(f: Focus, server: Focus | undefined, now: number): Step | null {
+  if (f.phase === 'idle' || !f.run || server?.stopped !== f.run) return null;
+  const s = stop(f, now);
+  return f.startedAt === server.startedAt ? { ...s, writes: [] } : s;
 }
 
 /**
@@ -57,11 +68,11 @@ export function advance(f: Focus, now: number, s: Settings): Step | null {
       const length = s.breakMinutes * MINUTE;
       next = { ...f, phase: 'break', startedAt: at, endsAt: at + length, length, updatedAt: now };
     } else {
-      next = { ...focusPhase(at, f.number + 1, s), updatedAt: now };
+      next = { ...focusPhase(at, f.number + 1, s, f.run), updatedAt: now };
       writes.push({ day: dayOf(at), pomodoros: [{ start: at }], label: s.label || undefined });
     }
   } else {
-    next = { ...focusPhase(at, f.number + 1, s), updatedAt: now };
+    next = { ...focusPhase(at, f.number + 1, s, f.run), updatedAt: now };
     writes.push({ day: dayOf(at), pomodoros: [{ start: at }], label: s.label || undefined });
   }
   if (late) {

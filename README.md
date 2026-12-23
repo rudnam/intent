@@ -34,7 +34,8 @@ phone works without signing in.
   starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
   a Live Update: a chip in the status bar.
 - **Log:** one row per morning, newest first, with an adaptive timeline of its
-  pomodoros. A day with nothing shows a dash. Tap a row to fix its routine ticks.
+  pomodoros. A day with nothing shows a dash. Tap a row to fix its routine ticks
+  or delete pomodoros (a timer left running, say); the web's Log deletes them too.
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It
   stays away during a pomodoro, which an update would end. `update/Updates.kt`.
@@ -60,17 +61,19 @@ pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
   (with its PKCE secret) for a token. `ALLOWED_EMAILS` limits who may sign in.
 - **Sync:** each device sends a morning when it changes (`PUT
   /api/mornings/{day}`) and asks for what changed since its last revision (`GET
-  /api/sync?after=N`). The server merges: pomodoros are a union by start time,
+  /api/sync?after=N`). The server merges: pomodoros are a union by start time
+  (less those deleted, whose start times it keeps so no device brings them back),
   routine ticks go item by item to the newest change (each tick carries its
   time). The label, lengths and routine items (`PUT /api/settings`; a client
   that sends no routine keeps the stored one), the alarm (`PUT /api/alarm`) and
   the running pomodoro (`PUT /api/focus`) go to the newest write. The phone rings
   the alarm; when it takes in one set elsewhere it says so (`POST
   /api/alarm/received`), which the web shows. A pomodoro running on one device
-  shows on the other, which can't stop it.
+  shows on the other, which can't stop it; Claude can stop either (each session
+  carries the start of its `run`, and the server refuses more from a stopped one).
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
   client registration), for Claude: `get_today`, `get_history` (with the routine
-  items missed most), `set_focus_label`, `set_routine_done`, `get_alarm`,
+  items missed most), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label`, `set_routine_done`, `get_alarm`,
   `set_alarm`, `skip_next_alarm` and `set_alarm_sound`.
 
 ```sh

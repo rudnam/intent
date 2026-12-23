@@ -34,7 +34,7 @@ func add(name, title, description string, readOnly bool, props map[string]any, r
 	}
 	def := map[string]any{
 		"name": name, "title": title, "description": description, "inputSchema": schema,
-		"annotations": map[string]any{"readOnlyHint": readOnly, "destructiveHint": false, "openWorldHint": false},
+		"annotations": map[string]any{"readOnlyHint": readOnly, "destructiveHint": name == "delete_pomodoros", "openWorldHint": false},
 	}
 	tools[name] = tool{def: def, run: run}
 	toolList = append(toolList, def)
@@ -60,6 +60,16 @@ func init() {
 			"items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Routine item names."},
 			"done":  map[string]any{"type": "boolean", "description": "true to tick (the default), false to untick."},
 		}, []string{"today", "items"}, setRoutineDone)
+	add("stop_pomodoro", "Stop the timer",
+		"Stops the pomodoro or break running now, on the phone or the web; a pomodoro cut short stays in the log for the time it ran. The device itself stops once it has synced: a web tab within about a minute, the phone at its next phase at the latest.",
+		false, map[string]any{}, nil, stopPomodoro)
+	add("delete_pomodoros", "Delete pomodoros",
+		"Deletes pomodoros from a day for good, for example ones a forgotten timer recorded. Use it only when the user asks, for the ones they mean. Deleting the one running now also stops the timer.",
+		false, map[string]any{
+			"day": map[string]any{"type": "string", "description": "The local date they are on, YYYY-MM-DD (days start at 04:00)."},
+			"starts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1,
+				"description": `Their start times as get_today and get_history list them, e.g. ["07:40","08:10"].`},
+		}, []string{"day", "starts"}, deletePomodoros)
 	add("get_alarm", "The alarm",
 		"The phone's alarm for each weekday (Su to Sa, 24-hour local time, or off), its sound, when it rings next, the date skipped once if any, and whether the phone has the latest change yet.",
 		true, map[string]any{}, nil, getAlarm)
@@ -263,9 +273,7 @@ func describe(day string, m *sync.Morning, items []sync.RoutineItem, loc *time.L
 		out.Label = *m.Label
 	}
 	for _, p := range m.Pomodoros {
-		// As in the apps: one stopped early counts like any other, just
-		// shorter, unless it was stopped within its first minute (a slip).
-		if !p.Done && p.End != nil && *p.End-p.Start < minCountedMS {
+		if !counts(p) {
 			continue
 		}
 		po := pomodoroOut{Start: clock(p.Start), Finished: p.End != nil}
@@ -468,6 +476,95 @@ func setLabel(ctx context.Context, h *Handler, userID int64, args json.RawMessag
 
 // minCountedMS is how long a pomodoro stopped early must have run to count.
 const minCountedMS = 60_000
+
+// counts is as in the apps: one stopped early counts like any other, just
+// shorter, unless it was stopped within its first minute (a slip).
+func counts(p sync.Pomodoro) bool {
+	return p.Done || p.End == nil || *p.End-p.Start >= minCountedMS
+}
+
+func stopPomodoro(ctx context.Context, h *Handler, userID int64, _ json.RawMessage) (any, error) {
+	loc, _, err := h.zone(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	f, ok, err := h.sync.StopFocus(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	if !ok {
+		return nil, fail("no pomodoro is running")
+	}
+	out := map[string]any{"stopped": f.Phase, "on": f.Device}
+	if f.Phase == "focus" {
+		// It ran until now, or to its end if the device hasn't said so yet.
+		end := time.Now().UnixMilli()
+		done := !f.Paused && end >= f.EndsAt
+		if done {
+			end = f.EndsAt
+		}
+		day := time.UnixMilli(f.StartedAt).Add(-4 * time.Hour).In(loc).Format("2006-01-02")
+		m := sync.Morning{Day: day, Pomodoros: []sync.Pomodoro{{Start: f.StartedAt, End: &end, Done: done}}}
+		if _, err := h.sync.PutMorning(ctx, userID, m); err != nil {
+			return nil, err
+		}
+		out["started"] = time.UnixMilli(f.StartedAt).In(loc).Format("15:04")
+	}
+	return out, nil
+}
+
+func deletePomodoros(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct {
+		Day    string
+		Starts []string
+	}
+	if err := json.Unmarshal(args, &in); err != nil || len(in.Starts) == 0 {
+		return nil, fail("arguments must be {day, starts}")
+	}
+	if _, err := time.Parse("2006-01-02", in.Day); err != nil {
+		return nil, fail("day must be YYYY-MM-DD")
+	}
+	loc, settings, err := h.zone(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	list, err := h.sync.Recent(ctx, userID, in.Day)
+	if err != nil {
+		return nil, err
+	}
+	byTime := map[string][]int64{}
+	var times []string
+	if len(list) > 0 && list[0].Day == in.Day {
+		for _, p := range list[0].Pomodoros {
+			if counts(p) {
+				t := time.UnixMilli(p.Start).In(loc).Format("15:04")
+				byTime[t] = append(byTime[t], p.Start)
+				times = append(times, t)
+			}
+		}
+	}
+	if len(times) == 0 {
+		return nil, fail("no pomodoros on %s", in.Day)
+	}
+	var gone []int64
+	for _, s := range in.Starts {
+		at, err := time.Parse("15:04", strings.TrimSpace(s))
+		if err != nil {
+			return nil, fail(`starts must be times like "07:40"`)
+		}
+		starts, ok := byTime[at.Format("15:04")]
+		if !ok {
+			// Nothing is deleted unless every one is found.
+			return nil, fail("no pomodoro started at %s on %s; they started at %s", s, in.Day, strings.Join(times, ", "))
+		}
+		gone = append(gone, starts...)
+	}
+	m, err := h.sync.PutMorning(ctx, userID, sync.Morning{Day: in.Day, Deleted: gone})
+	if err != nil {
+		return nil, err
+	}
+	return describe(in.Day, &m, routine(settings), loc), nil
+}
 
 func setAlarmSound(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
 	var in struct{ Sound string }

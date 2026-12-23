@@ -36,11 +36,13 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
+import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.LogRow
 import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Morning
+import com.rudnam.morning.model.Pomodoro
 import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.Span
@@ -71,7 +73,7 @@ private fun items(rows: List<LogRow>, today: LocalDate): List<LogItem> = buildLi
     }
 }
 
-/** One plain row per morning, newest first. Tap a row to fix its routine. */
+/** One plain row per morning, newest first. Tap a row to fix it. */
 @Composable
 fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}, onTap: (LocalDate) -> Unit) {
     if (rows.isEmpty()) {
@@ -166,13 +168,15 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
 }
 
 /**
- * A past morning's routine, opened by tapping its row in the log, to tick what was done
- * but not recorded. Saving sends only the items changed here, so nothing else on that
- * morning is overwritten.
+ * A morning's details, opened by tapping its row in the log: pomodoros to delete, and the
+ * routine to tick what was done but not recorded. Saving sends only what changed here, so
+ * nothing else on that morning is overwritten.
  */
 @Composable
-fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave: (Map<String, Tick>) -> Unit, onDismiss: () -> Unit) {
+fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave: (ticks: Map<String, Tick>, deleted: Set<Long>) -> Unit, onDismiss: () -> Unit) {
     var changed by remember { mutableStateOf(emptyMap<String, Tick>()) }
+    var deleted by remember { mutableStateOf(emptySet<Long>()) }
+    val pomodoros = morning?.pomodoros.orEmpty().filter { it.counts }
     fun done(item: RoutineItem) = changed[item.id]?.done ?: (morning?.done(item) == true)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -185,11 +189,14 @@ fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave:
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Text(
-                    if (items.isEmpty()) words.widgetEmpty else words.editDetailsHint,
-                    style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 12.dp),
-                )
-                if (items.isNotEmpty()) DetailSection(words.routine)
+                if (pomodoros.isEmpty() && items.isEmpty()) {
+                    Text(words.widgetEmpty, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim)
+                }
+                if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros)
+                for (p in pomodoros) {
+                    PomodoroRow(p, p.start in deleted) { deleted = if (it) deleted + p.start else deleted - p.start }
+                }
+                if (items.isNotEmpty()) DetailSection(words.routine, Modifier.padding(top = if (pomodoros.isEmpty()) 0.dp else 16.dp))
                 for (item in items) {
                     RoutineRow(item.name, done(item), Modifier.heightIn(min = 44.dp)) {
                         changed = changed + (item.id to Tick(it, System.currentTimeMillis()))
@@ -197,15 +204,30 @@ fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave:
                 }
             }
         },
-        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(changed) } },
+        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(changed, deleted) } },
         dismissButton = { QuietButton(words.cancel, onClick = onDismiss) },
     )
 }
 
+/** One pomodoro in [EditDay]: when it ran, for how long, and Delete, which Undo takes back until Save. */
+@Composable
+private fun PomodoroRow(p: Pomodoro, deleted: Boolean, onDelete: (Boolean) -> Unit) {
+    Row(Modifier.fillMaxWidth().heightIn(min = 44.dp), verticalAlignment = Alignment.CenterVertically) {
+        Text(
+            "${Days.time(p.start)}–${p.end?.let { Days.time(it) } ?: "…"}", style = MaterialTheme.typography.bodyMedium, color = if (deleted) Palette.Faint else Palette.Ink,
+            textDecoration = if (deleted) TextDecoration.LineThrough else null, modifier = Modifier.weight(1f),
+        )
+        if (p.end != null && !deleted) {
+            Text(words.duration((p.end - p.start + 30_000) / 60_000), style = MaterialTheme.typography.bodySmall, color = Palette.Dim)
+        }
+        QuietButton(if (deleted) words.undo else words.delete) { onDelete(!deleted) }
+    }
+}
+
 /** The heading of one detail in [EditDay], e.g. "Routine". */
 @Composable
-private fun DetailSection(name: String) {
-    Text(name, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = Modifier.padding(bottom = 2.dp))
+private fun DetailSection(name: String, modifier: Modifier = Modifier) {
+    Text(name, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(bottom = 2.dp))
 }
 
 /** A 24-hour time picker. With [offLabel], it also offers turning the time off (onPick(null)). */

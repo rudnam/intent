@@ -37,6 +37,8 @@ data class FocusState(
     val left: Long = 0,
     val number: Int = 0,
     val length: Long = 0,
+    /** When the session's first pomodoro started: the same until Stop. */
+    val run: Long = 0,
 ) {
     /** Never more than the length: a screen clock a moment behind would otherwise show 25:01. */
     fun remaining(now: Long): Long = (if (paused) left else endsAt - now).coerceIn(0, length)
@@ -61,7 +63,7 @@ class FocusService : Service() {
             START -> begin()
             PAUSE -> pause()
             RESUME -> resume()
-            STOP -> finish()
+            STOP -> finish(intent.getLongExtra(ENDED, 0))
         }
         if (state.value.phase == Phase.Idle) stopSelf()
         return START_NOT_STICKY
@@ -77,7 +79,7 @@ class FocusService : Service() {
         val now = System.currentTimeMillis()
         val s = app.settings.value
         val length = s.focusMinutes * MINUTE
-        state.value = FocusState(Phase.Focus, startedAt = now, endsAt = now + length, number = number, length = length)
+        state.value = FocusState(Phase.Focus, startedAt = now, endsAt = now + length, number = number, length = length, run = if (number == 1) now else state.value.run)
         show()
         app.scope.launch {
             app.store.updateMorningAt(now) { m ->
@@ -126,10 +128,13 @@ class FocusService : Service() {
         arm()
     }
 
-    /** Stop: a pomodoro cut short stays in the log as unfinished. */
-    private fun finish() {
+    /**
+     * Stop: a pomodoro cut short stays in the log as unfinished. The one that started at
+     * [ended] was already ended elsewhere, so its end there stands.
+     */
+    private fun finish(ended: Long) {
         val s = state.value
-        if (s.phase == Phase.Focus) endPomodoro(s.startedAt, System.currentTimeMillis(), done = false)
+        if (s.phase == Phase.Focus && s.startedAt != ended) endPomodoro(s.startedAt, System.currentTimeMillis(), done = false)
         main.removeCallbacksAndMessages(tick)
         release()
         state.value = FocusState()
@@ -231,6 +236,7 @@ class FocusService : Service() {
         private const val PAUSE = "com.rudnam.morning.FOCUS_PAUSE"
         private const val RESUME = "com.rudnam.morning.FOCUS_RESUME"
         private const val STOP = "com.rudnam.morning.FOCUS_STOP"
+        private const val ENDED = "ended"
 
         private val state = MutableStateFlow(FocusState())
         val current: StateFlow<FocusState> = state.asStateFlow()
@@ -239,6 +245,10 @@ class FocusService : Service() {
         fun pause(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(PAUSE))
         fun resume(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(RESUME))
         fun stop(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(STOP))
+
+        /** Stops a timer the server says was stopped elsewhere, during the phase that began at [startedAt]. */
+        fun stoppedElsewhere(c: Context, startedAt: Long) =
+            c.startService(Intent(c, FocusService::class.java).setAction(STOP).putExtra(ENDED, startedAt))
 
         /** "13:42", rounded down: a fresh 25-minute pomodoro reads 25:00, then 24:59. */
         fun clock(ms: Long): String {

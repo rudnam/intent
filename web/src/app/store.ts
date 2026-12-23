@@ -6,7 +6,7 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, DEFAULT_SETTINGS, IDLE, Unauthorized, type Focus, type Morning, type Settings } from './api.ts';
 import type { Alarm } from './alarm.ts';
-import type { MorningWrite } from './timer.ts';
+import { running, type MorningWrite } from './timer.ts';
 import * as outbox from './outbox.ts';
 
 export type Data = {
@@ -15,13 +15,15 @@ export type Data = {
   /** The week's alarm; undefined until the phone has shared it. */
   alarm?: Alarm;
   focus: Focus;
+  /** The running pomodoro as the server last had it. */
+  serverFocus?: Focus;
 };
 
 export type Status = 'loading' | 'signed-out' | 'ready';
 
 const POLL_MS = 15_000;
 
-/** Merges pomodoros by start time and routine ticks by item, the way the server does. */
+/** Merges pomodoros by start time, less the deleted ones, and routine ticks by item, the way the server does. */
 export function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
   const out: Morning = m ? { ...m, pomodoros: [...m.pomodoros] } : { day: w.day, pomodoros: [] };
   if (!out.label && w.label) out.label = w.label;
@@ -29,11 +31,13 @@ export function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
     out.routine = { ...out.routine };
     for (const [id, t] of Object.entries(w.routine)) if (t.at > (out.routine[id]?.at ?? 0)) out.routine[id] = t;
   }
+  if (w.deleted?.length) out.deleted = [...new Set([...(out.deleted ?? []), ...w.deleted])];
   for (const p of w.pomodoros) {
     const i = out.pomodoros.findIndex((q) => q.start === p.start);
     if (i < 0) out.pomodoros.push(p);
     else if (p.done || (p.end && !out.pomodoros[i].done)) out.pomodoros[i] = p;
   }
+  out.pomodoros = out.pomodoros.filter((p) => !out.deleted?.includes(p.start));
   out.pomodoros.sort((a, b) => a.start - b.start);
   return out;
 }
@@ -47,7 +51,8 @@ export function useStore() {
   const pending = useRef<outbox.Item[]>([]);
   const flushing = useRef(false);
   const owner = useRef('');
-
+  const focus = useRef(data.focus);
+  focus.current = data.focus;
 
   const pull = useCallback(async () => {
     try {
@@ -67,7 +72,7 @@ export function useStore() {
           else if (i.kind === 'settings' && i.body.updatedAt >= settings.updatedAt) settings = i.body;
           else if (i.kind === 'alarm' && i.body.updatedAt >= (alarm?.updatedAt ?? -1)) alarm = i.body;
         }
-        return { mornings, settings, alarm, focus };
+        return { mornings, settings, alarm, focus, serverFocus: c.focus ?? d.serverFocus };
       });
     } catch (e) {
       if (e instanceof Unauthorized) setStatus('signed-out');
@@ -90,7 +95,9 @@ export function useStore() {
 
   useEffect(() => {
     if (status !== 'ready') return;
-    const id = setInterval(() => document.visibilityState === 'visible' && pull(), POLL_MS);
+    // A hidden tab keeps asking while it runs a pomodoro, so it can be stopped from elsewhere.
+    const wanted = () => document.visibilityState === 'visible' || (focus.current.device === 'web' && running(focus.current, Date.now()));
+    const id = setInterval(() => wanted() && pull(), POLL_MS);
     const onVisible = () => document.visibilityState === 'visible' && pull();
     document.addEventListener('visibilitychange', onVisible);
     return () => {
@@ -180,6 +187,9 @@ export function useStore() {
     [writeMornings],
   );
 
+  /** Deletes the pomodoros of day that started at starts, everywhere and for good. */
+  const deletePomodoros = useCallback((day: string, starts: number[]) => writeMornings([{ day, pomodoros: [], deleted: starts }]), [writeMornings]);
+
   /** Changes the alarm; the phone takes it in on its next sync. */
   const setAlarm = useCallback(
     (change: (a: Alarm) => Alarm) => {
@@ -193,5 +203,5 @@ export function useStore() {
     [send],
   );
 
-  return { status, email, data, offline, writeMornings, setFocus, setSettings, setAlarm, tick };
+  return { status, email, data, offline, writeMornings, setFocus, setSettings, setAlarm, tick, deletePomodoros };
 }

@@ -7,7 +7,7 @@ import { Focusing } from './Focusing.tsx';
 import { Log } from './Log.tsx';
 import { SignIn } from './SignIn.tsx';
 import { useStore } from './store.ts';
-import { advance, pause, remaining, resume, running, start, stop, type Step } from './timer.ts';
+import { advance, pause, remaining, resume, running, start, stop, stoppedElsewhere, type Step } from './timer.ts';
 import { askToNotify, notify, play, prime } from './sound.ts';
 import { TimeSpent } from './TimeSpent.tsx';
 import { Today } from './Today.tsx';
@@ -61,16 +61,19 @@ export function App() {
     [setFocus, writeMornings],
   );
 
-  // This tab runs a pomodoro it started: move it on when a phase ends.
+  // This tab runs a pomodoro it started: move it on when a phase ends, and
+  // stop it when it was stopped from elsewhere.
   const f = data.focus;
   useEffect(() => {
     if (f.device !== 'web') return;
+    const stopped = stoppedElsewhere(f, data.serverFocus, now);
+    if (stopped) return apply(stopped);
     const step = advance(f, now, data.settings);
     if (!step) return;
     apply(step);
     if (step.sound === 'end') notify(w.pomodoroDone(f.number), step.focus.phase === 'break' ? w.breakUntil(clock(step.focus.endsAt)) : '');
     if (step.sound === 'start') notify(w.pomodoro(step.focus.number), w.until(clock(step.focus.endsAt)));
-  }, [now, f, data.settings, apply]);
+  }, [now, f, data.serverFocus, data.settings, apply]);
 
   const isRunning = running(f, now);
   const mine = isRunning && f.device === 'web';
@@ -125,7 +128,7 @@ export function App() {
       ) : route === 'time' ? (
         <TimeSpent mornings={data.mornings} today={today} onBack={() => go('log')} />
       ) : route === 'log' ? (
-        <Log mornings={data.mornings} today={today} onTimeSpent={() => go('time')} />
+        <Log mornings={data.mornings} today={today} onTimeSpent={() => go('time')} onDelete={store.deletePomodoros} />
       ) : (
         <Today
           today={today}

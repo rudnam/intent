@@ -40,6 +40,7 @@ interface Words {
     val no: String
     val set: String
     val undo: String
+    val delete: String
 
     // Alarm
     val alarm: String
@@ -97,7 +98,7 @@ interface Words {
     val noLabel: String
     val noPomodorosYet: String
     val editDetails: String
-    val editDetailsHint: String
+    val pomodoros: String
     val logEmpty: String
 
     // Settings
@@ -183,6 +184,7 @@ object En : Words {
     override val no = "No"
     override val set = "Set"
     override val undo = "Undo"
+    override val delete = "Delete"
 
     override val alarm = "Alarm"
     override fun alarmAt(time: String) = "Alarm $time"
@@ -235,7 +237,7 @@ object En : Words {
     override val noLabel = "No label"
     override val noPomodorosYet = "No pomodoros yet."
     override val editDetails = "Edit details"
-    override val editDetailsHint = "Fix anything you forgot to record."
+    override val pomodoros = "Pomodoros"
     override val logEmpty = "Each morning gets one row here, starting with your first pomodoro, tick or alarm."
 
     override fun next(what: String) = "Next: $what"
@@ -330,6 +332,7 @@ object Ja : Words {
     override val no = "しない"
     override val set = "未設定"
     override val undo = "取り消す"
+    override val delete = "削除"
 
     override val alarm = "アラーム"
     override fun alarmAt(time: String) = "アラーム $time"
@@ -382,7 +385,7 @@ object Ja : Words {
     override val noLabel = "ラベルなし"
     override val noPomodorosYet = "まだポモドーロはありません。"
     override val editDetails = "詳細を編集"
-    override val editDetailsHint = "記録し忘れたことを、ここで直せます。"
+    override val pomodoros = "ポモドーロ"
     override val logEmpty = "最初のポモドーロ、チェック、アラームから、朝ごとに一行ずつ記録されます。"
 
     override fun next(what: String) = "次回: $what"

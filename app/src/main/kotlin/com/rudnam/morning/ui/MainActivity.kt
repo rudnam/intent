@@ -265,8 +265,13 @@ private fun Main(app: IntentApp, openToday: StateFlow<Int>, onRequestLocation: (
     editing?.let { day ->
         EditDay(
             day, mornings.firstOrNull { it.day == day.toString() }, settings.routine,
-            onSave = { ticks ->
-                if (ticks.isNotEmpty()) app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks) } }
+            onSave = { ticks, deleted ->
+                if (ticks.isNotEmpty() || deleted.isNotEmpty()) {
+                    app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks).delete(deleted) } }
+                }
+                // Deleting the pomodoro that is running stops the timer too.
+                val running = FocusService.current.value
+                if (running.phase == Phase.Focus && running.startedAt in deleted) FocusService.stop(app)
                 editing = null
             },
             onDismiss = { editing = null },

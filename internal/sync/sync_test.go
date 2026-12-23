@@ -45,3 +45,26 @@ func TestMergeKeepsFirstLabel(t *testing.T) {
 		t.Errorf("label = %q", *got.Label)
 	}
 }
+
+func TestMergeDeletedStaysDeleted(t *testing.T) {
+	have := Morning{Pomodoros: []Pomodoro{{Start: 1, End: ptr(int64(2)), Done: true}, {Start: 5}}}
+	out := Merge(have, Morning{Deleted: []int64{5, 1, 5}})
+	if len(out.Pomodoros) != 0 || len(out.Deleted) != 2 {
+		t.Fatalf("got %+v", out)
+	}
+	// A device that hasn't heard sends it again, now finished.
+	out = Merge(out, Morning{Pomodoros: []Pomodoro{{Start: 5, End: ptr(int64(9)), Done: true}, {Start: 10}}})
+	if len(out.Pomodoros) != 1 || out.Pomodoros[0].Start != 10 || len(out.Deleted) != 2 {
+		t.Errorf("got %+v", out)
+	}
+}
+
+func TestStoppedRunStaysStopped(t *testing.T) {
+	have := Focus{Phase: "idle", Run: 100, Stopped: 100, UpdatedAt: 5}
+	if got := keepStopped(have, Focus{Phase: "break", Run: 100, UpdatedAt: 9}); got != have {
+		t.Errorf("the stopped run came back: %+v", got)
+	}
+	if got := keepStopped(have, Focus{Phase: "focus", Run: 200, UpdatedAt: 9}); got.Phase != "focus" || got.Stopped != 100 {
+		t.Errorf("a new run must start: %+v", got)
+	}
+}
