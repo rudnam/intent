@@ -8,6 +8,9 @@
 }
 * { box-sizing: border-box; min-width: 0; }
 html, body, #root { height: 100%; }
+/* Keep the scrollbar's space so screens don't jump sideways; the pop-out timer,
+   which copies these styles, has no #root and keeps its full width. */
+html:has(> body > #root) { scrollbar-gutter: stable; }
 body { margin: 0; background: var(--ground); color: var(--ink); font: 16px/1.5 Inter, 'Hiragino Sans', 'Hiragino Kaku Gothic ProN', 'Noto Sans JP', 'Yu Gothic UI', Meiryo, system-ui, sans-serif; font-feature-settings: 'tnum', 'lnum'; -webkit-font-smoothing: antialiased; }
 button, input { font: inherit; color: inherit; }
 button { cursor: pointer; }
