@@ -2,6 +2,7 @@ import { useState } from 'react';
 import { EditDay } from './EditDay.tsx';
 import { counts, type Morning } from './api.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
+import { written } from './journal.ts';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf, type Window } from './timeline.ts';
 import { w } from './words.ts';
@@ -36,7 +37,7 @@ type Props = {
   onDelete: (day: string, starts: number[]) => void;
 };
 
-/** The columns of a row; a day with pomodoros opens them. */
+/** The columns of a row; a day with pomodoros or a journal entry opens. */
 function Day({ r, win, onOpen }: { r: Row; win: Window; onOpen: () => void }) {
   const text = focus(r.m);
   const cells = (
@@ -47,7 +48,7 @@ function Day({ r, win, onOpen }: { r: Row; win: Window; onOpen: () => void }) {
       <span className="accent">{r.label}</span>
     </>
   );
-  if (text === '—') return <div className="tr">{cells}</div>;
+  if (text === '—' && !written(r.m?.journal)) return <div className="tr">{cells}</div>;
   return (
     <button className="tr" aria-haspopup="dialog" onClick={onOpen}>
       {cells}

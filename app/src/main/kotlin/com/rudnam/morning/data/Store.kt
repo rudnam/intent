@@ -49,7 +49,8 @@ class Store(private val context: Context) {
             val before = settingsOf(p)
             next = change(before)
             val synced = next.label != before.label || next.focusMinutes != before.focusMinutes ||
-                next.breakMinutes != before.breakMinutes || next.routine != before.routine
+                next.breakMinutes != before.breakMinutes || next.routine != before.routine ||
+                next.claudeReadsJournal != before.claudeReadsJournal
             if (synced && next.updatedAt == before.updatedAt) next = next.copy(updatedAt = System.currentTimeMillis())
             p[settingsKey] = json.encodeToString(next)
         }
@@ -85,21 +86,22 @@ class Store(private val context: Context) {
         )
     }
 
-    /** The server's merged copy of a morning that was sent; still dirty if it changed here meanwhile. */
+    /** The server's merged copy of a morning that was sent; still to send if it changed here meanwhile. */
     suspend fun sent(sent: Morning, merged: Morning) = context.store.edit { p ->
         val list = morningsOf(p)
-        if (list.firstOrNull { it.day == sent.day } != sent) return@edit
-        p[morningsKey] = json.encodeToString((list.filterNot { it.day == sent.day } + merged).sortedBy { it.day })
-        p[dirtyKey] = p[dirtyKey].orEmpty() - sent.day
+        val mine = list.firstOrNull { it.day == sent.day } ?: return@edit
+        val next = if (mine == sent) merged else mine.since(sent, merged)
+        p[morningsKey] = json.encodeToString((list - mine + next).sortedBy { it.day })
+        if (mine == sent) p[dirtyKey] = p[dirtyKey].orEmpty() - sent.day
     }
 
     suspend fun settingsSent(updatedAt: Long) = context.store.edit { it[settingsSentKey] = updatedAt }
 
     /**
      * Takes in what the server has, except days changed here that are still to send. The
-     * settings' routine is null when the server has none yet: the phone's then stays.
+     * settings' routine and Claude's access are null when the server has none yet: the phone's then stay.
      */
-    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?, routine: List<RoutineItem>?) = context.store.edit { p ->
+    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?, routine: List<RoutineItem>?, claudeReadsJournal: Boolean?) = context.store.edit { p ->
         val dirty = p[dirtyKey].orEmpty()
         val theirs = mornings.filter { it.day !in dirty }.associateBy { it.day }
         if (theirs.isNotEmpty()) {
@@ -111,7 +113,8 @@ class Store(private val context: Context) {
             p[settingsKey] = json.encodeToString(
                 mine.copy(
                     label = settings.label, focusMinutes = settings.focusMinutes, breakMinutes = settings.breakMinutes,
-                    routine = routine ?: mine.routine, updatedAt = settings.updatedAt,
+                    routine = routine ?: mine.routine,
+                    claudeReadsJournal = claudeReadsJournal ?: mine.claudeReadsJournal, updatedAt = settings.updatedAt,
                 ),
             )
             p[settingsSentKey] = settings.updatedAt
@@ -129,6 +132,10 @@ class Store(private val context: Context) {
     /** Ticks or unticks routine item [id] on [day], now. */
     suspend fun tick(day: String, id: String, done: Boolean) =
         updateMorning(day) { it.tick(id, done, System.currentTimeMillis()) }
+
+    /** Changes the journal entry of [day], now. */
+    suspend fun write(day: String, text: String, tomorrow: String) =
+        updateMorning(day) { it.write(text, tomorrow, System.currentTimeMillis()) }
 
     /** Changes the morning that [millis] falls in. */
     suspend fun updateMorningAt(millis: Long, change: (Morning) -> Morning) =

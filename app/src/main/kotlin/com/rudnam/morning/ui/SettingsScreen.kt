@@ -46,6 +46,7 @@ class SettingsActions(
     val focusMinutes: (Int) -> Unit = {},
     val breakMinutes: (Int) -> Unit = {},
     val routine: (List<RoutineItem>) -> Unit = {},
+    val claudeReadsJournal: (Boolean) -> Unit = {},
     val signIn: () -> Unit = {},
     val signOut: () -> Unit = {},
 )
@@ -76,6 +77,13 @@ fun SettingsScreen(s: Settings, a: SettingsActions, email: String? = null) {
         SectionLabel(words.routine, Modifier.padding(top = 28.dp))
         Panel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)) {
             RoutineList(s.routine, a.routine, onEdit = { editing = Editing.Item(it) }, onAdd = { editing = Editing.Item(null) })
+        }
+
+        SectionLabel(words.journal, Modifier.padding(top = 28.dp))
+        Panel {
+            ListRow(words.claudeReadsJournal, onClick = { a.claudeReadsJournal(!s.claudeReadsJournal) }, last = true) {
+                Value(if (s.claudeReadsJournal) words.on else words.off, on = s.claudeReadsJournal)
+            }
         }
 
         SectionLabel(words.sync, Modifier.padding(top = 28.dp))

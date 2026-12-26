@@ -63,6 +63,8 @@ data class TodayState(
     /** A pomodoro running in the web app: shown here, controlled there. */
     val web: FocusState? = null,
     val weather: WeatherState? = null,
+    /** What yesterday's journal entry says to do first today. */
+    val first: String? = null,
 )
 
 class TodayActions(
@@ -81,6 +83,8 @@ class TodayActions(
     val updateLater: () -> Unit = {},
     val allowLocation: () -> Unit = {},
     val refreshWeather: () -> Unit = {},
+    /** Opens today's journal page. */
+    val journal: () -> Unit = {},
 )
 
 @Composable
@@ -103,6 +107,7 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
         ) {
             RoutineCard(s.settings.routine, s.morning, a.tick)
         }
+        JournalCard(s.morning?.journal, a.journal)
         // Below the morning, not above it: an update can wait, the morning can't.
         // Remembers the last version while it leaves, so the card doesn't empty as it shrinks.
         var shown by remember { mutableStateOf(s.update) }
@@ -238,7 +243,10 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
                 Text(t, style = MaterialTheme.typography.bodySmall, color = if (t.endsWith("today")) Palette.Done else Palette.Dim)
             }
         }
-        if (!running) LabelChip(s.settings.label, Modifier.padding(top = 10.dp), a.choose)
+        if (!running) {
+            LabelChip(s.settings.label, Modifier.padding(top = 10.dp), a.choose)
+            s.first?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp)) }
+        }
         else if (s.settings.label.isNotBlank()) Text(s.settings.label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
         val left = if (running) f.remaining(s.now) else s.settings.focusMinutes * 60_000L
         RollingText(

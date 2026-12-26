@@ -23,8 +23,12 @@ phone works without signing in.
   lock-screen notice (`sounds/make.py` makes both; the channels "Pomodoro
   starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
   a Live Update: a chip in the status bar.
+- **Journal:** one plain-text entry a day, on a blank page that opens from Today
+  and saves as you type. Its last line, First tomorrow, shows under the label the
+  next morning. Tapping a day in the Log shows its entry. There is no reminder
+  and a day without one is not marked.
 - **Log:** one row per morning, newest first, with an adaptive timeline of its
-  pomodoros. A day with nothing shows a dash. Tap a row to fix its routine ticks
+  pomodoros. A day with nothing shows a dash. Tap a row to read its journal entry, fix its routine ticks
   or delete pomodoros (a timer left running, say); the web's Log deletes them too.
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It
@@ -42,7 +46,7 @@ The server (`cmd/server`, `internal/`) is Go with SQLite (`/data/app.db` on the
 on the host also streams it to S3). Releases before it kept `intent.db` in the
 `intent_data` volume, which the app copies across on its first start; the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
-length, Start, the routine, this morning and this week), a bare full-screen timer while a
+length, Start, the routine, the journal, this morning and this week), a bare full-screen timer while a
 pomodoro runs (the tab title counts down; Space pauses) and the Log.
 
 - **Sign-in:** Google. The web gets a cookie; the phone opens the browser and
@@ -53,7 +57,9 @@ pomodoro runs (the tab title counts down; Space pauses) and the Log.
   /api/sync?after=N`). The server merges: pomodoros are a union by start time
   (less those deleted, whose start times it keeps so no device brings them back),
   routine ticks go item by item to the newest change (each tick carries its
-  time). The label, lengths and routine items (`PUT /api/settings`; a client
+  time). A journal entry goes to the newest edit; when two devices edited it
+  unseen by each other, both texts are kept (`internal/sync/journal.go`). The
+  server stores entries as plain text, in its backups too. The label, lengths and routine items (`PUT /api/settings`; a client
   that sends no routine keeps the stored one) and the running pomodoro (`PUT
   /api/focus`) go to the newest write. The server still takes in the alarm that
   phones not yet updated send (`internal/sync/alarm.go`). A pomodoro running on one device
@@ -62,6 +68,8 @@ pomodoro runs (the tab title counts down; Space pauses) and the Log.
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
   client registration), for Claude: `get_today`, `get_history` (with the routine
   items missed most), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label` and `set_routine_done`.
+  Journal entries are left out unless Let Claude read entries is on in the phone's
+  settings (off by default).
 
 ```sh
 cd web && npm ci && npm test && npm run build && cd ..

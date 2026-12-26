@@ -98,7 +98,8 @@ private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
 @Composable
 private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     val settings by app.settings.collectAsStateWithLifecycle()
-    val mornings by app.store.mornings.collectAsStateWithLifecycle(emptyList())
+    val mornings by app.store.mornings.collectAsStateWithLifecycle(null)
+    val days = mornings.orEmpty()
     val focus by FocusService.current.collectAsStateWithLifecycle()
     val webFocus by app.sync.web.collectAsStateWithLifecycle()
     val email by app.sync.email.collectAsStateWithLifecycle()
@@ -109,6 +110,8 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     // The running pomodoro opens full screen; back (or "Today") goes to the tabs, the card opens it again.
     var focusOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<LocalDate?>(null) }
+    // The day being written about: the one it was opened on, even when 04:00 passes meanwhile.
+    var writing by rememberSaveable { mutableStateOf<String?>(null) }
 
     // A clock for the screen: every second while visible, which also moves the day on at 04:00.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -141,8 +144,20 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         open = { focusOpen = true },
         started = { focusOpen = true },
         allowLocation = onRequestLocation,
+        journal = { writing = today.toString() },
         updateNow = { activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } } },
     )
+
+    writing?.let { day ->
+        // The stored mornings are read a moment after the app starts: an entry must not open empty over them.
+        val stored = mornings ?: return
+        JournalScreen(
+            LocalDate.parse(day), stored.firstOrNull { it.day == day }?.journal,
+            onWrite = { text, tomorrow -> app.scope.launch { app.store.write(day, text, tomorrow) } },
+            onClose = { writing = null },
+        )
+        return
+    }
 
     if (focus.phase != Phase.Idle && focusOpen) {
         FocusingScreen(focus, settings.label, now, actions) { focusOpen = false }
@@ -168,7 +183,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                     Tab.Today -> TodayScreen(
                         TodayState(
                             today = today,
-                            morning = mornings.firstOrNull { it.day == today.toString() },
+                            morning = days.firstOrNull { it.day == today.toString() },
                             settings = settings,
                             focus = focus,
                             now = now,
@@ -179,6 +194,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                                 ?.let(Updates::name),
                             web = web,
                             weather = weather,
+                            first = days.firstOrNull { it.day == today.minusDays(1).toString() }?.journal?.tomorrow?.trim()?.ifEmpty { null },
                         ),
                         actions,
                     )
@@ -187,8 +203,8 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                         transitionSpec = { (fadeIn(Motion.enter(260)) + slideInHorizontally(Motion.slide) { (if (targetState) 1 else -1) * it / 12 }) togetherWith fadeOut(Motion.exit(110)) },
                         label = "timeSpent",
                     ) { open ->
-                        if (open) TimeSpentScreen(mornings, today) { timeSpent = false }
-                        else LogScreen(LogRows.build(mornings, today), today, onTimeSpent = { timeSpent = true }) { editing = it }
+                        if (open) TimeSpentScreen(days, today) { timeSpent = false }
+                        else LogScreen(LogRows.build(days, today), today, onTimeSpent = { timeSpent = true }) { editing = it }
                     }
                     Tab.Settings -> SettingsScreen(
                         settings,
@@ -196,6 +212,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                             label = { l -> app.saveSettings { it.copy(label = l) } },
                             focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
                             breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
+                            claudeReadsJournal = { on -> app.saveSettings { it.copy(claudeReadsJournal = on) } },
                             routine = { items -> app.saveSettings { it.copy(routine = items) } },
                             signIn = { activity?.let { app.sync.signIn(it) } },
                             signOut = { app.sync.signOut() },
@@ -211,7 +228,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         StartSheet(
             label = settings.label,
             minutes = settings.focusMinutes,
-            recent = recentLabels(mornings),
+            recent = recentLabels(days),
             onLabel = { l -> app.saveSettings { it.copy(label = l) } },
             onMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
             onStart = { choosing = false; actions.focusStart() },
@@ -221,7 +238,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
 
     editing?.let { day ->
         EditDay(
-            day, mornings.firstOrNull { it.day == day.toString() }, settings.routine,
+            day, days.firstOrNull { it.day == day.toString() }, settings.routine,
             onSave = { ticks, deleted ->
                 if (ticks.isNotEmpty() || deleted.isNotEmpty()) {
                     app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks).delete(deleted) } }
@@ -248,6 +265,7 @@ private fun todayActions(
     open: () -> Unit,
     started: () -> Unit,
     allowLocation: () -> Unit,
+    journal: () -> Unit,
     updateNow: () -> Unit,
 ): TodayActions {
     val day = today.toString()
@@ -266,6 +284,7 @@ private fun todayActions(
             app.scope.launch { app.store.updateSettings { it.copy(updateLater = version) } }
         },
         allowLocation = allowLocation,
+        journal = journal,
         refreshWeather = { app.weather.refresh(force = true) },
     )
 }

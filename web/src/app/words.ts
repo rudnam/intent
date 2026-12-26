@@ -72,6 +72,11 @@ const en = {
   noPomodorosYet: 'No pomodoros yet.',
   noLabel: 'No label',
 
+  journal: 'Journal',
+  write: 'Write',
+  firstTomorrow: 'First tomorrow',
+  close: 'Close',
+
   save: 'Save',
   cancel: 'Cancel',
   undo: 'Undo',
@@ -154,6 +159,11 @@ const ja: Words = {
   allTime: 'すべて',
   noPomodorosYet: 'まだポモドーロはありません。',
   noLabel: 'ラベルなし',
+
+  journal: '日記',
+  write: '書く',
+  firstTomorrow: '明日はまず',
+  close: '閉じる',
 
   save: '保存',
   cancel: 'キャンセル',

@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { counts, type Morning, type Settings } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
+import { written } from './journal.ts';
 import { Routine } from './Routine.tsx';
 import type { Data } from './store.ts';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
@@ -14,11 +15,13 @@ type Props = {
   onStart: () => void;
   onSettings: (change: Partial<Settings>) => void;
   onTick: (id: string, done: boolean) => void;
+  onJournal: () => void;
 };
 
-export function Today({ today, data, onStart, onSettings, onTick }: Props) {
+export function Today({ today, data, onStart, onSettings, onTick, onJournal }: Props) {
   const m = data.mornings[today];
   const s = data.settings;
+  const first = data.mornings[addDays(today, -1)]?.journal?.tomorrow?.trim();
   const [picking, setPicking] = useState(false);
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart(today), i)).filter((d) => d <= today);
   const win = windowOf(week.map((d) => data.mornings[d]));
@@ -38,6 +41,7 @@ export function Today({ today, data, onStart, onSettings, onTick }: Props) {
             {picking && <LabelPicker mornings={data.mornings} settings={s} onChange={onSettings} onClose={() => setPicking(false)} />}
           </div>
         </div>
+        {first && <p className="first">{first}</p>}
         <Rolling className="big" text={`${String(s.focusMinutes).padStart(2, '0')}:00`} />
         <div className="bar" />
         <div className="actions">
@@ -49,6 +53,12 @@ export function Today({ today, data, onStart, onSettings, onTick }: Props) {
 
       <aside>
         <Routine key={today} items={s.routine ?? []} m={m} onTick={onTick} onChange={(routine) => onSettings({ routine })} />
+        <section>
+          <a className="open" href="/app/journal" onClick={(e) => (e.preventDefault(), onJournal())}>
+            <h2>{w.journal}</h2>
+            <span>{written(m?.journal) ? w.edit : w.write}</span>
+          </a>
+        </section>
         <section>
           <h2>{w.thisMorning}</h2>
           <MorningRows m={m} />

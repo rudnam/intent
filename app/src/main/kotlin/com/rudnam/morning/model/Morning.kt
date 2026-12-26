@@ -31,6 +31,8 @@ data class Morning(
     val routine: Map<String, Tick> = emptyMap(),
     /** Start times of the pomodoros deleted from this day, so another device can't bring them back. */
     val deleted: List<Long> = emptyList(),
+    /** What was written about the day, if anything ever was. */
+    val journal: Journal? = null,
 ) {
     /** Pomodoros that ended and count, stopped-early ones included. */
     val finished: Int get() = pomodoros.count { it.end != null && it.counts }
@@ -44,6 +46,21 @@ data class Morning(
     fun delete(starts: Set<Long>): Morning =
         if (starts.isEmpty()) this
         else copy(pomodoros = pomodoros.filterNot { it.start in starts }, deleted = (deleted + starts).distinct().sorted())
+
+    /** The morning with its journal entry changed at [now]; the same when nothing did. */
+    fun write(text: String, tomorrow: String, now: Long): Morning =
+        if (text == journal?.text.orEmpty() && tomorrow == journal?.tomorrow.orEmpty()) this
+        else copy(journal = Journal.edit(journal, text, tomorrow, now))
+
+    /** This morning, changed since [sent] went to the server, which answered [kept]: still to send, but from there. */
+    fun since(sent: Morning, kept: Morning): Morning {
+        val theirs = kept.journal ?: return this
+        return when {
+            journal == sent.journal -> copy(journal = theirs)
+            journal == null || sent.journal == null -> this
+            else -> copy(journal = journal.onto(theirs, sent.journal))
+        }
+    }
 
     /** The morning with [id] ticked or unticked at [at]. */
     fun tick(id: String, done: Boolean, at: Long): Morning = copy(routine = routine + (id to Tick(done, at)))

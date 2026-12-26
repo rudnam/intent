@@ -8,7 +8,7 @@ import { dayOf } from './days.ts';
 const MINUTE = 60_000;
 
 /** A change to the morning of day: pomodoros to merge in or delete, a label to set. */
-export type MorningWrite = { day: string; pomodoros: Pomodoro[]; label?: string; deleted?: number[]; routine?: Morning['routine'] };
+export type MorningWrite = { day: string; pomodoros: Pomodoro[]; label?: string; deleted?: number[]; routine?: Morning['routine']; journal?: Morning['journal'] };
 
 /** Which sound to play: start when a pomodoro begins, end when one finishes. */
 export type Sound = 'start' | 'end' | null;
