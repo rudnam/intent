@@ -1,4 +1,4 @@
-// Landing page interactions: minimalist 3-step stage and the log timeline.
+// Landing page interactions: minimalist 2-step stage and the log timeline.
 const pom = (a: number): [number, number] => [a, a + 25];
 const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 
@@ -9,7 +9,6 @@ const text = (en: string, jp: string) => (ja ? jp : en);
 // 1. Minimalist stage tabs + keyboard navigation
 const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.stage-tab'));
 const scenes = Array.from(document.querySelectorAll<HTMLElement>('.scene'));
-const alarmScene = document.getElementById('scene-alarm');
 const focusChip = document.getElementById('demo-focus-chip') as HTMLButtonElement | null;
 const focusPicker = document.getElementById('demo-focus-picker');
 
@@ -17,13 +16,6 @@ const closePicker = () => {
   if (!focusChip || !focusPicker || focusPicker.hidden) return;
   focusPicker.hidden = true;
   focusChip.setAttribute('aria-expanded', 'false');
-};
-
-const replayAlarm = () => {
-  if (!alarmScene) return;
-  alarmScene.classList.add('replaying');
-  void alarmScene.offsetWidth;
-  alarmScene.classList.remove('replaying');
 };
 
 const activateTab = (tab: HTMLButtonElement) => {
@@ -37,7 +29,6 @@ const activateTab = (tab: HTMLButtonElement) => {
     s.classList.toggle('is-active', active);
   }
   if (targetId !== 'scene-focus') closePicker();
-  if (targetId === 'scene-alarm') replayAlarm();
 };
 
 for (const [index, tab] of tabs.entries()) {
@@ -56,13 +47,7 @@ for (const [index, tab] of tabs.entries()) {
   });
 }
 
-// 2. Alarm scene replay
-const alarmReplayBtn = document.getElementById('demo-alarm-replay');
-if (alarmReplayBtn) {
-  alarmReplayBtn.addEventListener('click', replayAlarm);
-}
-
-// 3. Routine scene checklist
+// 2. Routine scene checklist
 const routineScene = document.getElementById('scene-routine');
 const routineBadge = document.getElementById('demo-routine-badge');
 if (routineScene) {
@@ -82,7 +67,7 @@ if (routineScene) {
   syncBadge();
 }
 
-// 4. Focus scene timer + category/length picker
+// 3. Focus scene timer + category/length picker
 const focusBtn = document.getElementById('demo-focus-btn') as HTMLButtonElement | null;
 const focusResetBtn = document.getElementById('demo-focus-reset') as HTMLButtonElement | null;
 const focusTime = document.getElementById('demo-focus-time');
@@ -207,7 +192,7 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
   renderFocus();
 }
 
-// 5. The log timeline: made-up mornings drawn the same way the app's log draws them (5:00–7:30).
+// 4. The log timeline: made-up mornings drawn the same way the app's log draws them (5:00–7:30).
 const rows: [string, [number, number][]][] = [
   [text('We 16', '16(水)'), [pom(332), pom(362), pom(392)]],
   [text('Tu 15', '15(火)'), [pom(320), pom(350), pom(380), pom(410)]],

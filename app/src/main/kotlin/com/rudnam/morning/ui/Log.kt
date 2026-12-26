@@ -20,13 +20,9 @@ import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
-import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
-import androidx.compose.material3.TimePicker
-import androidx.compose.material3.TimePickerDefaults
-import androidx.compose.material3.rememberTimePickerState
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.mutableStateOf
@@ -228,35 +224,4 @@ private fun PomodoroRow(p: Pomodoro, deleted: Boolean, onDelete: (Boolean) -> Un
 @Composable
 private fun DetailSection(name: String, modifier: Modifier = Modifier) {
     Text(name, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(bottom = 2.dp))
-}
-
-/** A 24-hour time picker. With [offLabel], it also offers turning the time off (onPick(null)). */
-@OptIn(ExperimentalMaterial3Api::class)
-@Composable
-fun PickTime(title: String, initial: Int, onPick: (Int?) -> Unit, onDismiss: () -> Unit, offLabel: String? = null) {
-    val state = rememberTimePickerState(initialHour = initial / 60 % 24, initialMinute = initial % 60, is24Hour = true)
-    AlertDialog(
-        onDismissRequest = onDismiss,
-        containerColor = Palette.CardHigh,
-        title = { Text(title) },
-        text = {
-            TimePicker(
-                state,
-                colors = TimePickerDefaults.colors(
-                    clockDialColor = Palette.Card,
-                    selectorColor = Palette.Accent,
-                    timeSelectorSelectedContainerColor = Palette.Accent.copy(alpha = 0.22f),
-                    timeSelectorSelectedContentColor = Palette.Accent,
-                    timeSelectorUnselectedContainerColor = Palette.Card,
-                ),
-            )
-        },
-        confirmButton = { QuietButton(words.set, Palette.Accent) { onPick(state.hour * 60 + state.minute) } },
-        dismissButton = {
-            Row {
-                offLabel?.let { QuietButton(it) { onPick(null) } }
-                QuietButton(words.cancel, onClick = onDismiss)
-            }
-        },
-    )
 }

@@ -11,9 +11,10 @@
 //     (Morning.Deleted), so a device that still has it can't bring it back.
 //   - A morning's routine ticks are kept per item, each stamped with when it
 //     was ticked or unticked; the later change wins.
-//   - The time the alarm rang and the label are set once and then kept.
-//   - Settings, the week's alarm (alarm.go) and the running pomodoro are
-//     each one value with updatedAt; the later one wins. Settings from a
+//   - The label is set once and then kept, as are the times an older phone's
+//     alarm rang.
+//   - Settings and the running pomodoro (and an older phone's alarm, alarm.go)
+//     are each one value with updatedAt; the later one wins. Settings from a
 //     device that doesn't know the routine keep the routine the server has.
 //   - A pomodoro stopped from elsewhere (stop.go) stays stopped, even if the
 //     device running it moves on to the next phase before it hears.
@@ -51,7 +52,8 @@ type Tick struct {
 
 // Morning is the phone's record of one day (days run 04:00 to 04:00).
 type Morning struct {
-	Day         string     `json:"day"`
+	Day string `json:"day"`
+	// AlarmAt and DismissedAt come from phones that still have the alarm.
 	AlarmAt     *int64     `json:"alarmAt,omitempty"`
 	DismissedAt *int64     `json:"dismissedAt,omitempty"`
 	Label       *string    `json:"label,omitempty"`
@@ -69,8 +71,7 @@ type RoutineItem struct {
 	Name string `json:"name"`
 }
 
-// Settings are what both devices share about focusing. The alarm is its own
-// doc (Alarm), so an older phone that doesn't know it keeps working.
+// Settings are what both devices share about focusing.
 type Settings struct {
 	Label        string `json:"label"`
 	FocusMinutes int    `json:"focusMinutes"`

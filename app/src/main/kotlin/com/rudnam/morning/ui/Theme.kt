@@ -67,7 +67,7 @@ val Inter = FontFamily(
 private val base = TextStyle(fontFamily = Inter, letterSpacing = (-0.005).em, fontFeatureSettings = "tnum, lnum")
 
 private val Type = Typography(
-    // The timer and the alarm's time.
+    // The timer.
     displayLarge = base.copy(fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.035).em),
     // Screen titles: the date, "Settings", the month in the log.
     headlineSmall = base.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em),

@@ -7,14 +7,15 @@ import (
 	"errors"
 	"net/http"
 	"slices"
-	"time"
 
 	"github.com/rudnam/intent/internal/auth"
 	"github.com/rudnam/intent/internal/httpx"
 )
 
-// Alarm is the week's alarm. The phone rings it; the web and Claude can set
-// it too, and the phone takes it in on its next sync. The newest change wins.
+// Alarm is the week's alarm, which Intent no longer has. Phones that haven't
+// updated still send theirs and stop syncing if the server refuses it, so it
+// is stored as before; nothing else reads or sets it. This file, its two
+// routes and Changes.Alarm can go once no such phone is left.
 type Alarm struct {
 	// Alarms holds a time for each weekday, Su to Sa, in minutes after
 	// midnight; null when that day has no alarm.
@@ -30,8 +31,7 @@ type Alarm struct {
 	OnPhone bool `json:"onPhone,omitempty"`
 }
 
-// Sounds the alarm can ring with: the phone's own alarm sound, or one of
-// Intent's (sounds/make.py), which the web can play too.
+// Sounds an older phone can ring with.
 var Sounds = []string{"phone", "marimba", "bell", "pulse"}
 
 // Valid reports whether a has seven days of times within a day and a known sound.
@@ -51,39 +51,6 @@ func (a Alarm) Valid() bool {
 		return false
 	}
 	return true
-}
-
-// Next is when the alarm rings next, strictly after now, in now's zone;
-// ok is false when every day is off. As on the phone.
-func (a Alarm) Next(now time.Time) (at time.Time, ok bool) {
-	if len(a.Alarms) != 7 {
-		return at, false
-	}
-	y, mo, d := now.Date()
-	for i := 0; i <= 7; i++ {
-		date := time.Date(y, mo, d+i, 0, 0, 0, 0, now.Location())
-		m := a.Alarms[date.Weekday()]
-		if m == nil || a.Skip == date.Format("2006-01-02") {
-			continue
-		}
-		at = time.Date(date.Year(), date.Month(), date.Day(), *m/60, *m%60, 0, 0, now.Location())
-		if at.After(now) {
-			return at, true
-		}
-	}
-	return time.Time{}, false
-}
-
-// SkipNext returns a with its next alarm after now skipped, or with the skip undone.
-func (a Alarm) SkipNext(now time.Time, skip bool) Alarm {
-	a.Skip = ""
-	if !skip {
-		return a
-	}
-	if at, ok := a.Next(now); ok {
-		a.Skip = at.Format("2006-01-02")
-	}
-	return a
 }
 
 func (s *Store) PutAlarm(ctx context.Context, userID int64, v Alarm) (Alarm, error) {

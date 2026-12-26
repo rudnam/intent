@@ -209,7 +209,7 @@ fun Progress(fraction: Float, color: Color, modifier: Modifier = Modifier) {
     }
 }
 
-/** A small dim heading over a group: "Alarm". */
+/** A small dim heading over a group: "Routine". */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
     Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(bottom = 8.dp))

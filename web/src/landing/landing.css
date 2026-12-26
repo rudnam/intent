@@ -83,7 +83,7 @@ h1 {
 .btn.light:hover { background: #fff; }
 .btn.ghost { background: rgba(11,16,19,.45); border: 1px solid rgba(232,238,240,.35); backdrop-filter: blur(8px); }
 .btn.ghost:hover { background: rgba(11,16,19,.6); }
-.btn:focus-visible, .bar a:focus-visible, .stage-tab:focus-visible, .alarm-stop:focus-visible, .ritem:focus-visible, .focus-chip:focus-visible, .chips button:focus-visible, .seg button:focus-visible, .focus-primary:focus-visible, .focus-reset:focus-visible, .track .pom:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.btn:focus-visible, .bar a:focus-visible, .stage-tab:focus-visible, .ritem:focus-visible, .focus-chip:focus-visible, .chips button:focus-visible, .seg button:focus-visible, .focus-primary:focus-visible, .focus-reset:focus-visible, .track .pom:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* Minimalist 2-column interactive stage */
 .stage {
@@ -139,50 +139,9 @@ h1 {
   .scene.is-active { animation: scene-in .32s var(--settle) both; }
 }
 
-/* Scene 1: Alarm */
-.scene-alarm {
-  position: relative;
-  overflow: hidden;
-  align-items: center;
-  text-align: center;
-  background: linear-gradient(180deg, #070B1C 0%, #142C66 42%, #2F5FB0 72%, #B97D7E 90%, #FF9A5C 100%);
-}
-.mini-stars { position: absolute; inset: 0 0 auto; width: 100%; height: 55%; fill: var(--ink); opacity: .35; pointer-events: none; }
-.mini-glow {
-  position: absolute; inset: auto 0 0; height: 60%; pointer-events: none;
-  background: radial-gradient(60% 80% at 50% 100%, rgba(255,233,168,.5), rgba(255,233,168,0) 70%);
-}
-.mini-sun {
-  position: absolute; left: 50%; bottom: 0; width: 280px; aspect-ratio: 1;
-  transform: translate(-50%, 54%); pointer-events: none;
-}
-.mini-sun i, .mini-sun b { position: absolute; border-radius: 50%; }
-.mini-sun i { background: rgba(255,244,196,.14); }
-.mini-sun i:nth-child(1) { inset: 0; }
-.mini-sun i:nth-child(2) { inset: 14%; background: rgba(255,244,196,.22); }
-.mini-sun b { inset: 24%; background: radial-gradient(circle, #FFFEF6 0%, #FFF6CC 65%, #FFE48A 100%); }
-@keyframes mini-rise { from { transform: translate(-50%, 95%); } to { transform: translate(-50%, 54%); } }
-@media (prefers-reduced-motion: no-preference) {
-  .scene-alarm.is-active .mini-sun { animation: mini-rise 2.4s var(--settle) both; }
-  .scene-alarm.replaying .mini-sun { animation: none; }
-}
-.scene-body {
-  position: relative; z-index: 2;
-  display: flex; flex-direction: column; align-items: center; gap: 10px;
-  padding-bottom: 44px;
-}
 .scene-clock { font-size: clamp(68px, 8vw, 104px); line-height: 1; font-weight: 500; letter-spacing: -0.055em; }
-.scene-note { font-size: 14px; color: rgba(232,238,240,.78); }
-.alarm-stop {
-  margin-top: 12px; min-height: 44px; padding: 0 28px; border-radius: 999px;
-  background: rgba(11,16,19,.45); border: 1px solid rgba(232,238,240,.35); backdrop-filter: blur(8px);
-  color: var(--ink); font-size: 15px; font-weight: 600; cursor: pointer;
-  transition: background-color .2s, transform .2s var(--settle);
-}
-.alarm-stop:hover { background: rgba(11,16,19,.62); }
-.alarm-stop:active { transform: scale(.97); }
 
-/* Scene 2: Routine */
+/* Scene 1: Routine */
 .scene-routine { justify-content: flex-start; gap: 16px; }
 .rhead { display: flex; align-items: center; justify-content: space-between; min-height: 28px; }
 .rtitle { font-size: 13px; font-weight: 500; color: var(--dim); }
@@ -222,7 +181,7 @@ h1 {
   .scene-routine *, .scene-routine *::before { transition-duration: 0s !important; transition-delay: 0s !important; }
 }
 
-/* Scene 3: Focus */
+/* Scene 2: Focus */
 .scene-focus { gap: 22px; }
 .focus-head { display: flex; align-items: center; }
 .focus-anchor { position: relative; display: inline-block; max-width: 100%; }
