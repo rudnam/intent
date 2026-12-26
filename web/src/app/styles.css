@@ -205,7 +205,10 @@ button.tr:hover { background: #10181C; }
 .sheet h2 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
 .sheet p { margin: 0; font-size: 14px; }
 .sheet h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 500; color: var(--dim); }
-.sheet ul { margin: 0; padding: 0; list-style: none; overflow-y: auto; }
+.sheet .body { overflow-y: auto; }
+.sheet .entry { font-size: 15px; line-height: 23px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.sheet .entry + .entry { margin-top: 8px; font-size: 14px; }
+.sheet ul { margin: 0; padding: 0; list-style: none; }
 .sheet li { display: flex; align-items: center; min-height: 44px; font-size: 15px; border-bottom: 1px solid #2A373E; }
 .sheet li span { transition: color .2s, opacity .2s; }
 .sheet li span:first-child { flex: 1; }
@@ -235,6 +238,20 @@ a.back.more:hover svg { translate: 2px 0; }
 .total > div:first-child span:first-child { font-weight: 500; }
 .total .bar { background: var(--card); }
 .total .bar i { transition: width .5s var(--settle); }
+
+/* Journal: the way in on Today, last evening's line under the label, and the page itself. */
+a.open { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-block: -10px; text-decoration: none; color: var(--dim); font-size: 13px; font-weight: 500; transition: color .18s; }
+a.open:hover { color: var(--ink); }
+a.open h2 { margin: 0; }
+.card .first { margin: 14px 0 0; font-size: 15px; line-height: 22px; overflow-wrap: anywhere; }
+.journal { box-sizing: border-box; min-height: 100dvh; max-width: 728px; margin: 0 auto; padding: 32px 24px 28px; display: flex; flex-direction: column; }
+.journal .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.journal h1 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
+.journal .quiet { min-height: 44px; }
+.journal textarea { flex: 1; field-sizing: content; min-height: 240px; margin: 20px 0; padding: 0; resize: none; background: none; border: 0; outline: none; color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 18px; line-height: 30px; }
+.journal label { display: flex; align-items: center; gap: 16px; border-top: 1px solid var(--line); padding-top: 8px; font-size: 14px; color: var(--dim); }
+.journal label span { flex: none; }
+.journal label input { flex: 1; min-width: 0; height: 44px; padding: 0; background: none; border: 0; outline: none; color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 16px; }
 
 /* Sign in and Connect */
 .signin { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 24px; text-align: center; }

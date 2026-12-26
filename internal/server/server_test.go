@@ -248,6 +248,31 @@ func TestMCPConnectAndTools(t *testing.T) {
 	if s := now(); s.Focus.Phase != "idle" || len(s.Mornings) != 2 || len(s.Mornings[0].Pomodoros) != 1 || s.Mornings[0].Pomodoros[0].End != 1765851900000 {
 		t.Errorf("after stop_pomodoro: %+v", s)
 	}
+
+	// The journal: kept by a device that doesn't know it, and shown to Claude only once allowed.
+	entry := `{"pomodoros":[],"journal":{"text":"Forms finally work.","tomorrow":"Exercise 2.6","at":5,"base":0,"by":"phone"}}`
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-15", entry, nil)
+	call(t, c, srv, "PUT", "/api/mornings/2026-12-15", `{"pomodoros":[]}`, nil)
+	history := func() string {
+		b, _ := json.Marshal(rpc(`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_history","arguments":{"today":"2026-12-16","days":2}}}`))
+		return string(b)
+	}
+	if got := history(); strings.Contains(got, "Forms") || strings.Contains(got, "2.6") || !strings.Contains(got, `Tue 2026-12-15\",\"recorded\":false`) {
+		t.Errorf("history before it's allowed: %s", got)
+	}
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"x","focusMinutes":25,"breakMinutes":5,"claudeReadsJournal":true,"updatedAt":4000000000000}`, nil)
+	// An older device's settings leave the choice alone.
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"Full Stack Open","focusMinutes":25,"breakMinutes":5,"updatedAt":4000000000001}`, nil)
+	if got := history(); !strings.Contains(got, "Forms finally work.") || !strings.Contains(got, `first_tomorrow\":\"Exercise 2.6`) {
+		t.Errorf("history once it's allowed: %s", got)
+	}
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"Full Stack Open","focusMinutes":25,"breakMinutes":5,"claudeReadsJournal":false,"updatedAt":4000000000002}`, nil)
+	if got := history(); strings.Contains(got, "Forms") {
+		t.Errorf("history after turning it off: %s", got)
+	}
+	if code := call(t, c, srv, "PUT", "/api/mornings/2026-12-15", `{"journal":{"text":"`+strings.Repeat("あ", 100_001)+`","at":9,"base":5}}`, nil); code != 400 {
+		t.Errorf("an endless entry = %d", code)
+	}
 }
 
 // Settings from a device that doesn't know the routine keep it; an empty

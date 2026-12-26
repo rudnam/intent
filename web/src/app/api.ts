@@ -19,6 +19,19 @@ export type Morning = {
   deleted?: number[];
   /** Routine ticks by item id; the later change to an item wins. */
   routine?: Record<string, Tick>;
+  journal?: Journal;
+};
+
+/** What was written about a day: the entry, and what to do first the next morning. */
+export type Journal = {
+  text: string;
+  tomorrow?: string;
+  /** The entry's version: when it last changed. */
+  at: number;
+  /** Who wrote this version. */
+  by?: string;
+  /** The version this was edited from (0: none), while the server doesn't have it. */
+  base?: number;
 };
 
 export type Tick = { done: boolean; at: number };
@@ -34,6 +47,8 @@ export type Settings = {
   focusMinutes: number;
   breakMinutes: number;
   routine?: RoutineItem[];
+  /** Whether Claude may read the journal; set on the phone. */
+  claudeReadsJournal?: boolean;
   timeZone?: string;
   updatedAt: number;
 };

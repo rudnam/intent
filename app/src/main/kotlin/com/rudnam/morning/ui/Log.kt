@@ -164,7 +164,7 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
 }
 
 /**
- * A morning's details, opened by tapping its row in the log: pomodoros to delete, and the
+ * A morning's details, opened by tapping its row in the log: its journal entry, pomodoros to delete, and the
  * routine to tick what was done but not recorded. Saving sends only what changed here, so
  * nothing else on that morning is overwritten.
  */
@@ -173,6 +173,7 @@ fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave:
     var changed by remember { mutableStateOf(emptyMap<String, Tick>()) }
     var deleted by remember { mutableStateOf(emptySet<Long>()) }
     val pomodoros = morning?.pomodoros.orEmpty().filter { it.counts }
+    val journal = morning?.journal?.takeUnless { it.isBlank }
     fun done(item: RoutineItem) = changed[item.id]?.done ?: (morning?.done(item) == true)
     AlertDialog(
         onDismissRequest = onDismiss,
@@ -185,14 +186,24 @@ fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave:
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (pomodoros.isEmpty() && items.isEmpty()) {
+                if (pomodoros.isEmpty() && items.isEmpty() && journal == null) {
                     Text(words.widgetEmpty, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim)
                 }
-                if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros)
+                journal?.let {
+                    DetailSection(words.journal)
+                    if (it.text.isNotBlank()) Text(it.text.trim(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
+                    if (it.tomorrow.isNotBlank()) {
+                        Text(
+                            "${words.firstTomorrow}: ${it.tomorrow.trim()}", style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
+                            modifier = Modifier.padding(top = if (it.text.isBlank()) 0.dp else 8.dp),
+                        )
+                    }
+                }
+                if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros, Modifier.padding(top = if (journal == null) 0.dp else 16.dp))
                 for (p in pomodoros) {
                     PomodoroRow(p, p.start in deleted) { deleted = if (it) deleted + p.start else deleted - p.start }
                 }
-                if (items.isNotEmpty()) DetailSection(words.routine, Modifier.padding(top = if (pomodoros.isEmpty()) 0.dp else 16.dp))
+                if (items.isNotEmpty()) DetailSection(words.routine, Modifier.padding(top = if (pomodoros.isEmpty() && journal == null) 0.dp else 16.dp))
                 for (item in items) {
                     RoutineRow(item.name, done(item), Modifier.heightIn(min = 44.dp)) {
                         changed = changed + (item.id to Tick(it, System.currentTimeMillis()))

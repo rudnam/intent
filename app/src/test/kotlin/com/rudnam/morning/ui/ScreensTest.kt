@@ -21,12 +21,16 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
 import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
+import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.rudnam.morning.R
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.LogRows
+import com.rudnam.morning.model.Journal
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Pomodoro
 import com.rudnam.morning.model.RoutineItem
@@ -35,6 +39,7 @@ import androidx.compose.runtime.setValue
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.model.WeatherSnapshot
 import com.rudnam.morning.weather.WeatherState
+import org.junit.Assert.assertEquals
 import org.junit.Before
 import org.junit.Rule
 import org.junit.Test
@@ -91,9 +96,38 @@ class ScreensTest {
         issues: List<Issue> = emptyList(),
         update: String? = null,
         weather: WeatherState? = null,
-    ) = TodayScreen(TodayState(today, morning, settings, focus, now, issues, update, weather = weather), TodayActions())
+        first: String? = null,
+    ) = TodayScreen(TodayState(today, morning, settings, focus, now, issues, update, weather = weather, first = first), TodayActions())
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15")) }
+
+    private val entry = Journal(
+        "Got through the forms part and finally saw why the state kept resetting. Long walk after lunch, cold but clear.\n\nCalled in the evening. Should sleep earlier than yesterday.",
+        "Exercises 2.6 to 2.10",
+    )
+
+    @Test fun todayFirst() = shot("1d-today-first") { today(Morning("2026-12-15"), first = entry.tomorrow) }
+
+    @Test fun journal() = shot("16-journal") { JournalScreen(today, entry, { _, _ -> }, {}) }
+
+    @Test fun jaJournal() = shotJa("ja-5-journal") { JournalScreen(today, null, { _, _ -> }, {}) }
+
+    @Test fun journalSavesAsYouType() {
+        val written = mutableListOf<Pair<String, String>>()
+        var stored by androidx.compose.runtime.mutableStateOf<Journal?>(null)
+        compose.setContent { MorningTheme { JournalScreen(today, stored, { t, f -> written += t to f; stored = Journal(t, f) }, {}) } }
+        val page = compose.onNodeWithContentDescription("Journal")
+        page.performTextInput("Forms")
+        compose.waitUntil(5_000) { written.isNotEmpty() }
+        assertEquals(listOf("Forms" to ""), written)
+        // The web's text comes in under what is typed on here.
+        stored = Journal("From the web\n\nForms")
+        compose.waitForIdle()
+        page.assertTextContains("From the web\n\nForms")
+        compose.onNodeWithContentDescription("First tomorrow").performTextInput("2.6")
+        compose.waitUntil(5_000) { written.size == 2 }
+        assertEquals("From the web\n\nForms" to "2.6", written.last())
+    }
 
     @Test fun todayWeatherWalk() = shot("1b-today-weather-walk") {
         today(
@@ -165,7 +199,7 @@ class ScreensTest {
 
     @Test fun editDetails() = shot("15-edit-details") {
         fun p(h: Int, m: Int) = Pomodoro(t(15, h, m), t(15, h, m) + 25 * 60_000, true)
-        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30))).ticked(2), items, { _, _ -> }, {})
+        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30)), journal = entry).ticked(2), items, { _, _ -> }, {})
     }
 
     @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }

@@ -11,11 +11,14 @@
 //     (Morning.Deleted), so a device that still has it can't bring it back.
 //   - A morning's routine ticks are kept per item, each stamped with when it
 //     was ticked or unticked; the later change wins.
+//   - A morning's journal entry goes to the newest edit; when two devices both
+//     edited it unseen by each other, both texts are kept (journal.go).
 //   - The label is set once and then kept, as are the times an older phone's
 //     alarm rang.
 //   - Settings and the running pomodoro (and an older phone's alarm, alarm.go)
 //     are each one value with updatedAt; the later one wins. Settings from a
-//     device that doesn't know the routine keep the routine the server has.
+//     device that doesn't know the routine, or whether Claude may read the
+//     journal, keep what the server has.
 //   - A pomodoro stopped from elsewhere (stop.go) stays stopped, even if the
 //     device running it moves on to the next phase before it hears.
 package sync
@@ -62,6 +65,8 @@ type Morning struct {
 	Deleted []int64 `json:"deleted,omitempty"`
 	// Routine is the day's ticks, by routine item id.
 	Routine map[string]Tick `json:"routine,omitempty"`
+	// Journal is the day's entry. Nil from a device means no change.
+	Journal *Journal `json:"journal,omitempty"`
 }
 
 // RoutineItem is one thing on the morning checklist. The id is made on the
@@ -79,6 +84,9 @@ type Settings struct {
 	// Routine is the morning checklist, in order. Nil means the device
 	// that sent these settings doesn't know about the routine.
 	Routine *[]RoutineItem `json:"routine,omitempty"`
+	// ClaudeReadsJournal lets the MCP server show journal entries. Nil, from
+	// a device that doesn't know it, means no change; never set means no.
+	ClaudeReadsJournal *bool `json:"claudeReadsJournal,omitempty"`
 	// TimeZone is the person's IANA zone, e.g. Asia/Tokyo, so the server
 	// can tell days and times the way they do (MCP).
 	TimeZone  string `json:"timeZone,omitempty"`
@@ -109,6 +117,7 @@ type Focus struct {
 // Merge combines what the server has with what a device sends.
 func Merge(have, in Morning) Morning {
 	out := have
+	out.Journal = mergeJournal(have.Journal, in.Journal)
 	if len(in.Routine) > 0 {
 		out.Routine = make(map[string]Tick, len(have.Routine)+len(in.Routine))
 		for id, t := range have.Routine {
@@ -287,6 +296,9 @@ func (s *Store) PutSettings(ctx context.Context, userID int64, v Settings) (Sett
 		if v.Routine == nil {
 			v.Routine = have.Routine
 		}
+		if v.ClaudeReadsJournal == nil {
+			v.ClaudeReadsJournal = have.ClaudeReadsJournal
+		}
 		return v
 	})
 }
@@ -444,6 +456,9 @@ func (s *Store) putMorning(w http.ResponseWriter, r *http.Request) error {
 		if id == "" || len(id) > maxRoutineID {
 			return httpx.Errorf(http.StatusBadRequest, "routine ids must be 1 to %d characters", maxRoutineID)
 		}
+	}
+	if err := checkJournal(m.Journal); err != nil {
+		return err
 	}
 	out, err := s.PutMorning(r.Context(), auth.UserFrom(r.Context()).ID, m)
 	if err != nil {

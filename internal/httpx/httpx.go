@@ -10,8 +10,8 @@ import (
 	"net/http"
 )
 
-// MaxBody caps request bodies; a morning is a few hundred bytes.
-const MaxBody = 64 << 10
+// MaxBody caps request bodies; the longest is a morning with a long journal entry.
+const MaxBody = 512 << 10
 
 // Error is an error whose message the client may see.
 type Error struct {

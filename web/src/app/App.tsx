@@ -3,6 +3,7 @@ import { api } from './api.ts';
 import { clock, countdown, dayOf } from './days.ts';
 import { Connect } from './Connect.tsx';
 import { Focusing } from './Focusing.tsx';
+import { JournalPage } from './JournalPage.tsx';
 import { Log } from './Log.tsx';
 import { SignIn } from './SignIn.tsx';
 import { useStore } from './store.ts';
@@ -12,11 +13,12 @@ import { TimeSpent } from './TimeSpent.tsx';
 import { Today } from './Today.tsx';
 import { w } from './words.ts';
 
-type Route = 'today' | 'log' | 'time' | 'connect';
+type Route = 'today' | 'log' | 'time' | 'journal' | 'connect';
 
 function routeOf(path: string): Route {
   if (path.startsWith('/app/log')) return 'log';
   if (path.startsWith('/app/time')) return 'time';
+  if (path.startsWith('/app/journal')) return 'journal';
   if (path.startsWith('/app/connect')) return 'connect';
   return 'today';
 }
@@ -84,6 +86,9 @@ export function App() {
   if (store.status === 'signed-out') return <SignIn />;
   if (route === 'connect') return <Connect />;
 
+  // Before the timer: a pomodoro started on the phone doesn't take the page away.
+  if (route === 'journal') return <TodaysJournal store={store} now={now} onClose={() => go('today')} />;
+
   if (isRunning) {
     return (
       <Focusing
@@ -133,8 +138,15 @@ export function App() {
           }}
           onSettings={store.setSettings}
           onTick={(id, done) => store.tick(today, id, done)}
+          onJournal={() => go('journal')}
         />
       )}
     </div>
   );
+}
+
+/** The entry of the day it was opened on, even when 04:00 passes while writing. */
+function TodaysJournal({ store, now, onClose }: { store: ReturnType<typeof useStore>; now: number; onClose: () => void }) {
+  const [day] = useState(() => dayOf(now));
+  return <JournalPage day={day} journal={store.data.mornings[day]?.journal} onWrite={(e) => store.writeJournal(day, e)} onClose={onClose} />;
 }

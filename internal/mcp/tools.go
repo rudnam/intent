@@ -43,10 +43,10 @@ var todayProp = map[string]any{"type": "string", "description": "The user's loca
 
 func init() {
 	add("get_today", "Today's morning",
-		"Today's pomodoros, the routine checklist with what's ticked, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
+		"Today's pomodoros, the routine checklist with what's ticked, what the focus is on, and the pomodoro running now on the phone or the web, if any. With the user's permission, also today's journal entry.",
 		true, map[string]any{"today": todayProp}, []string{"today"}, getToday)
 	add("get_history", "Recent mornings",
-		"One entry per day for the last days, newest first: pomodoros, their label and the routine items left unticked. A day with nothing recorded says so. Also the routine items missed most on past days.",
+		"One entry per day for the last days, newest first: pomodoros, their label, the routine items left unticked and, with the user's permission, the journal entry. A day with nothing recorded says so. Also the routine items missed most on past days.",
 		true, map[string]any{"today": todayProp, "days": map[string]any{"type": "integer", "minimum": 1, "maximum": 90, "description": "How many days back, today included (default 14)."}},
 		[]string{"today"}, getHistory)
 	add("set_focus_label", "Set what to focus on",
@@ -115,6 +115,26 @@ type dayOut struct {
 	Finished    int           `json:"finished_pomodoros"`
 	Pomodoros   []pomodoroOut `json:"pomodoros,omitempty"`
 	RoutineLeft []string      `json:"routine_left,omitempty"`
+	Journal     *journalOut   `json:"journal,omitempty"`
+}
+
+type journalOut struct {
+	Text          string `json:"text,omitempty"`
+	FirstTomorrow string `json:"first_tomorrow,omitempty"`
+}
+
+// journal is m's entry, or nil when there is none or the user hasn't let Claude read it.
+func journal(m *sync.Morning, s sync.Settings) *journalOut {
+	if s.ClaudeReadsJournal == nil || !*s.ClaudeReadsJournal || m.Journal == nil || m.Journal.Text+m.Journal.Tomorrow == "" {
+		return nil
+	}
+	return &journalOut{m.Journal.Text, m.Journal.Tomorrow}
+}
+
+// recorded is whether anything but the journal is on m: an evening's entry
+// doesn't make a morning of the day.
+func recorded(m *sync.Morning) bool {
+	return m.Label != nil || len(m.Pomodoros) > 0 || len(m.Deleted) > 0 || len(m.Routine) > 0 || m.AlarmAt != nil || m.DismissedAt != nil || m.Journal == nil
 }
 
 // routine is the user's checklist, empty when they have none.
@@ -136,14 +156,18 @@ func left(items []sync.RoutineItem, m *sync.Morning) []string {
 	return out
 }
 
-func describe(day string, m *sync.Morning, items []sync.RoutineItem, loc *time.Location) dayOut {
+func describe(day string, m *sync.Morning, s sync.Settings, loc *time.Location) dayOut {
 	out := dayOut{Day: day}
 	if m == nil {
 		return out
 	}
+	out.Journal = journal(m, s)
+	if !recorded(m) {
+		return out
+	}
 	clock := func(ms int64) string { return time.UnixMilli(ms).In(loc).Format("15:04") }
 	out.Recorded = true
-	out.RoutineLeft = left(items, m)
+	out.RoutineLeft = left(routine(s), m)
 	if m.Label != nil {
 		out.Label = *m.Label
 	}
@@ -192,7 +216,7 @@ func getToday(ctx context.Context, h *Handler, userID int64, args json.RawMessag
 		}
 		routineList = append(routineList, r)
 	}
-	day := describe(in.Today, m, items, loc)
+	day := describe(in.Today, m, settings, loc)
 	day.RoutineLeft = nil // the routine below says it all
 	out := map[string]any{"today": day, "routine": routineList, "focus_label": settings.Label, "pomodoro_minutes": settings.FocusMinutes}
 	if f, ok, err := sync.Doc[sync.Focus](ctx, h.sync, userID, "focus"); err != nil {
@@ -245,7 +269,7 @@ func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMess
 	for i := 0; i < in.Days; i++ {
 		d := today.AddDate(0, 0, -i)
 		day := d.Format("2006-01-02")
-		out := describe(day, byDay[day], items, loc)
+		out := describe(day, byDay[day], settings, loc)
 		out.Day = d.Format("Mon ") + day
 		days = append(days, out)
 		// Today isn't over, so only past mornings count as missed.
@@ -438,5 +462,5 @@ func deletePomodoros(ctx context.Context, h *Handler, userID int64, args json.Ra
 	if err != nil {
 		return nil, err
 	}
-	return describe(in.Day, &m, routine(settings), loc), nil
+	return describe(in.Day, &m, settings, loc), nil
 }
