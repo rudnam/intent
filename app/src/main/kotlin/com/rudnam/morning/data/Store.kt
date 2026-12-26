@@ -31,8 +31,6 @@ class Store(private val context: Context) {
     private val dirtyKey = stringSetPreferencesKey("dirty")
     private val revKey = longPreferencesKey("rev")
     private val settingsSentKey = longPreferencesKey("settingsSent")
-    /** The alarmsAt last sent to (or taken from) the server; absent until the alarm was first shared. */
-    private val alarmSentKey = longPreferencesKey("alarmSent")
 
     private fun settingsOf(p: Preferences): Settings =
         p[settingsKey]?.let { runCatching { json.decodeFromString<Settings>(it) }.getOrNull() } ?: Settings()
@@ -53,8 +51,6 @@ class Store(private val context: Context) {
             val synced = next.label != before.label || next.focusMinutes != before.focusMinutes ||
                 next.breakMinutes != before.breakMinutes || next.routine != before.routine
             if (synced && next.updatedAt == before.updatedAt) next = next.copy(updatedAt = System.currentTimeMillis())
-            val alarmChanged = next.alarms != before.alarms || next.skip != before.skip || next.alarmSound != before.alarmSound
-            if (alarmChanged && next.alarmsAt == before.alarmsAt) next = next.copy(alarmsAt = System.currentTimeMillis())
             p[settingsKey] = json.encodeToString(next)
         }
         return next
@@ -75,18 +71,16 @@ class Store(private val context: Context) {
 
     // ---------- For Sync ----------
 
-    data class Pending(val mornings: List<Morning>, val settings: Settings?, val alarm: Settings?, val rev: Long)
+    data class Pending(val mornings: List<Morning>, val settings: Settings?, val rev: Long)
 
-    /** What to send: the changed mornings, the settings and the alarm if they changed, and the last rev seen. */
+    /** What to send: the changed mornings, the settings if they changed, and the last rev seen. */
     suspend fun pending(): Pending {
         val p = context.store.data.first()
         val dirty = p[dirtyKey].orEmpty()
         val s = settingsOf(p)
-        val alarmSent = p[alarmSentKey]
         return Pending(
             morningsOf(p).filter { it.day in dirty },
             s.takeIf { it.updatedAt > (p[settingsSentKey] ?: 0) },
-            s.takeIf { alarmSent == null || it.alarmsAt > alarmSent },
             p[revKey] ?: 0,
         )
     }
@@ -100,25 +94,6 @@ class Store(private val context: Context) {
     }
 
     suspend fun settingsSent(updatedAt: Long) = context.store.edit { it[settingsSentKey] = updatedAt }
-
-    /**
-     * The alarm as the server keeps it, after sending ours or from another device. Takes it in
-     * when it is newer than the one here; returns whether the times or the skip changed, so the
-     * caller sets the alarm again (the sound is read when it rings).
-     */
-    suspend fun receivedAlarm(alarms: List<Int?>, skip: String?, sound: String, alarmsAt: Long): Boolean {
-        var changed = false
-        context.store.edit { p ->
-            val mine = settingsOf(p)
-            if (alarms.size == 7 && alarmsAt > mine.alarmsAt) {
-                changed = alarms != mine.alarms || skip != mine.skip
-                p[settingsKey] = json.encodeToString(mine.copy(alarms = alarms, skip = skip, alarmSound = sound, alarmsAt = alarmsAt))
-            }
-            // The server has ours (or newer): nothing to send until it changes here again.
-            if (alarmsAt >= mine.alarmsAt) p[alarmSentKey] = alarmsAt
-        }
-        return changed
-    }
 
     /**
      * Takes in what the server has, except days changed here that are still to send. The
@@ -149,7 +124,6 @@ class Store(private val context: Context) {
         p[dirtyKey] = morningsOf(p).map { it.day }.toSet()
         p[revKey] = 0
         p[settingsSentKey] = 0
-        p.remove(alarmSentKey)
     }
 
     /** Ticks or unticks routine item [id] on [day], now. */

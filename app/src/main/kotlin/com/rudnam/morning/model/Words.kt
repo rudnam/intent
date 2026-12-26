@@ -16,8 +16,6 @@ interface Words {
     /** A day in the log: "Tu 15", "15(火)". */
     fun logDay(date: LocalDate): String
     fun month(date: LocalDate, withYear: Boolean): String
-    /** A day and a time together: "We 17 Dec, 5:00", "12月17日(水) 5:00". */
-    fun dayAt(day: String, time: String): String
     fun minutesLong(minutes: Long): String
     fun minutesShort(minutes: Long): String
     /** A length of time: "24 min", "1 h 5 min". */
@@ -36,19 +34,9 @@ interface Words {
     val stop: String
     val holdToStop: String
     val later: String
-    val off: String
-    val no: String
     val set: String
     val undo: String
     val delete: String
-
-    // Alarm
-    val alarm: String
-    fun alarmAt(time: String): String
-    fun nextAlarm(weekday: String, time: String): String
-    val dismiss: String
-    val opensMorning: String
-    val dismissOpens: String
 
     // Routine
     val routine: String
@@ -81,7 +69,6 @@ interface Words {
     fun focusSpan(from: String, to: String, finished: Int): String
     fun doneToday(n: Int): String
     fun lengths(focus: Int, brk: Int): String
-    fun weekdayAlarm(weekday: String): String
 
     // Start sheet
     val focusOn: String
@@ -102,15 +89,7 @@ interface Words {
     val logEmpty: String
 
     // Settings
-    fun next(what: String): String
-    val noAlarmSet: String
     val pomodoroSetting: String
-    val skipNextAlarm: String
-    fun offOn(day: String): String
-    val alarmSound: String
-    /** The name of one of [AlarmSound.ALL]. */
-    fun soundName(sound: String): String
-    val alarmSoundHint: String
     val focusOnExample: String
     val focusMinutes: String
     val breakMinutes: String
@@ -135,16 +114,11 @@ interface Words {
     val allowLocation: String
 
     // Problems
-    val alarmsOff: String
-    val alarmsOffBody: String
     val notificationsOff: String
     val notificationsOffBody: String
-    val fullScreenOff: String
-    val fullScreenOffBody: String
     val openSettings: String
 
     // Notification channels
-    val channelAlarm: String
     val channelFocus: String
     val channelStart: String
     val channelEnd: String
@@ -163,7 +137,6 @@ object En : Words {
     override fun dayLabel(date: LocalDate) = "${weekdays[date.dayOfWeek.value % 7]} ${date.dayOfMonth} ${months[date.monthValue - 1]}"
     override fun logDay(date: LocalDate) = "${weekdays[date.dayOfWeek.value % 7]} ${date.dayOfMonth}"
     override fun month(date: LocalDate, withYear: Boolean) = monthsLong[date.monthValue - 1] + if (withYear) " ${date.year}" else ""
-    override fun dayAt(day: String, time: String) = "$day, $time"
     override fun minutesLong(minutes: Long) = if (minutes < 60) "$minutes min" else "${minutes / 60} h %02d".format(minutes % 60)
     override fun minutesShort(minutes: Long) = "$minutes min"
     override fun duration(minutes: Long) = if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
@@ -180,18 +153,9 @@ object En : Words {
     override val stop = "Stop"
     override val holdToStop = "Hold to stop"
     override val later = "Later"
-    override val off = "Off"
-    override val no = "No"
     override val set = "Set"
     override val undo = "Undo"
     override val delete = "Delete"
-
-    override val alarm = "Alarm"
-    override fun alarmAt(time: String) = "Alarm $time"
-    override fun nextAlarm(weekday: String, time: String) = "Next alarm $weekday $time"
-    override val dismiss = "Dismiss"
-    override val opensMorning = "Opens the morning screen"
-    override val dismissOpens = "Dismiss opens the morning screen"
 
     override val routine = "Routine"
     override val routineDoneShowList = "Routine, all done. Show the list"
@@ -222,7 +186,6 @@ object En : Words {
     override fun focusSpan(from: String, to: String, finished: Int) = "Focus $from–$to · $finished"
     override fun doneToday(n: Int) = "$n done today"
     override fun lengths(focus: Int, brk: Int) = "$focus min · $brk min break"
-    override fun weekdayAlarm(weekday: String) = "$weekday alarm"
 
     override val focusOn = "Focus on"
     override val focusOnHint = "What you're working on"
@@ -238,21 +201,9 @@ object En : Words {
     override val noPomodorosYet = "No pomodoros yet."
     override val editDetails = "Edit details"
     override val pomodoros = "Pomodoros"
-    override val logEmpty = "Each morning gets one row here, starting with your first pomodoro, tick or alarm."
+    override val logEmpty = "Each morning gets one row here, starting with your first pomodoro or tick."
 
-    override fun next(what: String) = "Next: $what"
-    override val noAlarmSet = "No alarm set"
     override val pomodoroSetting = "Pomodoro"
-    override val skipNextAlarm = "Skip the next alarm"
-    override fun offOn(day: String) = "Off on $day"
-    override val alarmSound = "Alarm sound"
-    override fun soundName(sound: String) = when (sound) {
-        "marimba" -> "Marimba"
-        "bell" -> "Bell"
-        "pulse" -> "Pulse"
-        else -> "Phone's alarm"
-    }
-    override val alarmSoundHint = "Each rises from quiet over 30 seconds. Tap one to hear it, again to stop."
     override val focusOnExample = "e.g. Full Stack Open"
     override val focusMinutes = "Focus, minutes"
     override val breakMinutes = "Break, minutes"
@@ -263,7 +214,7 @@ object En : Words {
     override val signIn = "Sign in"
 
     override fun updateReady(version: String) = "Intent $version is ready"
-    override val updateBody = "Play installs it and opens Intent again. Your alarms stay set."
+    override val updateBody = "Play installs it and opens Intent again."
     override val update = "Update"
 
     override val weather = "Weather"
@@ -291,15 +242,10 @@ object En : Words {
     override val weatherPermissionHint = "Allow location to see morning weather and whether it's good for a walk."
     override val allowLocation = "Allow location"
 
-    override val alarmsOff = "Alarms are off"
-    override val alarmsOffBody = "Android isn't letting the app set its alarm. Allow alarms and reminders."
     override val notificationsOff = "Notifications are off"
-    override val notificationsOffBody = "The alarm and the focus timer need notifications to show."
-    override val fullScreenOff = "Alarm can't show full screen"
-    override val fullScreenOffBody = "Allow full-screen notifications so the alarm opens over the lock screen."
+    override val notificationsOffBody = "The focus timer needs notifications to show."
     override val openSettings = "Open settings"
 
-    override val channelAlarm = "Alarm"
     override val channelFocus = "Focus timer"
     override val channelStart = "Pomodoro starts"
     override val channelEnd = "Pomodoro ends"
@@ -311,7 +257,6 @@ object Ja : Words {
     override fun dayLabel(date: LocalDate) = "${date.monthValue}月${date.dayOfMonth}日(${weekdays[date.dayOfWeek.value % 7]})"
     override fun logDay(date: LocalDate) = "${date.dayOfMonth}(${weekdays[date.dayOfWeek.value % 7]})"
     override fun month(date: LocalDate, withYear: Boolean) = (if (withYear) "${date.year}年" else "") + "${date.monthValue}月"
-    override fun dayAt(day: String, time: String) = "$day $time"
     override fun minutesLong(minutes: Long) = if (minutes < 60) "${minutes}分" else "${minutes / 60}時間%02d分".format(minutes % 60)
     override fun minutesShort(minutes: Long) = "${minutes}分"
     override fun duration(minutes: Long) = if (minutes < 60) "${minutes}分" else "${minutes / 60}時間${minutes % 60}分"
@@ -328,18 +273,9 @@ object Ja : Words {
     override val stop = "停止"
     override val holdToStop = "長押しで停止"
     override val later = "あとで"
-    override val off = "オフ"
-    override val no = "しない"
     override val set = "未設定"
     override val undo = "取り消す"
     override val delete = "削除"
-
-    override val alarm = "アラーム"
-    override fun alarmAt(time: String) = "アラーム $time"
-    override fun nextAlarm(weekday: String, time: String) = "次のアラーム $weekday $time"
-    override val dismiss = "止める"
-    override val opensMorning = "朝の画面を開きます"
-    override val dismissOpens = "止めると朝の画面が開きます"
 
     override val routine = "ルーティン"
     override val routineDoneShowList = "ルーティン完了。一覧を表示"
@@ -370,7 +306,6 @@ object Ja : Words {
     override fun focusSpan(from: String, to: String, finished: Int) = "集中 $from–$to · $finished"
     override fun doneToday(n: Int) = "今日は $n 回完了"
     override fun lengths(focus: Int, brk: Int) = "${focus}分 · 休憩${brk}分"
-    override fun weekdayAlarm(weekday: String) = "${weekday}曜日のアラーム"
 
     override val focusOn = "取り組むこと"
     override val focusOnHint = "取り組んでいること"
@@ -386,21 +321,9 @@ object Ja : Words {
     override val noPomodorosYet = "まだポモドーロはありません。"
     override val editDetails = "詳細を編集"
     override val pomodoros = "ポモドーロ"
-    override val logEmpty = "最初のポモドーロ、チェック、アラームから、朝ごとに一行ずつ記録されます。"
+    override val logEmpty = "最初のポモドーロかチェックから、朝ごとに一行ずつ記録されます。"
 
-    override fun next(what: String) = "次回: $what"
-    override val noAlarmSet = "アラームなし"
     override val pomodoroSetting = "ポモドーロ"
-    override val skipNextAlarm = "次のアラームを休む"
-    override fun offOn(day: String) = "$day は鳴りません"
-    override val alarmSound = "アラーム音"
-    override fun soundName(sound: String) = when (sound) {
-        "marimba" -> "マリンバ"
-        "bell" -> "ベル"
-        "pulse" -> "パルス"
-        else -> "端末のアラーム音"
-    }
-    override val alarmSoundHint = "どれも30秒かけて小さな音から大きくなります。タップで試聴、もう一度タップで停止します。"
     override val focusOnExample = "例: Full Stack Open"
     override val focusMinutes = "集中（分）"
     override val breakMinutes = "休憩（分）"
@@ -411,7 +334,7 @@ object Ja : Words {
     override val signIn = "ログイン"
 
     override fun updateReady(version: String) = "Intent $version の準備ができました"
-    override val updateBody = "Playでインストールして、Intentを開き直します。アラームはそのままです。"
+    override val updateBody = "Playでインストールして、Intentを開き直します。"
     override val update = "アップデート"
 
     override val weather = "天気"
@@ -439,15 +362,10 @@ object Ja : Words {
     override val weatherPermissionHint = "位置情報を許可すると、朝の天気と散歩できるかを表示します。"
     override val allowLocation = "位置情報を許可"
 
-    override val alarmsOff = "アラームがオフです"
-    override val alarmsOffBody = "Androidがアラームの設定を許可していません。「アラームとリマインダー」を許可してください。"
     override val notificationsOff = "通知がオフです"
-    override val notificationsOffBody = "アラームと集中タイマーの表示には通知が必要です。"
-    override val fullScreenOff = "アラームを全画面で表示できません"
-    override val fullScreenOffBody = "全画面通知を許可すると、ロック画面の上にアラームが開きます。"
+    override val notificationsOffBody = "集中タイマーの表示には通知が必要です。"
     override val openSettings = "設定を開く"
 
-    override val channelAlarm = "アラーム"
     override val channelFocus = "集中タイマー"
     override val channelStart = "ポモドーロ開始"
     override val channelEnd = "ポモドーロ終了"

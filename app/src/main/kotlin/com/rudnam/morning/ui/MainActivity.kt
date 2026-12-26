@@ -39,28 +39,18 @@ import androidx.lifecycle.compose.LocalLifecycleOwner
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.repeatOnLifecycle
 import com.rudnam.morning.IntentApp
-import com.rudnam.morning.alarm.AlarmSounds
-import com.rudnam.morning.alarm.Alarms
-import com.rudnam.morning.alarm.RingService
 import com.rudnam.morning.focus.FocusService
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.LogRows
-import com.rudnam.morning.model.Schedule
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.update.Updates
 import kotlinx.coroutines.delay
-import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.StateFlow
-import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.launch
 import java.time.LocalDate
-import java.time.ZonedDateTime
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as IntentApp
-    private val openToday = MutableStateFlow(0)
-    private val openTodayFlow = openToday.asStateFlow()
     private val askNotifications = registerForActivityResult(ActivityResultContracts.RequestPermission()) {}
     private val askLocation = registerForActivityResult(ActivityResultContracts.RequestPermission()) {
         app.weather.refresh(force = true)
@@ -79,7 +69,6 @@ class MainActivity : ComponentActivity() {
             MorningTheme {
                 Main(
                     app = app,
-                    openToday = openTodayFlow,
                     onRequestLocation = { askLocation.launch(Manifest.permission.ACCESS_COARSE_LOCATION) },
                 )
             }
@@ -92,16 +81,7 @@ class MainActivity : ComponentActivity() {
     }
 
     private fun handle(intent: Intent?) {
-        if (intent?.action == ACTION_DISMISS) RingService.dismiss(app)
-        if (intent?.action == ACTION_DISMISS || intent?.getBooleanExtra(EXTRA_FROM_ALARM, false) == true) {
-            openToday.value += 1
-        }
         intent?.data?.takeIf { it.scheme == packageName && it.host == "auth" }?.let { app.sync.finishSignIn(it) }
-    }
-
-    companion object {
-        const val ACTION_DISMISS = "com.rudnam.morning.DISMISS"
-        const val EXTRA_FROM_ALARM = "com.rudnam.morning.FROM_ALARM"
     }
 }
 
@@ -111,34 +91,24 @@ private enum class Tab {
     val title: String get() = when (this) { Today -> words.today; Log -> words.log; Settings -> words.settings }
 }
 
-/** The settings with one weekday's alarm changed, and the alarm set again. */
 private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
-    scope.launch { Alarms.schedule(this@saveSettings, store.updateSettings(change)) }
+    scope.launch { store.updateSettings(change) }
 }
 
 @Composable
-private fun Main(app: IntentApp, openToday: StateFlow<Int>, onRequestLocation: () -> Unit) {
+private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     val settings by app.settings.collectAsStateWithLifecycle()
     val mornings by app.store.mornings.collectAsStateWithLifecycle(emptyList())
     val focus by FocusService.current.collectAsStateWithLifecycle()
     val webFocus by app.sync.web.collectAsStateWithLifecycle()
     val email by app.sync.email.collectAsStateWithLifecycle()
     val weather by app.weather.state.collectAsStateWithLifecycle()
-    val openCount by openToday.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
     var timeSpent by rememberSaveable { mutableStateOf(false) }
     // The running pomodoro opens full screen; back (or "Today") goes to the tabs, the card opens it again.
     var focusOpen by rememberSaveable { mutableStateOf(false) }
     var editing by remember { mutableStateOf<LocalDate?>(null) }
-
-    LaunchedEffect(openCount) {
-        if (openCount > 0) {
-            tab = 0
-            focusOpen = false
-            app.weather.refresh(force = true)
-        }
-    }
 
     // A clock for the screen: every second while visible, which also moves the day on at 04:00.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -158,7 +128,6 @@ private fun Main(app: IntentApp, openToday: StateFlow<Int>, onRequestLocation: (
             launch { app.updates.check() }
             // While the app is open, it shows what the web did within seconds.
             launch { while (true) { app.sync.now(); delay(15_000) } }
-            Alarms.schedule(app, app.store.settingsNow())
         }
     }
     val available by app.updates.available.collectAsStateWithLifecycle()
@@ -179,8 +148,6 @@ private fun Main(app: IntentApp, openToday: StateFlow<Int>, onRequestLocation: (
         FocusingScreen(focus, settings.label, now, actions) { focusOpen = false }
         return
     }
-    val zNow = ZonedDateTime.now()
-    val next = Schedule.next(settings, zNow)
 
     Scaffold(
         containerColor = Palette.Ground,
@@ -205,10 +172,6 @@ private fun Main(app: IntentApp, openToday: StateFlow<Int>, onRequestLocation: (
                             settings = settings,
                             focus = focus,
                             now = now,
-                            alarm = next?.let {
-                                if (Days.of(it.toInstant().toEpochMilli()) == today) words.alarmAt(Days.time(it.toInstant().toEpochMilli()))
-                                else words.nextAlarm(Days.WEEKDAYS[Days.weekdayIndex(it.toLocalDate())], Days.time(it.toInstant().toEpochMilli()))
-                            },
                             issues = issues,
                             // Not during a pomodoro: the update restarts the app, which would end it.
                             update = available
@@ -229,17 +192,11 @@ private fun Main(app: IntentApp, openToday: StateFlow<Int>, onRequestLocation: (
                     }
                     Tab.Settings -> SettingsScreen(
                         settings,
-                        next = next?.let { words.dayAt(Days.label(it.toLocalDate()), Days.time(it.toInstant().toEpochMilli())) },
-                        skipping = settings.skip?.let { Days.label(LocalDate.parse(it)) },
                         a = SettingsActions(
-                            alarm = { i, m -> app.saveSettings { s -> s.copy(alarms = s.alarms.toMutableList().also { it[i] = m }, skip = null) } },
                             label = { l -> app.saveSettings { it.copy(label = l) } },
                             focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
                             breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
-                            skipNext = { on -> app.saveSettings { Schedule.skipNext(it, ZonedDateTime.now(), on) } },
                             routine = { items -> app.saveSettings { it.copy(routine = items) } },
-                            sound = { sound -> app.saveSettings { it.copy(alarmSound = sound) } },
-                            preview = { sound -> if (sound == null) AlarmSounds.stopPreview() else AlarmSounds.preview(app, sound) },
                             signIn = { activity?.let { app.sync.signIn(it) } },
                             signOut = { app.sync.signOut() },
                         ),

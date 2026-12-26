@@ -1,13 +1,15 @@
 package com.rudnam.morning
 
 import com.rudnam.morning.model.words
+import android.app.AlarmManager
 import android.app.Application
 import android.app.NotificationChannel
 import android.app.NotificationManager
 import android.app.Notification
+import android.app.PendingIntent
+import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
-import com.rudnam.morning.alarm.Alarms
 import com.rudnam.morning.data.Store
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.sync.Sync
@@ -42,8 +44,7 @@ class IntentApp : Application() {
         channels()
         settings
         sync.start()
-        // Cheap and idempotent: puts back the alarm after an update, a crash or a restore.
-        scope.launch { Alarms.schedule(this@IntentApp, store.settingsNow()) }
+        cancelOldAlarm()
         // The widgets show the routine and today's ticks: redraw them whenever either changes,
         // from the app, a widget, or a sync that brought in the web's.
         scope.launch {
@@ -53,13 +54,14 @@ class IntentApp : Application() {
         Widgets.scheduleDayStart(this)
     }
 
+    /** Versions before the alarm was removed may have left one set, which would still show in the status bar. */
+    private fun cancelOldAlarm() {
+        val old = Intent().setClassName(this, "com.rudnam.morning.alarm.AlarmReceiver")
+        getSystemService(AlarmManager::class.java).cancel(PendingIntent.getBroadcast(this, 0, old, PendingIntent.FLAG_IMMUTABLE))
+    }
+
     private fun channels() {
         val nm = getSystemService(NotificationManager::class.java)
-        val alarm = NotificationChannel(ALARM_CHANNEL, words.alarm, NotificationManager.IMPORTANCE_HIGH).apply {
-            setSound(null, null) // the ring service plays the sound, rising, as an alarm
-            enableVibration(false)
-            lockscreenVisibility = Notification.VISIBILITY_PUBLIC
-        }
         val focus = NotificationChannel(FOCUS_CHANNEL, words.channelFocus, NotificationManager.IMPORTANCE_LOW)
         // A channel's sound is fixed once made, so the two sounds get channels of their own.
         // High importance with public visibility: they sound, buzz and show on a locked phone.
@@ -76,11 +78,11 @@ class IntentApp : Application() {
         val ends = bell(END_CHANNEL, words.channelEnd, R.raw.end, longArrayOf(0, 120, 110, 120))
         nm.deleteNotificationChannel("chime") // the old single sound
         nm.deleteNotificationChannel("walk") // the walk's, from before the routine replaced it
-        nm.createNotificationChannels(listOf(alarm, focus, starts, ends))
+        nm.deleteNotificationChannel("alarm") // the morning alarm's, from before it was removed
+        nm.createNotificationChannels(listOf(focus, starts, ends))
     }
 
     companion object {
-        const val ALARM_CHANNEL = "alarm"
         const val FOCUS_CHANNEL = "focus"
         const val START_CHANNEL = "pomodoro_start"
         const val END_CHANNEL = "pomodoro_end"

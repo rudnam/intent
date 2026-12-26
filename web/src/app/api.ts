@@ -1,7 +1,5 @@
 // The server's API, in the same JSON the phone keeps.
 
-import type { Alarm } from './alarm.ts';
-
 export type Pomodoro = { start: number; end?: number; done?: boolean };
 
 /** A stop within a pomodoro's first minute is taken as a slip and left out. */
@@ -15,8 +13,6 @@ export const counts = (p: Pomodoro): boolean => !p.end || !!p.done || p.end - p.
 
 export type Morning = {
   day: string;
-  alarmAt?: number;
-  dismissedAt?: number;
   label?: string;
   pomodoros: Pomodoro[];
   /** Start times of the pomodoros deleted from this day. */
@@ -61,7 +57,7 @@ export type Focus = {
   updatedAt: number;
 };
 
-export type Changes = { rev: number; mornings: Morning[]; settings?: Settings; alarm?: Alarm; focus?: Focus };
+export type Changes = { rev: number; mornings: Morning[]; settings?: Settings; focus?: Focus };
 
 export class Unauthorized extends Error {}
 
@@ -87,7 +83,6 @@ export const api = {
   putMorning: (m: Partial<Morning> & { day: string }) =>
     request<Morning>('PUT', `/api/mornings/${m.day}`, { pomodoros: [], ...m }),
   putSettings: (s: Settings) => request<Settings>('PUT', '/api/settings', s),
-  putAlarm: (a: Alarm) => request<Alarm>('PUT', '/api/alarm', a),
   putFocus: (f: Focus) => request<Focus>('PUT', '/api/focus', f),
   signOut: () => request<void>('POST', '/api/auth/signout'),
   describeClient: (q: string) => request<{ client_name: string; redirect_host: string }>('GET', `/api/mcp/authorize?${q}`),

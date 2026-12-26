@@ -5,7 +5,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Intent</title>
-  <meta name="description" content="毎朝を、意図をもって始める。アラーム、短いルーティン、そしてひとつのことにポモドーロ。すべてシンプルな記録に。">
+  <meta name="description" content="毎朝を、意図をもって始める。短いルーティン、そしてひとつのことにポモドーロ。すべてシンプルな記録に。">
   <meta name="theme-color" content="#0E1840">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/inter_regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -43,7 +43,7 @@
     </header>
     <div class="lead">
       <h1>Intent</h1>
-      <p>毎朝を、意図をもって始める。アラーム、短いルーティン、そしてひとつのことにポモドーロ。すべてシンプルな記録に。</p>
+      <p>毎朝を、意図をもって始める。短いルーティン、そしてひとつのことにポモドーロ。すべてシンプルな記録に。</p>
       <div class="actions">
         <a class="btn light" href="https://play.google.com/store/apps/details?id=com.rudnam.morning">Androidアプリを入手</a>
         <a class="btn ghost" href="/app/">Webで開く</a>
@@ -54,12 +54,7 @@
   <main>
     <section class="stage" aria-label="Intentの流れ">
       <div class="stage-nav" role="tablist" aria-orientation="vertical">
-        <button type="button" class="stage-tab" role="tab" id="tab-alarm" aria-controls="scene-alarm" aria-selected="true" data-stage="alarm">
-          <span class="t">5:00</span>
-          <span class="tab-title">アラーム</span>
-          <span class="tab-copy">曜日ごとに時刻を設定。スヌーズなし。10秒間の日の出とともに目覚めます。</span>
-        </button>
-        <button type="button" class="stage-tab" role="tab" id="tab-routine" aria-controls="scene-routine" aria-selected="false" data-stage="routine">
+        <button type="button" class="stage-tab" role="tab" id="tab-routine" aria-controls="scene-routine" aria-selected="true" data-stage="routine">
           <span class="t routine">5:04</span>
           <span class="tab-title">ルーティン</span>
           <span class="tab-copy">ストレッチやシャワーなど、自分だけの短いチェックリスト。スマホでも、Webでも、ホーム画面のウィジェットでもチェックできます。</span>
@@ -72,22 +67,7 @@
       </div>
 
       <div class="stage-frame">
-        <div class="scene scene-alarm is-active" id="scene-alarm" role="tabpanel" aria-labelledby="tab-alarm">
-          <svg class="mini-stars" aria-hidden="true">
-            <circle cx="12%" cy="18%" r="1" opacity=".7"/><circle cx="28%" cy="12%" r="1.2" opacity=".8"/>
-            <circle cx="46%" cy="22%" r="0.9" opacity=".55"/><circle cx="66%" cy="14%" r="1.1" opacity=".75"/>
-            <circle cx="82%" cy="24%" r="1" opacity=".65"/><circle cx="91%" cy="12%" r="0.8" opacity=".5"/>
-          </svg>
-          <div class="mini-glow" aria-hidden="true"></div>
-          <div class="mini-sun" aria-hidden="true"><i></i><i></i><b></b></div>
-          <div class="scene-body">
-            <div class="scene-clock">5:00</div>
-            <div class="scene-note">スヌーズなし</div>
-            <button type="button" class="alarm-stop" id="demo-alarm-replay">停止</button>
-          </div>
-        </div>
-
-        <div class="scene scene-routine" id="scene-routine" role="tabpanel" aria-labelledby="tab-routine" hidden>
+        <div class="scene scene-routine is-active" id="scene-routine" role="tabpanel" aria-labelledby="tab-routine">
           <div class="rhead">
             <span class="rtitle">ルーティン</span>
             <span class="done-badge" id="demo-routine-badge" hidden>完了</span>

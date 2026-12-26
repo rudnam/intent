@@ -57,8 +57,6 @@ data class TodayState(
     val settings: Settings,
     val focus: FocusState,
     val now: Long,
-    /** "Alarm 5:00" today, or "Next alarm We 5:00". */
-    val alarm: String?,
     val issues: List<Issue> = emptyList(),
     /** The version Play can update to ("1.4"), when it's worth offering now. */
     val update: String? = null,
@@ -91,10 +89,7 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(12.dp),
     ) {
-        Row(Modifier.fillMaxWidth().padding(top = 8.dp, bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(Days.label(s.today), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
-            s.alarm?.let { Text(it, style = MaterialTheme.typography.bodySmall, color = Palette.Dim) }
-        }
+        Text(Days.label(s.today), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
         for (issue in Issue.entries) {
             AnimatedVisibility(issue in s.issues, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
                 IssueCard(issue) { a.fix(issue) }

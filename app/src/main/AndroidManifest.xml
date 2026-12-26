@@ -1,16 +1,10 @@
 <?xml version="1.0" encoding="utf-8"?>
 <manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
-    <!-- The alarm: exact, as an alarm clock (USE_EXACT_ALARM on 33+, the user-granted one on 31–32). -->
-    <uses-permission android:name="android.permission.USE_EXACT_ALARM" />
-    <uses-permission android:name="android.permission.SCHEDULE_EXACT_ALARM" android:maxSdkVersion="32" />
-    <uses-permission android:name="android.permission.USE_FULL_SCREEN_INTENT" />
-    <uses-permission android:name="android.permission.RECEIVE_BOOT_COMPLETED" />
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS" />
     <!-- Android 16: the focus countdown as a Live Update, a chip in the status bar. -->
     <uses-permission android:name="android.permission.POST_PROMOTED_NOTIFICATIONS" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE" />
-    <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK" />
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_SPECIAL_USE" />
     <uses-permission android:name="android.permission.WAKE_LOCK" />
     <uses-permission android:name="android.permission.VIBRATE" />
@@ -48,20 +42,6 @@
             </intent-filter>
         </activity>
 
-        <activity
-            android:name=".ui.AlarmActivity"
-            android:exported="false"
-            android:excludeFromRecents="true"
-            android:launchMode="singleInstance"
-            android:showWhenLocked="true"
-            android:taskAffinity="com.rudnam.morning.alarm"
-            android:turnScreenOn="true" />
-
-        <service
-            android:name=".alarm.RingService"
-            android:exported="false"
-            android:foregroundServiceType="mediaPlayback" />
-
         <service
             android:name=".focus.FocusService"
             android:exported="false"
@@ -70,10 +50,6 @@
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
                 android:value="A pomodoro timer the user starts: it counts down focus and break periods with the screen off and sounds when each starts and ends." />
         </service>
-
-        <receiver
-            android:name=".alarm.AlarmReceiver"
-            android:exported="false" />
 
         <!-- The routine on the home screen: the whole list, and the next item only. -->
         <receiver
@@ -99,17 +75,5 @@
         <receiver
             android:name=".widget.DayStartReceiver"
             android:exported="false" />
-
-        <receiver
-            android:name=".alarm.RescheduleReceiver"
-            android:exported="false">
-            <intent-filter>
-                <action android:name="android.intent.action.BOOT_COMPLETED" />
-                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
-                <action android:name="android.intent.action.TIME_SET" />
-                <action android:name="android.intent.action.TIMEZONE_CHANGED" />
-                <action android:name="android.app.action.SCHEDULE_EXACT_ALARM_PERMISSION_STATE_CHANGED" />
-            </intent-filter>
-        </receiver>
     </application>
 </manifest>

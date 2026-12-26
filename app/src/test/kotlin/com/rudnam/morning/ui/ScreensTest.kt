@@ -1,6 +1,5 @@
 package com.rudnam.morning.ui
 
-import com.rudnam.morning.model.words
 import android.app.Application
 import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
@@ -63,7 +62,7 @@ class ScreensTest {
         RoutineItem("tidy", "Tidy up a bit"), RoutineItem("shower", "Shower"), RoutineItem("teeth", "Brush teeth"),
         RoutineItem("bag", "Bring power bank, gym clothes"), RoutineItem("shake", "Protein shake"),
     )
-    private val settings = Settings(label = "Full Stack Open", alarms = listOf(null, 300, 300, 300, 300, 300, 420), routine = items)
+    private val settings = Settings(label = "Full Stack Open", routine = items)
 
     /** A morning with the first [n] routine items ticked. */
     private fun Morning.ticked(n: Int) = items.take(n).fold(this) { m, it -> m.tick(it.id, true, 1) }
@@ -92,27 +91,27 @@ class ScreensTest {
         issues: List<Issue> = emptyList(),
         update: String? = null,
         weather: WeatherState? = null,
-    ) = TodayScreen(TodayState(today, morning, settings, focus, now, words.alarmAt("5:00"), issues, update, weather = weather), TodayActions())
+    ) = TodayScreen(TodayState(today, morning, settings, focus, now, issues, update, weather = weather), TodayActions())
 
-    @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0))) }
+    @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15")) }
 
     @Test fun todayWeatherWalk() = shot("1b-today-weather-walk") {
         today(
-            Morning("2026-12-15", alarmAt = t(15, 5, 0)),
+            Morning("2026-12-15"),
             weather = WeatherState.Ready(WeatherSnapshot(14.0, 14.0, 1, 0.0, 8.0, 10, t(15, 5, 0))),
         )
     }
 
     @Test fun todayWeatherIndoors() = shot("1c-today-weather-indoors") {
         today(
-            Morning("2026-12-15", alarmAt = t(15, 5, 0)),
+            Morning("2026-12-15"),
             weather = WeatherState.Ready(WeatherSnapshot(7.0, 5.0, 61, 1.4, 22.0, 80, t(15, 5, 0))),
         )
     }
 
-    @Test fun jaToday() = shotJa("ja-1-today") { today(Morning("2026-12-15", alarmAt = t(15, 5, 0)).ticked(3)) }
+    @Test fun jaToday() = shotJa("ja-1-today") { today(Morning("2026-12-15").ticked(3)) }
 
-    @Test fun jaSettings() = shotJa("ja-3-settings") { SettingsScreen(settings, next = "12月16日(水), 5:00", skipping = null, a = SettingsActions(), email = "you@example.com") }
+    @Test fun jaSettings() = shotJa("ja-3-settings") { SettingsScreen(settings, a = SettingsActions(), email = "you@example.com") }
 
     @Test fun todayRoutine() = shot("2-today-routine") { today(Morning("2026-12-15").ticked(3), now = t(15, 6, 16)) }
 
@@ -154,7 +153,7 @@ class ScreensTest {
         )
     }
 
-    @Test fun todayIssues() = shot("5-today-issues") { today(null, issues = listOf(Issue.ExactAlarms, Issue.FullScreen)) }
+    @Test fun todayIssues() = shot("5-today-issues") { today(null, issues = listOf(Issue.Notifications)) }
 
     @Test fun todayUpdate() = shot("10-today-update") {
         today(Morning("2026-12-15", pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true))), now = t(15, 6, 2), update = "1.4")
@@ -190,9 +189,7 @@ class ScreensTest {
         LogScreen(LogRows.build(mornings, today, zone), today) {}
     }
 
-    @Test fun settings() = shot("7-settings") { SettingsScreen(settings, next = "We 16 Dec, 5:00", skipping = null, a = SettingsActions(), email = "you@example.com") }
-
-    @Test fun alarmSound() = shot("7b-alarm-sound") { EditSound("bell", SettingsActions()) {} }
+    @Test fun settings() = shot("7-settings") { SettingsScreen(settings, a = SettingsActions(), email = "you@example.com") }
 
     @Test fun timeSpent() = shot("14-time-spent") {
         fun p(d: Int, h: Int, m: Int) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, true)
@@ -215,7 +212,7 @@ class ScreensTest {
     @Test fun todayWeb() = shot("12-today-web") {
         val start = t(15, 6, 12)
         TodayScreen(
-            TodayState(today, Morning("2026-12-15").ticked(4), settings, FocusState(), t(15, 6, 20), "Alarm 5:00",
+            TodayState(today, Morning("2026-12-15").ticked(4), settings, FocusState(), t(15, 6, 20),
                 web = FocusState(Phase.Focus, startedAt = start, endsAt = start + 25 * 60_000, number = 1, length = 25 * 60_000)),
             TodayActions(),
         )
@@ -224,26 +221,6 @@ class ScreensTest {
     @Test fun start() = shot("13-start") {
         today(Morning("2026-12-15"), now = t(15, 5, 40))
         StartSheet("Full Stack Open", 25, listOf("Full Stack Open", "CS50x", "Anki"), {}, {}, {}, {})
-    }
-
-    /** The alarm once the sun is up. */
-    @Test fun alarm() {
-        compose.mainClock.autoAdvance = false
-        compose.setContent { MorningTheme { AlarmScreen({ t(15, 5, 0) }) {} } }
-        compose.mainClock.advanceTimeBy(SUNRISE_MS + 2_000L)
-        captureScreenRoboImage("build/outputs/roborazzi/8-alarm.png")
-    }
-
-    /** The sunrise frame by frame, for checking the animation: build/outputs/roborazzi/sunrise. */
-    @Test fun sunrise() {
-        compose.mainClock.autoAdvance = false
-        compose.setContent { MorningTheme { AlarmScreen({ t(15, 5, 0) }) {} } }
-        var at = 0L
-        for ((i, ms) in listOf(0L, 400L, 900L, 1_600L, 2_500L, 3_500L, 4_600L, 5_800L, 7_000L, 8_500L, 10_000L, 11_600L).withIndex()) {
-            compose.mainClock.advanceTimeBy(ms - at)
-            at = ms
-            captureScreenRoboImage("build/outputs/roborazzi/sunrise/%02d.png".format(i))
-        }
     }
 
     @Test fun icon() = shot("9-icon") {

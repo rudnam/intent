@@ -26,7 +26,4 @@ object Days {
     /** "5:08", in [zone]. */
     fun time(millis: Long, zone: ZoneId = ZoneId.systemDefault()): String =
         Instant.ofEpochMilli(millis).atZone(zone).format(clock)
-
-    /** "5:00" from minutes after midnight. */
-    fun minutes(m: Int): String = "%d:%02d".format(m / 60, m % 60)
 }

@@ -1,21 +1,11 @@
 # Intent
 
-Start each morning with intent: a fixed alarm, a short routine of your own, then
+Start each morning with intent: a short routine of your own, then
 pomodoros on one thing, with a plain log of what happened. No streaks. An Android app (the Play
 package stays `com.rudnam.morning`) and a web app at https://intent.rudnam.com
 for pomodoros at the laptop, kept in step when you sign in with Google. The
 phone works without signing in.
 
-- **Alarm:** a time for each weekday (or off). No snooze. It rings as an alarm
-  (through silent mode and Do Not Disturb), rising from quiet over 30 seconds, and
-  opens over the lock screen as a ten-second sunrise: stars fade as the sky warms
-  through the blue hour and the sun comes up. "Skip the next alarm" skips one day
-  and turns itself back off.
-  The sound is the phone's own alarm sound or one of Intent's three (Marimba,
-  Bell, Pulse; `sounds/make.py`), chosen with a few seconds' preview.
-  Signed in, it can also be set in the web app (Alarm) or by Claude; the phone
-  takes the change in on its next sync (at once while open, otherwise within
-  about an hour, `sync/SyncWorker.kt`) and the web says until it has.
 - **Routine:** a short checklist of your own (Stretch, Shower…), set up in
   Settings (tap to rename, drag to reorder). Today shows it under Focus; a tick
   fills the circle, draws the mark and strikes the name through, and once all is
@@ -53,8 +43,7 @@ on the host also streams it to S3). Releases before it kept `intent.db` in the
 `intent_data` volume, which the app copies across on its first start; the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
 length, Start, the routine, this morning and this week), a bare full-screen timer while a
-pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
-(the week's times, skipping the next one and the sound, as on the phone).
+pomodoro runs (the tab title counts down; Space pauses) and the Log.
 
 - **Sign-in:** Google. The web gets a cookie; the phone opens the browser and
   comes back through `com.rudnam.morning://auth` with a one-time code it trades
@@ -65,16 +54,14 @@ pomodoro runs (the tab title counts down; Space pauses), the Log and the Alarm
   (less those deleted, whose start times it keeps so no device brings them back),
   routine ticks go item by item to the newest change (each tick carries its
   time). The label, lengths and routine items (`PUT /api/settings`; a client
-  that sends no routine keeps the stored one), the alarm (`PUT /api/alarm`) and
-  the running pomodoro (`PUT /api/focus`) go to the newest write. The phone rings
-  the alarm; when it takes in one set elsewhere it says so (`POST
-  /api/alarm/received`), which the web shows. A pomodoro running on one device
+  that sends no routine keeps the stored one) and the running pomodoro (`PUT
+  /api/focus`) go to the newest write. The server still takes in the alarm that
+  phones not yet updated send (`internal/sync/alarm.go`). A pomodoro running on one device
   shows on the other, which can't stop it; Claude can stop either (each session
   carries the start of its `run`, and the server refuses more from a stopped one).
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
   client registration), for Claude: `get_today`, `get_history` (with the routine
-  items missed most), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label`, `set_routine_done`, `get_alarm`,
-  `set_alarm`, `skip_next_alarm` and `set_alarm_sound`.
+  items missed most), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label` and `set_routine_done`.
 
 ```sh
 cd web && npm ci && npm test && npm run build && cd ..
@@ -99,13 +86,12 @@ JDK 21 and the Android SDK (`local.properties` gives `sdk.dir`).
 
 ```sh
 ./gradlew assembleDebug                 # app/build/outputs/apk/debug
-./gradlew testDebugUnitTest             # scheduling, the 04:00 day, the log rows
+./gradlew testDebugUnitTest             # the 04:00 day, the log rows
 ./gradlew recordRoborazziDebug          # every screen as a PNG in app/build/outputs/roborazzi
 ```
 
-The code: `model/` (days, the alarm schedule, log rows: plain Kotlin, unit
-tested), `data/Store.kt` (DataStore), `alarm/` (`setAlarmClock`, the ringing
-service, rescheduling after a restart or a clock change), `focus/` (the pomodoro
+The code: `model/` (days, log rows: plain Kotlin, unit tested),
+`data/Store.kt` (DataStore), `focus/` (the pomodoro
 timer, a foreground service) and `ui/` (Compose).
 
 ## Releases

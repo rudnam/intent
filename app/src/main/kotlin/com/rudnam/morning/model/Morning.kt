@@ -24,8 +24,6 @@ data class Pomodoro(val start: Long, val end: Long? = null, val done: Boolean = 
 @Serializable
 data class Morning(
     val day: String,
-    val alarmAt: Long? = null,
-    val dismissedAt: Long? = null,
     /** What the focus was on that morning: the label in Settings when the first pomodoro started. */
     val label: String? = null,
     val pomodoros: List<Pomodoro> = emptyList(),

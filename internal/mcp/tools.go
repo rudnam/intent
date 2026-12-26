@@ -4,7 +4,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"slices"
 	"sort"
 	"strings"
 	"time"
@@ -70,130 +69,6 @@ func init() {
 			"starts": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1,
 				"description": `Their start times as get_today and get_history list them, e.g. ["07:40","08:10"].`},
 		}, []string{"day", "starts"}, deletePomodoros)
-	add("get_alarm", "The alarm",
-		"The phone's alarm for each weekday (Su to Sa, 24-hour local time, or off), its sound, when it rings next, the date skipped once if any, and whether the phone has the latest change yet.",
-		true, map[string]any{}, nil, getAlarm)
-	add("set_alarm", "Set the alarm",
-		`Sets the alarm time on the given weekdays, or turns them off; other days keep theirs. The phone rings it once it has synced: on_phone in the result says whether it has yet.`,
-		false, map[string]any{
-			"days": map[string]any{"type": "array", "minItems": 1, "items": map[string]any{"type": "string", "enum": weekdays[:]},
-				"description": `Which weekdays, e.g. ["Mo","Tu","We","Th","Fr"].`},
-			"time": map[string]any{"type": "string", "description": `24-hour local time like "05:00", or "off".`},
-		}, []string{"days", "time"}, setAlarm)
-	add("skip_next_alarm", "Skip the next alarm",
-		"Skips the next alarm once (it turns itself back on after that day), or with skip false undoes the skip.",
-		false, map[string]any{"skip": map[string]any{"type": "boolean", "description": "true to skip, false to undo (default true)."}}, nil, skipAlarm)
-	add("set_alarm_sound", "Set the alarm sound",
-		`What the alarm rings with; every sound rises from quiet over 30 seconds. "phone" is the phone's own alarm sound; "marimba" (a dry marimba rising three notes), "bell" (one soft bell every two seconds) and "pulse" (two short soft beeps) are Intent's own.`,
-		false, map[string]any{"sound": map[string]any{"type": "string", "enum": sync.Sounds}}, []string{"sound"}, setAlarmSound)
-}
-
-var weekdays = [7]string{"Su", "Mo", "Tu", "We", "Th", "Fr", "Sa"}
-
-// alarm is the user's alarm and zone; the phone shares the alarm when it first syncs.
-func (h *Handler) alarm(ctx context.Context, userID int64) (sync.Alarm, *time.Location, error) {
-	loc, _, err := h.zone(ctx, userID)
-	if err != nil {
-		return sync.Alarm{}, nil, err
-	}
-	a, ok, err := sync.Doc[sync.Alarm](ctx, h.sync, userID, "alarm")
-	if err != nil {
-		return a, nil, err
-	}
-	if !ok || len(a.Alarms) != 7 {
-		return a, nil, fail("the phone hasn't shared its alarm yet: open Intent on the phone, signed in, and try again")
-	}
-	return a, loc, nil
-}
-
-func describeAlarm(a sync.Alarm, loc *time.Location) map[string]any {
-	week := make(map[string]string, 7)
-	for i, m := range a.Alarms {
-		week[weekdays[i]] = "off"
-		if m != nil {
-			week[weekdays[i]] = fmt.Sprintf("%02d:%02d", *m/60, *m%60)
-		}
-	}
-	sound := a.Sound
-	if sound == "" {
-		sound = "phone"
-	}
-	out := map[string]any{"week": week, "sound": sound, "on_phone": a.OnPhone}
-	if at, ok := a.Next(time.Now().In(loc)); ok {
-		out["next"] = at.Format("Mon 2006-01-02 15:04")
-	} else {
-		out["next"] = "none: every day is off"
-	}
-	if a.Skip != "" {
-		out["skipped"] = a.Skip
-	}
-	return out
-}
-
-func (h *Handler) saveAlarm(ctx context.Context, userID int64, a sync.Alarm, loc *time.Location) (any, error) {
-	// Always after the stored one, so two changes in the same millisecond both land.
-	a.UpdatedAt = max(time.Now().UnixMilli(), a.UpdatedAt+1)
-	a.OnPhone = false
-	kept, err := h.sync.PutAlarm(ctx, userID, a)
-	if err != nil {
-		return nil, err
-	}
-	return describeAlarm(kept, loc), nil
-}
-
-func getAlarm(ctx context.Context, h *Handler, userID int64, _ json.RawMessage) (any, error) {
-	a, loc, err := h.alarm(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	return describeAlarm(a, loc), nil
-}
-
-func setAlarm(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
-	var in struct {
-		Days []string
-		Time string
-	}
-	if err := json.Unmarshal(args, &in); err != nil || len(in.Days) == 0 {
-		return nil, fail("arguments must be {days, time}")
-	}
-	var minutes *int
-	if t := strings.TrimSpace(strings.ToLower(in.Time)); t != "off" {
-		at, err := time.Parse("15:04", t)
-		if err != nil {
-			return nil, fail(`time must be like "05:00" or "off"`)
-		}
-		m := at.Hour()*60 + at.Minute()
-		minutes = &m
-	}
-	a, loc, err := h.alarm(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	for _, d := range in.Days {
-		i := slices.Index(weekdays[:], d)
-		if i < 0 {
-			return nil, fail("days must be from Su Mo Tu We Th Fr Sa")
-		}
-		a.Alarms[i] = minutes
-	}
-	// As on the phone: changing a day undoes a skip.
-	a.Skip = ""
-	return h.saveAlarm(ctx, userID, a, loc)
-}
-
-func skipAlarm(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
-	in := struct{ Skip *bool }{}
-	if len(args) > 0 {
-		if err := json.Unmarshal(args, &in); err != nil {
-			return nil, fail("arguments must be {skip}")
-		}
-	}
-	a, loc, err := h.alarm(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	return h.saveAlarm(ctx, userID, a.SkipNext(time.Now().In(loc), in.Skip == nil || *in.Skip), loc)
 }
 
 // zone is the user's time zone from their settings, or UTC.
@@ -564,17 +439,4 @@ func deletePomodoros(ctx context.Context, h *Handler, userID int64, args json.Ra
 		return nil, err
 	}
 	return describe(in.Day, &m, routine(settings), loc), nil
-}
-
-func setAlarmSound(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
-	var in struct{ Sound string }
-	if err := json.Unmarshal(args, &in); err != nil || !slices.Contains(sync.Sounds, in.Sound) {
-		return nil, fail("sound must be one of %s", strings.Join(sync.Sounds, ", "))
-	}
-	a, loc, err := h.alarm(ctx, userID)
-	if err != nil {
-		return nil, err
-	}
-	a.Sound = in.Sound
-	return h.saveAlarm(ctx, userID, a, loc)
 }
