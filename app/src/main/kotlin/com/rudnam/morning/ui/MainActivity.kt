@@ -212,7 +212,6 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                             label = { l -> app.saveSettings { it.copy(label = l) } },
                             focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
                             breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
-                            claudeReadsJournal = { on -> app.saveSettings { it.copy(claudeReadsJournal = on) } },
                             routine = { items -> app.saveSettings { it.copy(routine = items) } },
                             signIn = { activity?.let { app.sync.signIn(it) } },
                             signOut = { app.sync.signOut() },

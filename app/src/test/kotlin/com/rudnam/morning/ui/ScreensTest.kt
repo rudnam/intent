@@ -83,7 +83,8 @@ class ScreensTest {
 
     private fun shot(name: String, content: @Composable () -> Unit) {
         compose.mainClock.autoAdvance = false
-        compose.setContent { MorningTheme { Surface(color = Palette.Ground) { content() } } }
+        // Only the window's colour behind it, as in the app: a Surface would also set the text colour.
+        compose.setContent { MorningTheme { Box(Modifier.background(Palette.Ground), propagateMinConstraints = true) { content() } } }
         compose.mainClock.advanceTimeBy(2_000)
         captureScreenRoboImage("build/outputs/roborazzi/$name.png")
     }

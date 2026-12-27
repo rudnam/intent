@@ -91,9 +91,6 @@ interface Words {
     val edit: String
     val close: String
     val firstTomorrow: String
-    val claudeReadsJournal: String
-    val on: String
-    val off: String
     val logEmpty: String
 
     // Settings
@@ -214,9 +211,6 @@ object En : Words {
     override val edit = "Edit"
     override val close = "Close"
     override val firstTomorrow = "First tomorrow"
-    override val claudeReadsJournal = "Let Claude read entries"
-    override val on = "On"
-    override val off = "Off"
     override val logEmpty = "Each morning gets one row here, starting with your first pomodoro or tick."
 
     override val pomodoroSetting = "Pomodoro"
@@ -342,9 +336,6 @@ object Ja : Words {
     override val edit = "編集"
     override val close = "閉じる"
     override val firstTomorrow = "明日はまず"
-    override val claudeReadsJournal = "Claudeに日記を見せる"
-    override val on = "オン"
-    override val off = "オフ"
     override val logEmpty = "最初のポモドーロかチェックから、朝ごとに一行ずつ記録されます。"
 
     override val pomodoroSetting = "ポモドーロ"

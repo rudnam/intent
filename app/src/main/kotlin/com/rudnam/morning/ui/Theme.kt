@@ -5,11 +5,13 @@ import androidx.compose.animation.core.FiniteAnimationSpec
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
+import androidx.compose.material3.LocalContentColor
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Shapes
 import androidx.compose.material3.Typography
 import androidx.compose.material3.darkColorScheme
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.TextStyle
 import androidx.compose.ui.text.font.Font
@@ -120,5 +122,8 @@ private val Shape = Shapes(
 
 @Composable
 fun MorningTheme(content: @Composable () -> Unit) {
-    MaterialTheme(colorScheme = Scheme, typography = Type, shapes = Shape, content = content)
+    MaterialTheme(colorScheme = Scheme, typography = Type, shapes = Shape) {
+        // Text is black until a Surface or Scaffold says otherwise, and the full-screen pages have neither.
+        CompositionLocalProvider(LocalContentColor provides Palette.Ink, content = content)
+    }
 }

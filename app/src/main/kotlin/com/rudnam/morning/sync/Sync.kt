@@ -32,8 +32,8 @@ import java.security.SecureRandom
 import java.time.ZoneId
 
 /**
- * The focus settings and routine the web shares. [routine] and [claudeReadsJournal] are null
- * only in what the server sends, when no device has sent them yet.
+ * The focus settings and routine the web shares. [routine] is null only in what the server
+ * sends, when no device has sent it yet.
  */
 @Serializable
 data class SharedSettings(
@@ -41,7 +41,6 @@ data class SharedSettings(
     val focusMinutes: Int,
     val breakMinutes: Int,
     val routine: List<RoutineItem>? = null,
-    val claudeReadsJournal: Boolean? = null,
     val timeZone: String? = null,
     val updatedAt: Long,
 )
@@ -137,7 +136,7 @@ class Sync(private val app: IntentApp) {
         app.store.received(
             c.rev, c.mornings,
             c.settings?.let { Settings(label = it.label, focusMinutes = it.focusMinutes, breakMinutes = it.breakMinutes, updatedAt = it.updatedAt) },
-            c.settings?.routine, c.settings?.claudeReadsJournal,
+            c.settings?.routine,
         )
         c.focus?.let { f ->
             _web.value = f.takeIf { it.device == "web" && it.phase != "idle" }
@@ -153,7 +152,7 @@ class Sync(private val app: IntentApp) {
         return true
     }
 
-    private fun shared(s: Settings) = SharedSettings(s.label, s.focusMinutes, s.breakMinutes, s.routine, s.claudeReadsJournal, ZoneId.systemDefault().id, s.updatedAt)
+    private fun shared(s: Settings) = SharedSettings(s.label, s.focusMinutes, s.breakMinutes, s.routine, ZoneId.systemDefault().id, s.updatedAt)
 
     /** The phone's own pomodoro, so the web shows it too. */
     fun focus(f: FocusState, label: String) {

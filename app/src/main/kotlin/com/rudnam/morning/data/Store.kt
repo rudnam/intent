@@ -49,8 +49,7 @@ class Store(private val context: Context) {
             val before = settingsOf(p)
             next = change(before)
             val synced = next.label != before.label || next.focusMinutes != before.focusMinutes ||
-                next.breakMinutes != before.breakMinutes || next.routine != before.routine ||
-                next.claudeReadsJournal != before.claudeReadsJournal
+                next.breakMinutes != before.breakMinutes || next.routine != before.routine
             if (synced && next.updatedAt == before.updatedAt) next = next.copy(updatedAt = System.currentTimeMillis())
             p[settingsKey] = json.encodeToString(next)
         }
@@ -99,9 +98,9 @@ class Store(private val context: Context) {
 
     /**
      * Takes in what the server has, except days changed here that are still to send. The
-     * settings' routine and Claude's access are null when the server has none yet: the phone's then stay.
+     * settings' routine is null when the server has none yet: the phone's then stays.
      */
-    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?, routine: List<RoutineItem>?, claudeReadsJournal: Boolean?) = context.store.edit { p ->
+    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?, routine: List<RoutineItem>?) = context.store.edit { p ->
         val dirty = p[dirtyKey].orEmpty()
         val theirs = mornings.filter { it.day !in dirty }.associateBy { it.day }
         if (theirs.isNotEmpty()) {
@@ -113,8 +112,7 @@ class Store(private val context: Context) {
             p[settingsKey] = json.encodeToString(
                 mine.copy(
                     label = settings.label, focusMinutes = settings.focusMinutes, breakMinutes = settings.breakMinutes,
-                    routine = routine ?: mine.routine,
-                    claudeReadsJournal = claudeReadsJournal ?: mine.claudeReadsJournal, updatedAt = settings.updatedAt,
+                    routine = routine ?: mine.routine, updatedAt = settings.updatedAt,
                 ),
             )
             p[settingsSentKey] = settings.updatedAt

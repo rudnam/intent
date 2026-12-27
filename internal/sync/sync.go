@@ -17,8 +17,7 @@
 //     alarm rang.
 //   - Settings and the running pomodoro (and an older phone's alarm, alarm.go)
 //     are each one value with updatedAt; the later one wins. Settings from a
-//     device that doesn't know the routine, or whether Claude may read the
-//     journal, keep what the server has.
+//     device that doesn't know the routine keep what the server has.
 //   - A pomodoro stopped from elsewhere (stop.go) stays stopped, even if the
 //     device running it moves on to the next phase before it hears.
 package sync
@@ -84,9 +83,6 @@ type Settings struct {
 	// Routine is the morning checklist, in order. Nil means the device
 	// that sent these settings doesn't know about the routine.
 	Routine *[]RoutineItem `json:"routine,omitempty"`
-	// ClaudeReadsJournal lets the MCP server show journal entries. Nil, from
-	// a device that doesn't know it, means no change; never set means no.
-	ClaudeReadsJournal *bool `json:"claudeReadsJournal,omitempty"`
 	// TimeZone is the person's IANA zone, e.g. Asia/Tokyo, so the server
 	// can tell days and times the way they do (MCP).
 	TimeZone  string `json:"timeZone,omitempty"`
@@ -295,9 +291,6 @@ func (s *Store) PutSettings(ctx context.Context, userID int64, v Settings) (Sett
 	return putDoc(ctx, s, userID, "settings", v, func(x Settings) int64 { return x.UpdatedAt }, func(have, v Settings) Settings {
 		if v.Routine == nil {
 			v.Routine = have.Routine
-		}
-		if v.ClaudeReadsJournal == nil {
-			v.ClaudeReadsJournal = have.ClaudeReadsJournal
 		}
 		return v
 	})
