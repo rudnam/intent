@@ -207,6 +207,7 @@ func TestMCPConnectAndTools(t *testing.T) {
 		Mornings []struct {
 			Pomodoros []struct{ Start, End int64 }
 			Deleted   []int64
+			Journal   struct{ Text string }
 		}
 		Focus struct {
 			Phase   string
@@ -249,7 +250,8 @@ func TestMCPConnectAndTools(t *testing.T) {
 		t.Errorf("after stop_pomodoro: %+v", s)
 	}
 
-	// The journal: kept by a device that doesn't know it, and shown to Claude only once allowed.
+	// The journal: kept by a device that doesn't know it, and never shown to Claude,
+	// even when a phone not yet updated still sends the switch that allowed it.
 	entry := `{"pomodoros":[],"journal":{"text":"Forms finally work.","tomorrow":"Exercise 2.6","at":5,"base":0,"by":"phone"}}`
 	call(t, c, srv, "PUT", "/api/mornings/2026-12-15", entry, nil)
 	call(t, c, srv, "PUT", "/api/mornings/2026-12-15", `{"pomodoros":[]}`, nil)
@@ -257,18 +259,16 @@ func TestMCPConnectAndTools(t *testing.T) {
 		b, _ := json.Marshal(rpc(`{"jsonrpc":"2.0","id":8,"method":"tools/call","params":{"name":"get_history","arguments":{"today":"2026-12-16","days":2}}}`))
 		return string(b)
 	}
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"Full Stack Open","focusMinutes":25,"breakMinutes":5,"claudeReadsJournal":true,"updatedAt":4000000000000}`, nil)
 	if got := history(); strings.Contains(got, "Forms") || strings.Contains(got, "2.6") || !strings.Contains(got, `Tue 2026-12-15\",\"recorded\":false`) {
-		t.Errorf("history before it's allowed: %s", got)
+		t.Errorf("history with a journal entry: %s", got)
 	}
-	call(t, c, srv, "PUT", "/api/settings", `{"label":"x","focusMinutes":25,"breakMinutes":5,"claudeReadsJournal":true,"updatedAt":4000000000000}`, nil)
-	// An older device's settings leave the choice alone.
-	call(t, c, srv, "PUT", "/api/settings", `{"label":"Full Stack Open","focusMinutes":25,"breakMinutes":5,"updatedAt":4000000000001}`, nil)
-	if got := history(); !strings.Contains(got, "Forms finally work.") || !strings.Contains(got, `first_tomorrow\":\"Exercise 2.6`) {
-		t.Errorf("history once it's allowed: %s", got)
+	kept := false
+	for _, m := range now().Mornings {
+		kept = kept || m.Journal.Text == "Forms finally work."
 	}
-	call(t, c, srv, "PUT", "/api/settings", `{"label":"Full Stack Open","focusMinutes":25,"breakMinutes":5,"claudeReadsJournal":false,"updatedAt":4000000000002}`, nil)
-	if got := history(); strings.Contains(got, "Forms") {
-		t.Errorf("history after turning it off: %s", got)
+	if !kept {
+		t.Error("the journal wasn't kept")
 	}
 	if code := call(t, c, srv, "PUT", "/api/mornings/2026-12-15", `{"journal":{"text":"`+strings.Repeat("あ", 100_001)+`","at":9,"base":5}}`, nil); code != 400 {
 		t.Errorf("an endless entry = %d", code)

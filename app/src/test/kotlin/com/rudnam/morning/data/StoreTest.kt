@@ -1,6 +1,7 @@
 package com.rudnam.morning.data
 
 import android.app.Application
+import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Settings
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.runBlocking
@@ -31,13 +32,14 @@ class StoreTest {
         assertEquals(0, store.pending().mornings.size)
         assertEquals(null, journal().base)
 
-        store.updateSettings { it.copy(claudeReadsJournal = true) }
+        val stretch = listOf(RoutineItem("r1", "Stretch"))
+        store.updateSettings { it.copy(routine = stretch) }
         val s = store.pending().settings
         assertNotNull(s)
-        // Settings from a server that has never heard of the switch leave it on.
-        store.received(5, emptyList(), Settings(label = "x", updatedAt = s!!.updatedAt + 1), null, null)
-        assertEquals("x" to true, store.settingsNow().let { it.label to it.claudeReadsJournal })
-        store.received(6, emptyList(), Settings(label = "x", updatedAt = s.updatedAt + 2), null, false)
-        assertEquals(false, store.settingsNow().claudeReadsJournal)
+        // Settings from a server that has never heard of the routine leave it be.
+        store.received(5, emptyList(), Settings(label = "x", updatedAt = s!!.updatedAt + 1), null)
+        assertEquals("x" to stretch, store.settingsNow().let { it.label to it.routine })
+        store.received(6, emptyList(), Settings(label = "x", updatedAt = s.updatedAt + 2), emptyList())
+        assertEquals(emptyList<RoutineItem>(), store.settingsNow().routine)
     }
 }

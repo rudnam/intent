@@ -47,8 +47,6 @@ export type Settings = {
   focusMinutes: number;
   breakMinutes: number;
   routine?: RoutineItem[];
-  /** Whether Claude may read the journal; set on the phone. */
-  claudeReadsJournal?: boolean;
   timeZone?: string;
   updatedAt: number;
 };

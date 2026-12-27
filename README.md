@@ -68,8 +68,7 @@ pomodoro runs (the tab title counts down; Space pauses) and the Log.
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
   client registration), for Claude: `get_today`, `get_history` (with the routine
   items missed most), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label` and `set_routine_done`.
-  Journal entries are left out unless Let Claude read entries is on in the phone's
-  settings (off by default).
+  Journal entries are never included.
 
 ```sh
 cd web && npm ci && npm test && npm run build && cd ..

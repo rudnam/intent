@@ -43,10 +43,10 @@ var todayProp = map[string]any{"type": "string", "description": "The user's loca
 
 func init() {
 	add("get_today", "Today's morning",
-		"Today's pomodoros, the routine checklist with what's ticked, what the focus is on, and the pomodoro running now on the phone or the web, if any. With the user's permission, also today's journal entry.",
+		"Today's pomodoros, the routine checklist with what's ticked, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
 		true, map[string]any{"today": todayProp}, []string{"today"}, getToday)
 	add("get_history", "Recent mornings",
-		"One entry per day for the last days, newest first: pomodoros, their label, the routine items left unticked and, with the user's permission, the journal entry. A day with nothing recorded says so. Also the routine items missed most on past days.",
+		"One entry per day for the last days, newest first: pomodoros, their label and the routine items left unticked. A day with nothing recorded says so. Also the routine items missed most on past days.",
 		true, map[string]any{"today": todayProp, "days": map[string]any{"type": "integer", "minimum": 1, "maximum": 90, "description": "How many days back, today included (default 14)."}},
 		[]string{"today"}, getHistory)
 	add("set_focus_label", "Set what to focus on",
@@ -115,20 +115,6 @@ type dayOut struct {
 	Finished    int           `json:"finished_pomodoros"`
 	Pomodoros   []pomodoroOut `json:"pomodoros,omitempty"`
 	RoutineLeft []string      `json:"routine_left,omitempty"`
-	Journal     *journalOut   `json:"journal,omitempty"`
-}
-
-type journalOut struct {
-	Text          string `json:"text,omitempty"`
-	FirstTomorrow string `json:"first_tomorrow,omitempty"`
-}
-
-// journal is m's entry, or nil when there is none or the user hasn't let Claude read it.
-func journal(m *sync.Morning, s sync.Settings) *journalOut {
-	if s.ClaudeReadsJournal == nil || !*s.ClaudeReadsJournal || m.Journal == nil || m.Journal.Text+m.Journal.Tomorrow == "" {
-		return nil
-	}
-	return &journalOut{m.Journal.Text, m.Journal.Tomorrow}
 }
 
 // recorded is whether anything but the journal is on m: an evening's entry
@@ -158,11 +144,7 @@ func left(items []sync.RoutineItem, m *sync.Morning) []string {
 
 func describe(day string, m *sync.Morning, s sync.Settings, loc *time.Location) dayOut {
 	out := dayOut{Day: day}
-	if m == nil {
-		return out
-	}
-	out.Journal = journal(m, s)
-	if !recorded(m) {
+	if m == nil || !recorded(m) {
 		return out
 	}
 	clock := func(ms int64) string { return time.UnixMilli(ms).In(loc).Format("15:04") }
