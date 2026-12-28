@@ -37,3 +37,29 @@ func TestMergeJournal(t *testing.T) {
 		t.Errorf("tomorrow = %+v", got)
 	}
 }
+
+func TestMergeMood(t *testing.T) {
+	mood := func(n int) *int { return &n }
+	base := func(n int64) *int64 { return &n }
+	have := &Journal{Text: "a", Mood: mood(4), At: 5, By: "phone"}
+	for name, c := range map[string]struct {
+		in   Journal
+		want int
+	}{
+		"a new choice":                          {Journal{Text: "a", Mood: mood(2), At: 9, By: "web", Base: base(5)}, 2},
+		"taken back":                            {Journal{Text: "a", Mood: mood(0), At: 9, By: "web", Base: base(5)}, 0},
+		"a device that doesn't know it":         {Journal{Text: "ab", At: 9, By: "web", Base: base(5)}, 4},
+		"chosen unseen by the other":            {Journal{Text: "b", Mood: mood(1), At: 9, By: "web", Base: base(0)}, 1},
+		"chosen unseen, same text":              {Journal{Text: "a", Mood: mood(1), At: 9, By: "web", Base: base(0)}, 1},
+		"written unseen by the other, no mood":  {Journal{Text: "b", Mood: mood(0), At: 9, By: "web", Base: base(0)}, 4},
+		"written unseen by one that lacks mood": {Journal{Text: "b", At: 9, By: "web", Base: base(0)}, 4},
+		"an old copy":                           {Journal{Text: "a", Mood: mood(1), At: 3, By: "web"}, 4},
+	} {
+		if got := mergeJournal(have, &c.in); moodOf(got.Mood) != c.want {
+			t.Errorf("%s: mood = %d", name, moodOf(got.Mood))
+		}
+	}
+	if checkJournal(&Journal{Mood: mood(6)}) == nil {
+		t.Error("a mood of 6 passed")
+	}
+}

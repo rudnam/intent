@@ -48,9 +48,9 @@ data class Morning(
         else copy(pomodoros = pomodoros.filterNot { it.start in starts }, deleted = (deleted + starts).distinct().sorted())
 
     /** The morning with its journal entry changed at [now]; the same when nothing did. */
-    fun write(text: String, tomorrow: String, now: Long): Morning =
-        if (text == journal?.text.orEmpty() && tomorrow == journal?.tomorrow.orEmpty()) this
-        else copy(journal = Journal.edit(journal, text, tomorrow, now))
+    fun write(text: String, mood: Int, now: Long): Morning =
+        if (text == journal?.text.orEmpty() && mood == (journal?.mood ?: 0)) this
+        else copy(journal = Journal.edit(journal, text, mood, now))
 
     /** This morning, changed since [sent] went to the server, which answered [kept]: still to send, but from there. */
     fun since(sent: Morning, kept: Morning): Morning {

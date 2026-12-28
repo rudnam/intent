@@ -21,9 +21,9 @@ class StoreTest {
         val day = "2026-12-15"
         suspend fun journal() = store.mornings.first().single().journal!!
 
-        store.write(day, "one", "")
+        store.write(day, "one", 0)
         val sent = store.pending().mornings.single()
-        store.write(day, "one two", "")
+        store.write(day, "one two", 0)
         // The answer to the first comes back after the second was typed: it is still to send, from there.
         store.sent(sent, sent.copy(journal = sent.journal!!.copy(base = null)))
         assertEquals("one two" to sent.journal!!.at, journal().text to journal().base)

@@ -90,6 +90,9 @@ interface Words {
     val write: String
     val edit: String
     val close: String
+    val mood: String
+    /** From awful to great. */
+    val moods: List<String>
     val firstTomorrow: String
     val logEmpty: String
 
@@ -210,6 +213,8 @@ object En : Words {
     override val write = "Write"
     override val edit = "Edit"
     override val close = "Close"
+    override val mood = "Mood"
+    override val moods = listOf("Awful", "Bad", "Okay", "Good", "Great")
     override val firstTomorrow = "First tomorrow"
     override val logEmpty = "Each morning gets one row here, starting with your first pomodoro or tick."
 
@@ -335,6 +340,8 @@ object Ja : Words {
     override val write = "書く"
     override val edit = "編集"
     override val close = "閉じる"
+    override val mood = "気分"
+    override val moods = listOf("最悪", "悪い", "ふつう", "良い", "最高")
     override val firstTomorrow = "明日はまず"
     override val logEmpty = "最初のポモドーロかチェックから、朝ごとに一行ずつ記録されます。"
 

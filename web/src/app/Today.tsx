@@ -21,7 +21,6 @@ type Props = {
 export function Today({ today, data, onStart, onSettings, onTick, onJournal }: Props) {
   const m = data.mornings[today];
   const s = data.settings;
-  const first = data.mornings[addDays(today, -1)]?.journal?.tomorrow?.trim();
   const [picking, setPicking] = useState(false);
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart(today), i)).filter((d) => d <= today);
   const win = windowOf(week.map((d) => data.mornings[d]));
@@ -41,7 +40,6 @@ export function Today({ today, data, onStart, onSettings, onTick, onJournal }: P
             {picking && <LabelPicker mornings={data.mornings} settings={s} onChange={onSettings} onClose={() => setPicking(false)} />}
           </div>
         </div>
-        {first && <p className="first">{first}</p>}
         <Rolling className="big" text={`${String(s.focusMinutes).padStart(2, '0')}:00`} />
         <div className="bar" />
         <div className="actions">

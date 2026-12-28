@@ -74,6 +74,8 @@ const en = {
 
   journal: 'Journal',
   write: 'Write',
+  mood: 'Mood',
+  moods: ['Awful', 'Bad', 'Okay', 'Good', 'Great'],
   firstTomorrow: 'First tomorrow',
   close: 'Close',
 
@@ -162,6 +164,8 @@ const ja: Words = {
 
   journal: '日記',
   write: '書く',
+  mood: '気分',
+  moods: ['最悪', '悪い', 'ふつう', '良い', '最高'],
   firstTomorrow: '明日はまず',
   close: '閉じる',
 

@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Journal } from './api.ts';
 import { label } from './days.ts';
-import { MAX_TEXT, MAX_TOMORROW, rebase } from './journal.ts';
+import { MAX_TEXT, rebase } from './journal.ts';
+import { MoodPicker } from './Mood.tsx';
 import { w } from './words.ts';
 
 const SAVE_MS = 600;
 
-type Entry = { text: string; tomorrow: string };
-const entryOf = (j?: Journal): Entry => ({ text: j?.text ?? '', tomorrow: j?.tomorrow ?? '' });
+type Entry = { text: string; mood: number };
+const entryOf = (j?: Journal): Entry => ({ text: j?.text ?? '', mood: j?.mood ?? 0 });
 
 /** The day's entry on a blank page. It saves as you type; there is nothing to press. */
 export function JournalPage({ day, journal, onWrite, onClose }: { day: string; journal?: Journal; onWrite: (e: Entry) => void; onClose: () => void }) {
@@ -21,7 +22,7 @@ export function JournalPage({ day, journal, onWrite, onClose }: { day: string; j
 
   const save = useRef(() => {
     const e = latest.current;
-    if (e.text === saved.current.text && e.tomorrow === saved.current.tomorrow) return;
+    if (e.text === saved.current.text && e.mood === saved.current.mood) return;
     saved.current = e;
     write.current(e);
   }).current;
@@ -29,10 +30,10 @@ export function JournalPage({ day, journal, onWrite, onClose }: { day: string; j
   const theirs = entryOf(journal);
   useEffect(() => {
     const was = saved.current;
-    if (theirs.text === was.text && theirs.tomorrow === was.tomorrow) return;
+    if (theirs.text === was.text && theirs.mood === was.mood) return;
     saved.current = theirs;
-    setEntry((e) => ({ text: rebase(was.text, theirs.text, e.text, '\n\n'), tomorrow: rebase(was.tomorrow, theirs.tomorrow, e.tomorrow, ' / ') }));
-  }, [theirs.text, theirs.tomorrow]);
+    setEntry((e) => ({ text: rebase(was.text, theirs.text, e.text, '\n\n'), mood: e.mood === was.mood ? theirs.mood : e.mood }));
+  }, [theirs.text, theirs.mood]);
 
   useEffect(() => {
     const id = setTimeout(save, SAVE_MS);
@@ -66,10 +67,7 @@ export function JournalPage({ day, journal, onWrite, onClose }: { day: string; j
         onFocus={(e) => e.currentTarget.setSelectionRange(e.currentTarget.value.length, e.currentTarget.value.length)}
         onChange={(e) => setEntry({ ...entry, text: e.target.value })}
       />
-      <label>
-        <span>{w.firstTomorrow}</span>
-        <input maxLength={MAX_TOMORROW} value={entry.tomorrow} onChange={(e) => setEntry({ ...entry, tomorrow: e.target.value })} />
-      </label>
+      <MoodPicker mood={entry.mood} onChange={(mood) => setEntry({ ...entry, mood })} />
     </main>
   );
 }

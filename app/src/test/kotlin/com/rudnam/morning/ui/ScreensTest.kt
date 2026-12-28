@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.rudnam.morning.R
@@ -97,37 +98,38 @@ class ScreensTest {
         issues: List<Issue> = emptyList(),
         update: String? = null,
         weather: WeatherState? = null,
-        first: String? = null,
-    ) = TodayScreen(TodayState(today, morning, settings, focus, now, issues, update, weather = weather, first = first), TodayActions())
+    ) = TodayScreen(TodayState(today, morning, settings, focus, now, issues, update, weather = weather), TodayActions())
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15")) }
 
     private val entry = Journal(
         "Got through the forms part and finally saw why the state kept resetting. Long walk after lunch, cold but clear.\n\nCalled in the evening. Should sleep earlier than yesterday.",
-        "Exercises 2.6 to 2.10",
+        mood = 4,
     )
-
-    @Test fun todayFirst() = shot("1d-today-first") { today(Morning("2026-12-15"), first = entry.tomorrow) }
 
     @Test fun journal() = shot("16-journal") { JournalScreen(today, entry, { _, _ -> }, {}) }
 
     @Test fun jaJournal() = shotJa("ja-5-journal") { JournalScreen(today, null, { _, _ -> }, {}) }
 
     @Test fun journalSavesAsYouType() {
-        val written = mutableListOf<Pair<String, String>>()
+        val written = mutableListOf<Pair<String, Int>>()
         var stored by androidx.compose.runtime.mutableStateOf<Journal?>(null)
-        compose.setContent { MorningTheme { JournalScreen(today, stored, { t, f -> written += t to f; stored = Journal(t, f) }, {}) } }
+        compose.setContent { MorningTheme { JournalScreen(today, stored, { t, f -> written += t to f; stored = Journal(t, mood = f) }, {}) } }
         val page = compose.onNodeWithContentDescription("Journal")
         page.performTextInput("Forms")
         compose.waitUntil(5_000) { written.isNotEmpty() }
-        assertEquals(listOf("Forms" to ""), written)
+        assertEquals(listOf("Forms" to 0), written)
         // The web's text comes in under what is typed on here.
         stored = Journal("From the web\n\nForms")
         compose.waitForIdle()
         page.assertTextContains("From the web\n\nForms")
-        compose.onNodeWithContentDescription("First tomorrow").performTextInput("2.6")
+        compose.onNodeWithContentDescription("Good").performClick()
         compose.waitUntil(5_000) { written.size == 2 }
-        assertEquals("From the web\n\nForms" to "2.6", written.last())
+        assertEquals("From the web\n\nForms" to 4, written.last())
+        // The chosen face again takes it back.
+        compose.onNodeWithContentDescription("Good").performClick()
+        compose.waitUntil(5_000) { written.size == 3 }
+        assertEquals(0, written.last().second)
     }
 
     @Test fun todayWeatherWalk() = shot("1b-today-weather-walk") {
