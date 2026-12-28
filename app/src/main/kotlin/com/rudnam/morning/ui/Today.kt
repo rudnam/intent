@@ -63,8 +63,6 @@ data class TodayState(
     /** A pomodoro running in the web app: shown here, controlled there. */
     val web: FocusState? = null,
     val weather: WeatherState? = null,
-    /** What yesterday's journal entry says to do first today. */
-    val first: String? = null,
 )
 
 class TodayActions(
@@ -243,10 +241,7 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
                 Text(t, style = MaterialTheme.typography.bodySmall, color = if (t.endsWith("today")) Palette.Done else Palette.Dim)
             }
         }
-        if (!running) {
-            LabelChip(s.settings.label, Modifier.padding(top = 10.dp), a.choose)
-            s.first?.let { Text(it, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.padding(top = 10.dp)) }
-        }
+        if (!running) LabelChip(s.settings.label, Modifier.padding(top = 10.dp), a.choose)
         else if (s.settings.label.isNotBlank()) Text(s.settings.label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
         val left = if (running) f.remaining(s.now) else s.settings.focusMinutes * 60_000L
         RollingText(

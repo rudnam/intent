@@ -198,6 +198,12 @@ fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave:
                             modifier = Modifier.padding(top = if (it.text.isBlank()) 0.dp else 8.dp),
                         )
                     }
+                    it.mood?.takeIf { m -> m in 1..5 }?.let { m ->
+                        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
+                            Face(m, on = true, 24.dp)
+                            Text(words.moods[m - 1], style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
+                        }
+                    }
                 }
                 if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros, Modifier.padding(top = if (journal == null) 0.dp else 16.dp))
                 for (p in pomodoros) {

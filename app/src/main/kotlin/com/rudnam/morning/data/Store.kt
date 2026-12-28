@@ -132,8 +132,8 @@ class Store(private val context: Context) {
         updateMorning(day) { it.tick(id, done, System.currentTimeMillis()) }
 
     /** Changes the journal entry of [day], now. */
-    suspend fun write(day: String, text: String, tomorrow: String) =
-        updateMorning(day) { it.write(text, tomorrow, System.currentTimeMillis()) }
+    suspend fun write(day: String, text: String, mood: Int) =
+        updateMorning(day) { it.write(text, mood, System.currentTimeMillis()) }
 
     /** Changes the morning that [millis] falls in. */
     suspend fun updateMorningAt(millis: Long, change: (Morning) -> Morning) =

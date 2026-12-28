@@ -153,7 +153,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         val stored = mornings ?: return
         JournalScreen(
             LocalDate.parse(day), stored.firstOrNull { it.day == day }?.journal,
-            onWrite = { text, tomorrow -> app.scope.launch { app.store.write(day, text, tomorrow) } },
+            onWrite = { text, mood -> app.scope.launch { app.store.write(day, text, mood) } },
             onClose = { writing = null },
         )
         return
@@ -194,7 +194,6 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                                 ?.let(Updates::name),
                             web = web,
                             weather = weather,
-                            first = days.firstOrNull { it.day == today.minusDays(1).toString() }?.journal?.tomorrow?.trim()?.ifEmpty { null },
                         ),
                         actions,
                     )

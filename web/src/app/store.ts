@@ -210,7 +210,7 @@ export function useStore() {
 
   /** Changes day's journal entry. */
   const writeJournal = useCallback(
-    (day: string, change: { text: string; tomorrow: string }) =>
+    (day: string, change: { text: string; mood: number }) =>
       writeMornings([{ day, pomodoros: [], journal: edit(current.current.mornings[day]?.journal, change, Date.now()) }]),
     [writeMornings],
   );

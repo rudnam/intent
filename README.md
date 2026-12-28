@@ -24,8 +24,8 @@ phone works without signing in.
   starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
   a Live Update: a chip in the status bar.
 - **Journal:** one plain-text entry a day, on a blank page that opens from Today
-  and saves as you type. Its last line, First tomorrow, shows under the label the
-  next morning. Tapping a day in the Log shows its entry. There is no reminder
+  and saves as you type, with an optional mood: one of five faces, tapped again to
+  take it back. Tapping a day in the Log shows its entry. There is no reminder
   and a day without one is not marked.
 - **Log:** one row per morning, newest first, with an adaptive timeline of its
   pomodoros. A day with nothing shows a dash. Tap a row to read its journal entry, fix its routine ticks
@@ -58,7 +58,7 @@ pomodoro runs (the tab title counts down; Space pauses) and the Log.
   (less those deleted, whose start times it keeps so no device brings them back),
   routine ticks go item by item to the newest change (each tick carries its
   time). A journal entry goes to the newest edit; when two devices edited it
-  unseen by each other, both texts are kept (`internal/sync/journal.go`). The
+  unseen by each other, both texts are kept, with the mood last chosen (`internal/sync/journal.go`). The
   server stores entries as plain text, in its backups too. The label, lengths and routine items (`PUT /api/settings`; a client
   that sends no routine keeps the stored one) and the running pomodoro (`PUT
   /api/focus`) go to the newest write. The server still takes in the alarm that

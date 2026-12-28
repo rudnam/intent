@@ -22,10 +22,13 @@ export type Morning = {
   journal?: Journal;
 };
 
-/** What was written about a day: the entry, and what to do first the next morning. */
+/** What was written about a day: the entry, and how the day felt. */
 export type Journal = {
   text: string;
+  /** What to do first the next morning; no longer asked for, shown where it was written. */
   tomorrow?: string;
+  /** 1 (awful) to 5 (great), 0 once taken back. */
+  mood?: number;
   /** The entry's version: when it last changed. */
   at: number;
   /** Who wrote this version. */

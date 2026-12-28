@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { counts, type Morning } from './api.ts';
 import { clock, label } from './days.ts';
 import { written } from './journal.ts';
+import { Face } from './Mood.tsx';
 import { w } from './words.ts';
 
 /** A day's journal entry, and its pomodoros, to delete ones that shouldn't be there. Nothing changes until Save. */
@@ -30,6 +31,12 @@ export function EditDay({ m, onSave, onClose }: { m: Morning; onSave: (deleted: 
               {j?.tomorrow?.trim() && (
                 <p className="entry dim">
                   {w.firstTomorrow}: {j.tomorrow.trim()}
+                </p>
+              )}
+              {!!j?.mood && (
+                <p className="felt">
+                  <Face mood={j.mood} on size={24} />
+                  {w.moods[j.mood - 1]}
                 </p>
               )}
             </>

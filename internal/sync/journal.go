@@ -9,10 +9,15 @@ import (
 )
 
 // Journal is what the person wrote about a day: one entry of plain text, and
-// what to do first the next morning.
+// how the day felt.
 type Journal struct {
-	Text     string `json:"text"`
+	Text string `json:"text"`
+	// Tomorrow is what to do first the next morning, from devices that still
+	// ask for it.
 	Tomorrow string `json:"tomorrow,omitempty"`
+	// Mood is 1 (awful) to 5 (great), or 0 once taken back. Nil, from a
+	// device that doesn't know it, means no change.
+	Mood *int `json:"mood,omitempty"`
 	// At is the entry's version: when it was last changed (epoch
 	// milliseconds), and always later than the version it was changed from.
 	At int64 `json:"at"`
@@ -36,12 +41,15 @@ func checkJournal(j *Journal) error {
 	if utf8.RuneCountInString(j.Text) > maxJournal || utf8.RuneCountInString(j.Tomorrow) > maxTomorrow || len(j.By) > 64 {
 		return httpx.Errorf(http.StatusBadRequest, "journal entry too long")
 	}
+	if j.Mood != nil && (*j.Mood < 0 || *j.Mood > 5) {
+		return httpx.Errorf(http.StatusBadRequest, "mood must be 0 to 5")
+	}
 	return nil
 }
 
 // mergeJournal combines the entry the server has with the one a device sends.
 // An edit of the server's version replaces it. An edit of an older one was made
-// without seeing what changed since, so both texts are kept.
+// without seeing what changed since, so both texts are kept, with the mood it chose.
 func mergeJournal(have, in *Journal) *Journal {
 	if in == nil {
 		return have
@@ -50,6 +58,9 @@ func mergeJournal(have, in *Journal) *Journal {
 	next.Base = nil
 	if have == nil {
 		return &next
+	}
+	if next.Mood == nil {
+		next.Mood = have.Mood
 	}
 	edited := in.Base != nil
 	switch {
@@ -68,10 +79,21 @@ func mergeJournal(have, in *Journal) *Journal {
 		return have
 	}
 	text, tomorrow := join(have.Text, in.Text, "\n\n"), join(have.Tomorrow, in.Tomorrow, " / ")
-	if text == have.Text && tomorrow == have.Tomorrow {
+	mood := next.Mood
+	if mood != nil && *mood == 0 {
+		mood = have.Mood // the other device's choice, rather than none
+	}
+	if text == have.Text && tomorrow == have.Tomorrow && moodOf(mood) == moodOf(have.Mood) {
 		return have
 	}
-	return &Journal{Text: text, Tomorrow: tomorrow, At: max(have.At, in.At) + 1}
+	return &Journal{Text: text, Tomorrow: tomorrow, Mood: mood, At: max(have.At, in.At) + 1}
+}
+
+func moodOf(m *int) int {
+	if m == nil {
+		return 0
+	}
+	return *m
 }
 
 // join keeps both texts, or the longer when it already has the other in it.
