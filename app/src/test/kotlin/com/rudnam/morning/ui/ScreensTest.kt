@@ -24,6 +24,7 @@ import androidx.compose.runtime.Composable
 import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
+import androidx.compose.ui.test.onNodeWithText
 import androidx.compose.ui.test.performClick
 import androidx.compose.ui.test.performTextInput
 import com.github.takahirom.roborazzi.captureScreenRoboImage
@@ -202,13 +203,24 @@ class ScreensTest {
 
     @Test fun editDetails() = shot("15-edit-details") {
         fun p(h: Int, m: Int) = Pomodoro(t(15, h, m), t(15, h, m) + 25 * 60_000, true)
-        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30)), journal = entry).ticked(2), items, { _, _ -> }, {})
+        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30)), journal = entry).ticked(2), items, { _, _ -> }, {}, {})
+    }
+
+    @Test fun aDaysJournalOpensFromTheLog() {
+        var sent: Map<String, com.rudnam.morning.model.Tick>? = null
+        var saved = false
+        compose.setContent { MorningTheme { EditDay(editDay, null, items, { _, _ -> saved = true }, { sent = it }, {}) } }
+        // Nothing recorded that day: it can still be written, with the ticks made so far kept.
+        compose.onNodeWithText(items.first().name).performClick()
+        compose.onNodeWithText("Write").performClick()
+        assertEquals(mapOf(items.first().id to true), sent?.mapValues { it.value.done })
+        assertEquals(false, saved)
     }
 
     @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
 
     @Test fun jaEditDetails() = shotJa("ja-4-edit-details") {
-        EditDay(editDay, Morning(editDay.toString()), items, { _, _ -> }, {})
+        EditDay(editDay, Morning(editDay.toString()), items, { _, _ -> }, {}, {})
     }
 
     @Composable
