@@ -288,31 +288,28 @@ export function Routine({ items, m, onTick, onChange }: Props) {
         items.length > 0 && (
           <div className="rbody" inert={isFolded || undefined}>
             <div>
-              {items.map((i) => {
-                const on = !!m?.routine?.[i.id]?.done;
-                return (
-                  <button
-                    key={i.id}
-                    type="button"
-                    className={`ritem${on ? ' on' : ''}`}
-                    role="checkbox"
-                    aria-checked={on}
-                    onClick={() => onTick(i.id, !on)}
-                  >
-                    <svg className="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                      <circle className="ring" cx="10" cy="10" r="9.25" />
-                      <circle className="fill" cx="10" cy="10" r="10" />
-                      <path className="mark" d="M5.8 10.4l3 3 5.5-6" />
-                    </svg>
-                    <span className="name">{i.name}</span>
-                  </button>
-                );
-              })}
+              {items.map((i) => (
+                <RoutineTick key={i.id} name={i.name} on={!!m?.routine?.[i.id]?.done} onTick={(on) => onTick(i.id, on)} />
+              ))}
             </div>
           </div>
         )
       )}
     </section>
+  );
+}
+
+/** One item to tick: the circle fills, the mark draws, the name is struck through. */
+export function RoutineTick({ name, on, onTick }: { name: string; on: boolean; onTick: (on: boolean) => void }) {
+  return (
+    <button type="button" className={`ritem${on ? ' on' : ''}`} role="checkbox" aria-checked={on} onClick={() => onTick(!on)}>
+      <svg className="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
+        <circle className="ring" cx="10" cy="10" r="9.25" />
+        <circle className="fill" cx="10" cy="10" r="10" />
+        <path className="mark" d="M5.8 10.4l3 3 5.5-6" />
+      </svg>
+      <span className="name">{name}</span>
+    </button>
   );
 }
 

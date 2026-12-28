@@ -16,6 +16,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.lazy.LazyColumn
+import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.foundation.lazy.items
@@ -71,7 +73,7 @@ private fun items(rows: List<LogRow>, today: LocalDate): List<LogItem> = buildLi
 
 /** One plain row per morning, newest first. Tap a row to fix it. */
 @Composable
-fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}, onTap: (LocalDate) -> Unit) {
+fun LogScreen(rows: List<LogRow>, today: LocalDate, state: LazyListState = rememberLazyListState(), onTimeSpent: () -> Unit = {}, onTap: (LocalDate) -> Unit) {
     if (rows.isEmpty()) {
         Box(Modifier.fillMaxSize().padding(32.dp), contentAlignment = Alignment.Center) {
             Text(
@@ -81,7 +83,7 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, onTimeSpent: () -> Unit = {}
         }
         return
     }
-    LazyColumn(Modifier.fillMaxSize(), contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+    LazyColumn(Modifier.fillMaxSize(), state, contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
         val list = items(rows, today)
         items(list, key = { it.key }) { item ->
             when (item) {
@@ -166,10 +168,13 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
 /**
  * A morning's details, opened by tapping its row in the log: its journal entry, pomodoros to delete, and the
  * routine to tick what was done but not recorded. Saving sends only what changed here, so
- * nothing else on that morning is overwritten.
+ * nothing else on that morning is overwritten. [onJournal] opens the day's journal page.
  */
 @Composable
-fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave: (ticks: Map<String, Tick>, deleted: Set<Long>) -> Unit, onDismiss: () -> Unit) {
+fun EditDay(
+    day: LocalDate, morning: Morning?, items: List<RoutineItem>,
+    onSave: (ticks: Map<String, Tick>, deleted: Set<Long>) -> Unit, onJournal: (ticks: Map<String, Tick>) -> Unit, onDismiss: () -> Unit,
+) {
     var changed by remember { mutableStateOf(emptyMap<String, Tick>()) }
     var deleted by remember { mutableStateOf(emptySet<Long>()) }
     val pomodoros = morning?.pomodoros.orEmpty().filter { it.counts }
@@ -186,11 +191,11 @@ fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave:
         },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                if (pomodoros.isEmpty() && items.isEmpty() && journal == null) {
-                    Text(words.widgetEmpty, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim)
+                Row(verticalAlignment = Alignment.CenterVertically) {
+                    DetailSection(words.journal, Modifier.weight(1f))
+                    QuietButton(if (journal == null) words.write else words.edit) { onJournal(changed) }
                 }
                 journal?.let {
-                    DetailSection(words.journal)
                     if (it.text.isNotBlank()) Text(it.text.trim(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
                     if (it.tomorrow.isNotBlank()) {
                         Text(
@@ -205,11 +210,11 @@ fun EditDay(day: LocalDate, morning: Morning?, items: List<RoutineItem>, onSave:
                         }
                     }
                 }
-                if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros, Modifier.padding(top = if (journal == null) 0.dp else 16.dp))
+                if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros, Modifier.padding(top = if (journal == null) 4.dp else 16.dp))
                 for (p in pomodoros) {
                     PomodoroRow(p, p.start in deleted) { deleted = if (it) deleted + p.start else deleted - p.start }
                 }
-                if (items.isNotEmpty()) DetailSection(words.routine, Modifier.padding(top = if (pomodoros.isEmpty() && journal == null) 0.dp else 16.dp))
+                if (items.isNotEmpty()) DetailSection(words.routine, Modifier.padding(top = if (pomodoros.isEmpty() && journal == null) 4.dp else 16.dp))
                 for (item in items) {
                     RoutineRow(item.name, done(item), Modifier.heightIn(min = 44.dp)) {
                         changed = changed + (item.id to Tick(it, System.currentTimeMillis()))

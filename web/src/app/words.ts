@@ -83,7 +83,6 @@ const en = {
   cancel: 'Cancel',
   undo: 'Undo',
   delete: 'Delete',
-  editDetails: 'Edit details',
 
   connect: (name: string) => `Connect ${name}?`,
   connectBody: (host: string) => `It will be able to read your mornings and change what you focus on. You'll go back to ${host}.`,
@@ -173,7 +172,6 @@ const ja: Words = {
   cancel: 'キャンセル',
   undo: '取り消す',
   delete: '削除',
-  editDetails: '詳細を編集',
 
   connect: (name) => `${name} と連携しますか？`,
   connectBody: (host) => `朝の記録を読み、取り組むことを変更できるようになります。このあと ${host} に戻ります。`,

@@ -4,7 +4,7 @@
 // is lost offline); GET /api/sync brings in what the phone did.
 
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { api, DEFAULT_SETTINGS, IDLE, Unauthorized, type Focus, type Morning, type Settings } from './api.ts';
+import { api, DEFAULT_SETTINGS, IDLE, Unauthorized, type Focus, type Morning, type Settings, type Tick } from './api.ts';
 import { edit, onto } from './journal.ts';
 import { running, type MorningWrite } from './timer.ts';
 import * as outbox from './outbox.ts';
@@ -215,8 +215,13 @@ export function useStore() {
     [writeMornings],
   );
 
-  /** Deletes the pomodoros of day that started at starts, everywhere and for good. */
-  const deletePomodoros = useCallback((day: string, starts: number[]) => writeMornings([{ day, pomodoros: [], deleted: starts }]), [writeMornings]);
+  /** Changes ticks of day, and deletes its pomodoros that started at deleted, everywhere and for good. */
+  const fixDay = useCallback(
+    (day: string, routine: Record<string, Tick>, deleted: number[]) => {
+      if (Object.keys(routine).length || deleted.length) writeMornings([{ day, pomodoros: [], routine, deleted }]);
+    },
+    [writeMornings],
+  );
 
-  return { status, email, data, offline, writeMornings, setFocus, setSettings, tick, writeJournal, deletePomodoros };
+  return { status, email, data, offline, writeMornings, setFocus, setSettings, tick, writeJournal, fixDay };
 }

@@ -197,7 +197,7 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 button.tr { width: 100%; padding: 0; background: none; border-width: 0 0 1px; text-align: left; transition: background-color .2s; }
 button.tr:hover { background: #10181C; }
 
-/* A day's pomodoros, to delete some. */
+/* A day's details: its journal entry, pomodoros and routine. */
 .edit { width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 24px; background: var(--card-high); color: var(--ink); overflow: hidden; }
 .edit[open] { animation: pop .18s var(--settle) both; }
 .edit::backdrop { background: rgba(0,0,0,.6); }
@@ -206,6 +206,11 @@ button.tr:hover { background: #10181C; }
 .sheet p { margin: 0; font-size: 14px; }
 .sheet h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .sheet .body { overflow-y: auto; }
+.sheet .sh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
+.sheet .sh h3 { margin: 0; }
+.sheet .sh .quiet { min-height: 36px; font-weight: 500; }
+.sheet .ritem { border-color: #2A373E; }
+.sheet .check .mark { stroke: var(--card-high); }
 .sheet .entry { font-size: 15px; line-height: 23px; white-space: pre-wrap; overflow-wrap: anywhere; }
 .sheet .entry + .entry { margin-top: 8px; font-size: 14px; }
 .sheet ul { margin: 0; padding: 0; list-style: none; }

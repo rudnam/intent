@@ -1,8 +1,6 @@
-import { useState } from 'react';
 import { EditDay } from './EditDay.tsx';
-import { counts, type Morning } from './api.ts';
+import { counts, type Morning, type RoutineItem, type Tick } from './api.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
-import { written } from './journal.ts';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf, type Window } from './timeline.ts';
 import { w } from './words.ts';
@@ -33,31 +31,29 @@ function focus(m?: Morning): string {
 type Props = {
   mornings: Record<string, Morning>;
   today: string;
+  items: RoutineItem[];
+  /** The day whose details are open. */
+  open?: string;
+  onOpen: (day?: string) => void;
   onTimeSpent: () => void;
-  onDelete: (day: string, starts: number[]) => void;
+  onSave: (day: string, ticks: Record<string, Tick>, deleted: number[]) => void;
+  onJournal: (day: string) => void;
 };
 
-/** The columns of a row; a day with pomodoros or a journal entry opens. */
+/** The columns of a row, which opens the day. */
 function Day({ r, win, onOpen }: { r: Row; win: Window; onOpen: () => void }) {
   const text = focus(r.m);
-  const cells = (
-    <>
+  return (
+    <button className="tr" aria-haspopup="dialog" onClick={onOpen}>
       <span className="day">{short(r.day)}</span>
       <Timeline m={r.m} window={win} />
       <span className={text === '—' ? 'faint' : ''}>{text}</span>
       <span className="accent">{r.label}</span>
-    </>
-  );
-  if (text === '—' && !written(r.m?.journal)) return <div className="tr">{cells}</div>;
-  return (
-    <button className="tr" aria-haspopup="dialog" onClick={onOpen}>
-      {cells}
     </button>
   );
 }
 
-export function Log({ mornings, today, onTimeSpent, onDelete }: Props) {
-  const [editing, setEditing] = useState<Morning>();
+export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave, onJournal }: Props) {
   const list = rows(mornings, today);
   if (list.length === 0) {
     return (
@@ -98,19 +94,20 @@ export function Log({ mornings, today, onTimeSpent, onDelete }: Props) {
                 <span>{w.focusOn}</span>
               </div>
               {g.rows.map((r) => (
-                <Day key={r.day} r={r} win={win} onOpen={() => setEditing(r.m)} />
+                <Day key={r.day} r={r} win={win} onOpen={() => onOpen(r.day)} />
               ))}
             </div>
           </section>
         );
       })}
-      {editing && (
+      {open && (
         <EditDay
-          m={editing}
-          onSave={(starts) => {
-            if (starts.length) onDelete(editing.day, starts);
-          }}
-          onClose={() => setEditing(undefined)}
+          day={open}
+          m={mornings[open]}
+          items={items}
+          onSave={(ticks, deleted) => onSave(open, ticks, deleted)}
+          onJournal={() => onJournal(open)}
+          onClose={() => onOpen(undefined)}
         />
       )}
     </main>

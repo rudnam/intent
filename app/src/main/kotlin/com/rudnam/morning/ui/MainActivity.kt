@@ -21,6 +21,7 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -109,7 +110,9 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     var timeSpent by rememberSaveable { mutableStateOf(false) }
     // The running pomodoro opens full screen; back (or "Today") goes to the tabs, the card opens it again.
     var focusOpen by rememberSaveable { mutableStateOf(false) }
+    // The day open in the log, still open on the way back from its journal page, with the log where it was.
     var editing by remember { mutableStateOf<LocalDate?>(null) }
+    val logList = rememberLazyListState()
     // The day being written about: the one it was opened on, even when 04:00 passes meanwhile.
     var writing by rememberSaveable { mutableStateOf<String?>(null) }
 
@@ -203,7 +206,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                         label = "timeSpent",
                     ) { open ->
                         if (open) TimeSpentScreen(days, today) { timeSpent = false }
-                        else LogScreen(LogRows.build(days, today), today, onTimeSpent = { timeSpent = true }) { editing = it }
+                        else LogScreen(LogRows.build(days, today), today, logList, onTimeSpent = { timeSpent = true }) { editing = it }
                     }
                     Tab.Settings -> SettingsScreen(
                         settings,
@@ -245,6 +248,11 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                 val running = FocusService.current.value
                 if (running.phase == Phase.Focus && running.startedAt in deleted) FocusService.stop(app)
                 editing = null
+            },
+            onJournal = { ticks ->
+                // Ticks made so far are kept; pomodoros are only ever deleted by Save.
+                if (ticks.isNotEmpty()) app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks) } }
+                writing = day.toString()
             },
             onDismiss = { editing = null },
         )

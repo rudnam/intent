@@ -25,11 +25,11 @@ phone works without signing in.
   a Live Update: a chip in the status bar.
 - **Journal:** one plain-text entry a day, on a blank page that opens from Today
   and saves as you type, with an optional mood: one of five faces, tapped again to
-  take it back. Tapping a day in the Log shows its entry. There is no reminder
+  take it back. Opening a day in the Log shows its entry, to edit there too; Today never shows it. There is no reminder
   and a day without one is not marked.
 - **Log:** one row per morning, newest first, with an adaptive timeline of its
-  pomodoros. A day with nothing shows a dash. Tap a row to read its journal entry, fix its routine ticks
-  or delete pomodoros (a timer left running, say); the web's Log deletes them too.
+  pomodoros. A day with nothing shows a dash. Tap a row, on the phone or the web, to read or edit its
+  journal entry, fix its routine ticks or delete pomodoros (a timer left running, say).
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It
   stays away during a pomodoro, which an update would end. `update/Updates.kt`.
