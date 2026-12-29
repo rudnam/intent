@@ -139,7 +139,8 @@ object Widgets {
             draw(context, force = false, ticking = true)
             delay(TICKED_MS)
         }
-        val items = store.settingsNow().routine
+        val allItems = store.settingsNow().routine
+        val items = allItems.filter { it.isDueOn(day) }
         val morning = store.mornings.first().firstOrNull { it.day == day.toString() }
         val finishing = done && items.isNotEmpty() && items.all { it.id == id || morning?.done(it) == true }
         if (finishing) {
@@ -166,8 +167,8 @@ object Widgets {
 
     private suspend fun draw(context: Context, force: Boolean, ticking: Boolean) = lock.withLock {
         val store = app(context).store
-        val items = store.settingsNow().routine
         val day = today()
+        val items = store.settingsNow().routine.filter { it.isDueOn(day) }
         val morning = store.mornings.first().firstOrNull { it.day == day.toString() }
         val manager = AppWidgetManager.getInstance(context)
         for (look in Look.entries) {
@@ -221,6 +222,13 @@ object Widgets {
         val open = openApp(context)
         v.setTextViewText(R.id.title, words.routine)
         v.setTextViewText(R.id.date, words.dayLabel(day))
+        val doneCount = items.count { m?.done(it) == true }
+        if (items.isNotEmpty() && doneCount > 0 && doneCount < items.size) {
+            v.setTextViewText(R.id.count, "$doneCount/${items.size}")
+            v.setViewVisibility(R.id.count, View.VISIBLE)
+        } else {
+            v.setViewVisibility(R.id.count, View.GONE)
+        }
         v.setOnClickPendingIntent(R.id.header, open)
         v.setTextViewText(R.id.folded_title, words.routine)
         v.setTextViewText(R.id.folded_done, words.done)
@@ -290,7 +298,15 @@ object Widgets {
         v.setTextViewText(R.id.next_done_title, words.routine)
         v.setTextViewText(R.id.next_done_tag, words.done)
         v.setOnClickPendingIntent(R.id.next_done, openApp(context))
-        val at = items.indexOfFirst { m?.done(it) != true }
+        val hour = ZonedDateTime.now().hour
+        val activePart = when {
+            hour < 12 -> "morning"
+            hour < 18 -> "day"
+            else -> "evening"
+        }
+        val at = items.indexOfFirst { it.partOrMorning == activePart && m?.done(it) != true }
+            .takeIf { it >= 0 }
+            ?: items.indexOfFirst { m?.done(it) != true }
         val next = items.getOrNull(at)
         if (next == null) {
             if (items.isEmpty()) {

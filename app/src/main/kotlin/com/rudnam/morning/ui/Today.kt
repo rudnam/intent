@@ -63,6 +63,7 @@ data class TodayState(
     /** A pomodoro running in the web app: shown here, controlled there. */
     val web: FocusState? = null,
     val weather: WeatherState? = null,
+    val yesterday: Morning? = null,
 )
 
 class TodayActions(
@@ -99,11 +100,12 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
         }
         WeatherCard(s.weather, a.allowLocation, a.refreshWeather)
         FocusCard(s, a)
+        val yesterday = s.morning?.let { m -> s.yesterday } ?: s.yesterday
         AnimatedVisibility(
             s.settings.routine.isNotEmpty(),
             enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically(),
         ) {
-            RoutineCard(s.settings.routine, s.morning, a.tick)
+            RoutineCard(s.settings.routine, s.morning, a.tick, today = s.today, yesterday = yesterday)
         }
         JournalCard(s.morning?.journal, a.journal)
         // Below the morning, not above it: an update can wait, the morning can't.
@@ -227,7 +229,21 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
     val f = web ?: s.focus
     val running = f.phase != Phase.Idle
     val finished = s.morning?.finished ?: 0
-    Panel(if (running && web == null) Modifier.clickable(onClick = a.open) else Modifier) {
+    val focusCardMod = if (running && web == null) Modifier.clickable(onClick = a.open) else Modifier
+    val heroGlow = androidx.compose.ui.graphics.Brush.radialGradient(
+        colors = listOf(Palette.Accent.copy(alpha = 0.11f), Palette.Accent.copy(alpha = 0.02f), androidx.compose.ui.graphics.Color.Transparent),
+        center = androidx.compose.ui.geometry.Offset(500f, -120f),
+        radius = 860f,
+    )
+    Column(
+        focusCardMod
+            .fillMaxWidth()
+            .clip(MaterialTheme.shapes.large)
+            .background(androidx.compose.ui.graphics.Color(0xFF131C21))
+            .background(heroGlow)
+            .border(1.dp, androidx.compose.ui.graphics.Color.White.copy(alpha = 0.075f), MaterialTheme.shapes.large)
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+    ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(words.focus, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
             val tag = when {

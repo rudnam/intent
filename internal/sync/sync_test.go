@@ -73,3 +73,42 @@ func TestStoppedRunStaysStopped(t *testing.T) {
 		t.Errorf("a new run must start: %+v", got)
 	}
 }
+
+func TestMergePreservesPomodoroLabel(t *testing.T) {
+	t.Parallel()
+	have := Morning{Day: "2026-12-29", Pomodoros: []Pomodoro{{Start: 100, Label: "Intent app"}}}
+	got := Merge(have, Morning{Day: "2026-12-29", Pomodoros: []Pomodoro{{Start: 100, End: ptr[int64](200), Done: true}}})
+	if len(got.Pomodoros) != 1 || got.Pomodoros[0].Label != "Intent app" || !got.Pomodoros[0].Done {
+		t.Fatalf("expected label preserved on winning pomodoro: %+v", got.Pomodoros)
+	}
+	// If the earlier copy had no label and the incoming unfinished copy has one, keep it.
+	have2 := Morning{Day: "2026-12-29", Pomodoros: []Pomodoro{{Start: 100, End: ptr[int64](200), Done: true}}}
+	got2 := Merge(have2, Morning{Day: "2026-12-29", Pomodoros: []Pomodoro{{Start: 100, Label: "Reading"}}})
+	if got2.Pomodoros[0].Label != "Reading" || !got2.Pomodoros[0].Done {
+		t.Fatalf("expected incoming label kept on existing winning pomodoro: %+v", got2.Pomodoros)
+	}
+}
+
+func TestCheckRoutinePartAndDays(t *testing.T) {
+	t.Parallel()
+	items := []RoutineItem{
+		{ID: "a", Name: "Stretch", Part: "morning", Days: []int{5, 1, 3, 1}},
+		{ID: "b", Name: "Walk", Part: "day"},
+		{ID: "c", Name: "Read", Part: "evening"},
+		{ID: "d", Name: "Legacy"},
+	}
+	if err := checkRoutine(&items); err != nil {
+		t.Fatalf("valid routine rejected: %v", err)
+	}
+	if len(items[0].Days) != 3 || items[0].Days[0] != 1 || items[0].Days[1] != 3 || items[0].Days[2] != 5 {
+		t.Errorf("expected sorted deduplicated days [1 3 5], got %v", items[0].Days)
+	}
+	badPart := []RoutineItem{{ID: "a", Name: "X", Part: "midnight"}}
+	if err := checkRoutine(&badPart); err == nil {
+		t.Errorf("expected invalid part error")
+	}
+	badDay := []RoutineItem{{ID: "a", Name: "X", Days: []int{7}}}
+	if err := checkRoutine(&badDay); err == nil {
+		t.Errorf("expected invalid day error")
+	}
+}

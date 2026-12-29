@@ -9,14 +9,15 @@ import { SignIn } from './SignIn.tsx';
 import { useStore } from './store.ts';
 import { advance, pause, remaining, resume, running, start, stop, stoppedElsewhere, type Step } from './timer.ts';
 import { askToNotify, notify, play, prime } from './sound.ts';
-import { TimeSpent } from './TimeSpent.tsx';
+import { Review } from './Review.tsx';
 import { Today } from './Today.tsx';
 import { w } from './words.ts';
 
-type Route = 'today' | 'log' | 'time' | 'journal' | 'connect';
+type Route = 'today' | 'log' | 'review' | 'time' | 'journal' | 'connect';
 
 function routeOf(path: string): Route {
   if (path.startsWith('/app/log')) return 'log';
+  if (path.startsWith('/app/review')) return 'review';
   if (path.startsWith('/app/time')) return 'time';
   if (path.startsWith('/app/journal')) return 'journal';
   if (path.startsWith('/app/connect')) return 'connect';
@@ -134,8 +135,11 @@ export function App() {
             <a href="/app/" aria-current={route === 'today' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('today'))}>
               {w.today}
             </a>
-            <a href="/app/log" aria-current={route === 'log' || route === 'time' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), setOpened(undefined), go('log'))}>
+            <a href="/app/log" aria-current={route === 'log' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), setOpened(undefined), go('log'))}>
               {w.log}
+            </a>
+            <a href="/app/review" aria-current={route === 'review' || route === 'time' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('review'))}>
+              {w.review}
             </a>
           </nav>
           {store.offline && <span className="offline">{w.offline}</span>}
@@ -144,8 +148,14 @@ export function App() {
           </button>
         </div>
       </header>
-      {route === 'time' ? (
-        <TimeSpent mornings={data.mornings} today={today} onBack={() => go('log')} />
+      {route === 'review' || route === 'time' ? (
+        <Review
+          mornings={data.mornings}
+          items={data.settings.routine ?? []}
+          today={today}
+          initialTab={route === 'time' ? 'focus' : 'habits'}
+          onBack={route === 'time' ? () => go('log') : undefined}
+        />
       ) : route === 'log' ? (
         <Log
           mornings={data.mornings}
@@ -153,7 +163,7 @@ export function App() {
           items={data.settings.routine ?? []}
           open={opened}
           onOpen={setOpened}
-          onTimeSpent={() => go('time')}
+          onTimeSpent={() => go('review')}
           onSave={store.fixDay}
           onJournal={(day) => {
             logScroll.current = scrollY;
@@ -181,5 +191,15 @@ export function App() {
 /** The entry of the day it was opened on, even when 04:00 passes while writing. */
 function DayJournal({ store, day: openedOn, onClose }: { store: ReturnType<typeof useStore>; day: string; onClose: () => void }) {
   const [day] = useState(openedOn);
-  return <JournalPage day={day} journal={store.data.mornings[day]?.journal} onWrite={(e) => store.writeJournal(day, e)} onClose={onClose} />;
+  const m = store.data.mornings[day];
+  return (
+    <JournalPage
+      day={day}
+      journal={m?.journal}
+      m={m}
+      routineItems={store.data.settings.routine ?? []}
+      onWrite={(e) => store.writeJournal(day, e)}
+      onClose={onClose}
+    />
+  );
 }

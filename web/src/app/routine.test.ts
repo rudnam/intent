@@ -2,12 +2,16 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import {
   addRoutineItem,
+  dueRoutine,
+  isDueOn,
   MAX_ROUTINE,
   MAX_ROUTINE_NAME,
   moveRoutineItem,
   newRoutineId,
+  partOf,
   removeRoutineItem,
   renameRoutineItem,
+  updateRoutineItem,
 } from './routine.ts';
 
 test('newRoutineId generates 10 alphanumeric chars and avoids collisions', () => {
@@ -76,4 +80,26 @@ test('moveRoutineItem reorders within bounds', () => {
   assert.equal(moveRoutineItem(items, 1, 1), items);
   assert.equal(moveRoutineItem(items, -1, 1), items);
   assert.equal(moveRoutineItem(items, 0, 3), items);
+});
+
+test('isDueOn, dueRoutine, partOf, and updateRoutineItem handle parts and weekday cadence', () => {
+  const items = [
+    { id: 'm', name: 'Stretch' },
+    { id: 'd', name: 'Strength', part: 'day' as const, days: [2, 4, 6] }, // Tue, Thu, Sat
+    { id: 'e', name: 'Read', part: 'evening' as const },
+  ];
+  assert.equal(partOf(items[0]), 'morning');
+  assert.equal(partOf(items[1]), 'day');
+  assert.equal(partOf(items[2]), 'evening');
+  // 2026-12-29 is Tuesday (2), 2026-12-28 is Monday (1)
+  assert.equal(isDueOn(items[1], '2026-12-29'), true);
+  assert.equal(isDueOn(items[1], '2026-12-28'), false);
+  assert.deepEqual(dueRoutine(items, '2026-12-29').map((i) => i.id), ['m', 'd', 'e']);
+  assert.deepEqual(dueRoutine(items, '2026-12-28').map((i) => i.id), ['m', 'e']);
+
+  const updated = updateRoutineItem(items, 'm', { part: 'evening', days: [5, 1, 1] });
+  assert.equal(updated[0].part, 'evening');
+  assert.deepEqual(updated[0].days, [1, 5]);
+  const cleared = updateRoutineItem(updated, 'm', { days: [0, 1, 2, 3, 4, 5, 6] });
+  assert.equal(cleared[0].days, undefined);
 });

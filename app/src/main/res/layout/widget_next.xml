@@ -25,7 +25,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="18dp"
-            android:paddingEnd="16dp">
+            android:paddingEnd="18dp">
 
             <!-- The name, in two: the new one rolls up as the old one goes. -->
             <ViewFlipper
@@ -88,7 +88,7 @@
             android:gravity="center_vertical"
             android:orientation="horizontal"
             android:paddingStart="18dp"
-            android:paddingEnd="16dp">
+            android:paddingEnd="18dp">
             <TextView
                 android:id="@+id/next_done_title"
                 android:layout_width="0dp"
@@ -104,10 +104,10 @@
                 android:layout_height="wrap_content"
                 android:background="@drawable/widget_tag"
                 android:fontFamily="sans-serif-medium"
-                android:paddingStart="9dp"
-                android:paddingTop="2dp"
-                android:paddingEnd="9dp"
-                android:paddingBottom="2dp"
+                android:paddingStart="10dp"
+                android:paddingTop="3dp"
+                android:paddingEnd="10dp"
+                android:paddingBottom="3dp"
                 android:textColor="@color/widget_done"
                 android:textSize="12sp" />
         </LinearLayout>

@@ -10,7 +10,7 @@ data class Span(val from: Int, val to: Int)
 data class TimelineWindow(val from: Int, val to: Int, val ticks: List<String>)
 
 /** One row of the log: a morning as plain text and a timeline. An empty [focus] means nothing to show. */
-data class LogRow(val date: LocalDate, val focus: String, val label: String?, val spans: List<Span> = emptyList())
+data class LogRow(val date: LocalDate, val focus: String, val label: String?, val spans: List<Span> = emptyList(), val mood: Int? = null)
 
 object LogRows {
     /**
@@ -24,8 +24,14 @@ object LogRows {
         var d = first
         while (!d.isAfter(today)) {
             val m = byDay[d]
-            val label = m?.label?.takeIf { it.isNotBlank() && m.pomodoros.isNotEmpty() }
-            rows += LogRow(d, focus(m, zone), label, spans(m, zone))
+            val counted = m?.pomodoros.orEmpty().filter { it.counts }
+            val distinct = counted.mapNotNull { m?.pomodoroLabel(it) }.distinct()
+            val label = when {
+                distinct.isNotEmpty() -> distinct.joinToString(" · ")
+                else -> m?.label?.takeIf { it.isNotBlank() && m.pomodoros.isNotEmpty() }
+            }
+            val mood = m?.journal?.mood?.takeIf { it in 1..5 }
+            rows += LogRow(d, focus(m, zone), label, spans(m, zone), mood)
             d = d.plusDays(1)
         }
         return rows.asReversed()

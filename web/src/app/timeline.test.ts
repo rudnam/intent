@@ -97,3 +97,18 @@ test('excludes unfinished and under-1-minute pomodoros', () => {
   assert.deepEqual(windowOf([m]), DEFAULT_WINDOW);
   assert.deepEqual(barsOf(m, DEFAULT_WINDOW), []);
 });
+
+test('tooltip includes pomodoro label when present', () => {
+  const m: Morning = {
+    day: '2026-12-29',
+    label: 'Fallback',
+    pomodoros: [
+      { start: t(29, 5, 10), end: t(29, 5, 35), done: true, label: 'Japanese study' },
+      { start: t(29, 6, 0), end: t(29, 6, 25), done: true },
+    ],
+  };
+  const bars = barsOf(m, DEFAULT_WINDOW);
+  assert.equal(bars.length, 2);
+  assert.ok(bars[0].tip.includes('Japanese study'), bars[0].tip);
+  assert.ok(bars[1].tip.includes('Fallback'), bars[1].tip);
+});

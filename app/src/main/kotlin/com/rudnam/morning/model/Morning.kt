@@ -4,7 +4,7 @@ import kotlinx.serialization.Serializable
 
 /** One pomodoro: [done] when it ran its full length, unfinished when stopped early. Times are epoch millis. */
 @Serializable
-data class Pomodoro(val start: Long, val end: Long? = null, val done: Boolean = false) {
+data class Pomodoro(val start: Long, val end: Long? = null, val done: Boolean = false, val label: String? = null) {
     /**
      * Whether it counts: running, finished, or stopped after at least a minute. One stopped
      * early counts for the time it ran and looks like any other, just shorter; a stop within
@@ -36,6 +36,9 @@ data class Morning(
 ) {
     /** Pomodoros that ended and count, stopped-early ones included. */
     val finished: Int get() = pomodoros.count { it.end != null && it.counts }
+
+    /** The label [p] belongs to, falling back to the morning's legacy [label]. */
+    fun pomodoroLabel(p: Pomodoro): String? = p.label?.takeIf(String::isNotBlank) ?: label?.takeIf(String::isNotBlank)
 
     fun done(item: RoutineItem): Boolean = routine[item.id]?.done == true
 
@@ -73,10 +76,28 @@ data class Morning(
 @Serializable
 data class Tick(val done: Boolean, val at: Long)
 
-/** One thing on the morning checklist. [id] never changes, so renaming keeps its ticks. */
+/**
+ * One thing on the routine checklist. [id] never changes, so renaming keeps its ticks.
+ * [part] is optional ("morning", "day", "evening"); [days] is optional weekdays (0=Sun..6=Sat), empty = every day.
+ */
 @Serializable
-data class RoutineItem(val id: String, val name: String) {
+data class RoutineItem(
+    val id: String,
+    val name: String,
+    val part: String? = null,
+    val days: List<Int> = emptyList(),
+) {
+    /** Whether this item is scheduled on [date] (empty [days] means every day). */
+    fun isDueOn(date: java.time.LocalDate): Boolean {
+        if (days.isEmpty()) return true
+        return (date.dayOfWeek.value % 7) in days
+    }
+
+    /** Normalized part of day, defaulting to "morning". */
+    val partOrMorning: String get() = part?.takeIf { it in PARTS } ?: "morning"
+
     companion object {
+        val PARTS = listOf("morning", "day", "evening")
         private val chars = "abcdefghijklmnopqrstuvwxyz0123456789"
 
         /** A new item with a random id, so two devices adding items offline can't collide. */

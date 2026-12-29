@@ -1,4 +1,4 @@
-import { counts, type Morning } from './api.ts';
+import { counts, pomodoroLabel, type Morning } from './api.ts';
 import { w } from './words.ts';
 
 export type Total = { label: string | null; minutes: number };
@@ -8,9 +8,12 @@ export function totals(mornings: Morning[], from: string | null): Total[] {
   const by = new Map<string | null, number>();
   for (const m of mornings) {
     if (from && m.day < from) continue;
-    const ms = m.pomodoros.reduce((s, p) => s + (p.end && counts(p) ? Math.max(0, p.end - p.start) : 0), 0);
-    const key = m.label?.trim() || null;
-    by.set(key, (by.get(key) ?? 0) + ms);
+    for (const p of m.pomodoros) {
+      if (!p.end || !counts(p)) continue;
+      const ms = Math.max(0, p.end - p.start);
+      const key = pomodoroLabel(p, m) ?? null;
+      by.set(key, (by.get(key) ?? 0) + ms);
+    }
   }
   return [...by]
     .map(([label, ms]) => ({ label, minutes: Math.floor(ms / 60_000) }))

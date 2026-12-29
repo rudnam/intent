@@ -15,3 +15,21 @@ test('totals per label, most first, from a day on', () => {
   assert.equal(format(545), '9 h 05');
   assert.equal(format(45), '45 min');
 });
+
+test('totals split multiple labels within the same day and fall back to morning label', () => {
+  const ms = [
+    {
+      day: '2026-12-29',
+      label: 'Intent app',
+      pomodoros: [
+        { start: 0, end: 25 * M, done: true, label: 'Intent app' },
+        { start: 30 * M, end: 55 * M, done: true }, // falls back to day label
+        { start: 60 * M, end: 85 * M, done: true, label: 'Japanese study' },
+      ],
+    },
+  ];
+  assert.deepEqual(totals(ms, null), [
+    { label: 'Intent app', minutes: 50 },
+    { label: 'Japanese study', minutes: 25 },
+  ]);
+});

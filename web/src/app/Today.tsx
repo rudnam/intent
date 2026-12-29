@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { counts, type Morning, type Settings } from './api.ts';
+import { counts, pomodoroLabel, type Morning, type Settings } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
 import { written } from './journal.ts';
 import { Routine } from './Routine.tsx';
@@ -50,7 +50,15 @@ export function Today({ today, data, onStart, onSettings, onTick, onJournal }: P
       </section>
 
       <aside>
-        <Routine key={today} items={s.routine ?? []} m={m} onTick={onTick} onChange={(routine) => onSettings({ routine })} />
+        <Routine
+          key={today}
+          today={today}
+          items={s.routine ?? []}
+          m={m}
+          yesterday={data.mornings[addDays(today, -1)]}
+          onTick={onTick}
+          onChange={(routine) => onSettings({ routine })}
+        />
         <section>
           <a className="open" href="/app/journal" onClick={(e) => (e.preventDefault(), onJournal())}>
             <h2>{w.journal}</h2>
@@ -81,7 +89,7 @@ export function Today({ today, data, onStart, onSettings, onTick, onJournal }: P
 
 function MorningRows({ m }: { m?: Morning }) {
   const rows: [string, string][] = [];
-  m?.pomodoros.filter(counts).forEach((p, i) => rows.push([w.pomodoro(i + 1), `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}`]));
+  m?.pomodoros.filter(counts).forEach((p, i) => rows.push([pomodoroLabel(p, m) ?? w.pomodoro(i + 1), `${clock(p.start)} – ${p.end ? clock(p.end) : '…'}`]));
   if (rows.length === 0) return <p className="dim empty">{w.nothingYet}</p>;
   return (
     <>
