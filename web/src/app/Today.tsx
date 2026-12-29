@@ -60,12 +60,6 @@ export function Today({ today, data, onStart, onSettings, onTick, onJournal }: P
           onChange={(routine) => onSettings({ routine })}
         />
         <section>
-          <a className="open" href="/app/journal" onClick={(e) => (e.preventDefault(), onJournal())}>
-            <h2>{w.journal}</h2>
-            <span>{written(m?.journal) ? w.edit : w.write}</span>
-          </a>
-        </section>
-        <section>
           <h2>{w.thisMorning}</h2>
           <MorningRows m={m} />
         </section>
@@ -81,6 +75,12 @@ export function Today({ today, data, onStart, onSettings, onTick, onJournal }: P
               <Timeline m={data.mornings[d]} window={win} />
             </div>
           ))}
+        </section>
+        <section>
+          <a className="open" href="/app/journal" onClick={(e) => (e.preventDefault(), onJournal())}>
+            <h2>{w.journal}</h2>
+            <span>{written(m?.journal) ? w.edit : w.write}</span>
+          </a>
         </section>
       </aside>
     </main>
