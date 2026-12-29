@@ -3,6 +3,7 @@ package sync
 import "testing"
 
 func TestMergeJournal(t *testing.T) {
+	t.Parallel()
 	entry := func(text string, at int64, by string) *Journal { return &Journal{Text: text, At: at, By: by} }
 	edit := func(text string, at, base int64, by string) *Journal {
 		return &Journal{Text: text, At: at, By: by, Base: &base}
@@ -39,6 +40,7 @@ func TestMergeJournal(t *testing.T) {
 }
 
 func TestMergeMood(t *testing.T) {
+	t.Parallel()
 	mood := func(n int) *int { return &n }
 	base := func(n int64) *int64 { return &n }
 	have := &Journal{Text: "a", Mood: mood(4), At: 5, By: "phone"}
