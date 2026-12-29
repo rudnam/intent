@@ -82,8 +82,9 @@ class FocusService : Service() {
         state.value = FocusState(Phase.Focus, startedAt = now, endsAt = now + length, number = number, length = length, run = if (number == 1) now else state.value.run)
         show()
         app.scope.launch {
+            val lbl = s.label.trim().takeIf { it.isNotBlank() }
             app.store.updateMorningAt(now) { m ->
-                m.copy(label = m.label ?: s.label.takeIf { it.isNotBlank() }, pomodoros = m.pomodoros + Pomodoro(now))
+                m.copy(label = m.label ?: lbl, pomodoros = m.pomodoros + Pomodoro(now, label = lbl))
             }
         }
         arm()

@@ -24,6 +24,8 @@ interface Words {
     // Tabs and shared
     val today: String
     val log: String
+    val review: String
+    val habits: String
     val settings: String
     val done: String
     val cancel: String
@@ -40,6 +42,14 @@ interface Words {
 
     // Routine
     val routine: String
+    val morning: String
+    val day: String
+    val evening: String
+    val partOfDay: String
+    val repeatDays: String
+    val everyDay: String
+    val missedYesterday: String
+    fun routineDoneCount(done: Int, total: Int): String
     val routineDoneShowList: String
     val addItem: String
     val routineItem: String
@@ -78,10 +88,13 @@ interface Words {
     val other: String
     fun startMinutes(minutes: Int): String
 
-    // Log
+    // Log & Review
     val timeSpent: String
+    val thisWeek: String
     val thisMonth: String
     val allTime: String
+    fun activeDaysOf(n: Int, of: Int): String
+    val noHabitsYet: String
     val noLabel: String
     val noPomodorosYet: String
     val editDetails: String
@@ -151,6 +164,8 @@ object En : Words {
 
     override val today = "Today"
     override val log = "Log"
+    override val review = "Review"
+    override val habits = "Habits"
     override val settings = "Settings"
     override val done = "Done"
     override val cancel = "Cancel"
@@ -166,6 +181,14 @@ object En : Words {
     override val delete = "Delete"
 
     override val routine = "Routine"
+    override val morning = "Morning"
+    override val day = "Day"
+    override val evening = "Evening"
+    override val partOfDay = "Time of day"
+    override val repeatDays = "Days"
+    override val everyDay = "Every day"
+    override val missedYesterday = "Missed yesterday"
+    override fun routineDoneCount(done: Int, total: Int) = "$done/$total routine"
     override val routineDoneShowList = "Routine, all done. Show the list"
     override val addItem = "Add item"
     override val routineItem = "Routine item"
@@ -203,8 +226,11 @@ object En : Words {
     override fun startMinutes(minutes: Int) = "Start $minutes min"
 
     override val timeSpent = "Time spent"
+    override val thisWeek = "This week"
     override val thisMonth = "This month"
     override val allTime = "All time"
+    override fun activeDaysOf(n: Int, of: Int) = "$n of $of days"
+    override val noHabitsYet = "No habits yet."
     override val noLabel = "No label"
     override val noPomodorosYet = "No pomodoros yet."
     override val editDetails = "Edit details"
@@ -278,6 +304,8 @@ object Ja : Words {
 
     override val today = "今日"
     override val log = "記録"
+    override val review = "振り返り"
+    override val habits = "習慣"
     override val settings = "設定"
     override val done = "完了"
     override val cancel = "キャンセル"
@@ -293,6 +321,14 @@ object Ja : Words {
     override val delete = "削除"
 
     override val routine = "ルーティン"
+    override val morning = "朝"
+    override val day = "昼"
+    override val evening = "夜"
+    override val partOfDay = "時間帯"
+    override val repeatDays = "曜日"
+    override val everyDay = "毎日"
+    override val missedYesterday = "昨日は未完了"
+    override fun routineDoneCount(done: Int, total: Int) = "ルーティン $done/$total"
     override val routineDoneShowList = "ルーティン完了。一覧を表示"
     override val addItem = "項目を追加"
     override val routineItem = "ルーティンの項目"
@@ -330,8 +366,11 @@ object Ja : Words {
     override fun startMinutes(minutes: Int) = "${minutes}分で始める"
 
     override val timeSpent = "使った時間"
+    override val thisWeek = "今週"
     override val thisMonth = "今月"
     override val allTime = "すべて"
+    override fun activeDaysOf(n: Int, of: Int) = "${of}日中 ${n}日"
+    override val noHabitsYet = "まだ習慣はありません。"
     override val noLabel = "ラベルなし"
     override val noPomodorosYet = "まだポモドーロはありません。"
     override val editDetails = "詳細を編集"

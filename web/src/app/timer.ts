@@ -21,8 +21,9 @@ function focusPhase(now: number, number: number, s: Settings, run?: number): Foc
 }
 
 export function start(now: number, s: Settings): Step {
+  const lbl = s.label.trim() || undefined;
   const f = focusPhase(now, 1, s, now);
-  return { focus: f, writes: [{ day: dayOf(now), pomodoros: [{ start: now }], label: s.label || undefined }], sound: 'start' };
+  return { focus: f, writes: [{ day: dayOf(now), pomodoros: [{ start: now, label: lbl }], label: lbl }], sound: 'start' };
 }
 
 export function pause(f: Focus, now: number): Focus {
@@ -35,7 +36,7 @@ export function resume(f: Focus, now: number): Focus {
 
 /** Stopping mid-pomodoro keeps it in the log as unfinished. */
 export function stop(f: Focus, now: number): Step {
-  const writes = f.phase === 'focus' ? [{ day: dayOf(f.startedAt), pomodoros: [{ start: f.startedAt, end: now }] }] : [];
+  const writes = f.phase === 'focus' ? [{ day: dayOf(f.startedAt), pomodoros: [{ start: f.startedAt, end: now, label: f.label?.trim() || undefined }] }] : [];
   return { focus: { ...f, phase: 'idle', paused: false, updatedAt: now }, writes, sound: null };
 }
 
@@ -62,18 +63,19 @@ export function advance(f: Focus, now: number, s: Settings): Step | null {
   const at = f.endsAt;
   const writes: MorningWrite[] = [];
   let next: Focus;
+  const lbl = s.label.trim() || undefined;
   if (f.phase === 'focus') {
-    writes.push({ day: dayOf(f.startedAt), pomodoros: [{ start: f.startedAt, end: at, done: true }] });
+    writes.push({ day: dayOf(f.startedAt), pomodoros: [{ start: f.startedAt, end: at, done: true, label: f.label?.trim() || undefined }] });
     if (s.breakMinutes > 0) {
       const length = s.breakMinutes * MINUTE;
       next = { ...f, phase: 'break', startedAt: at, endsAt: at + length, length, updatedAt: now };
     } else {
       next = { ...focusPhase(at, f.number + 1, s, f.run), updatedAt: now };
-      writes.push({ day: dayOf(at), pomodoros: [{ start: at }], label: s.label || undefined });
+      writes.push({ day: dayOf(at), pomodoros: [{ start: at, label: lbl }], label: lbl });
     }
   } else {
     next = { ...focusPhase(at, f.number + 1, s, f.run), updatedAt: now };
-    writes.push({ day: dayOf(at), pomodoros: [{ start: at }], label: s.label || undefined });
+    writes.push({ day: dayOf(at), pomodoros: [{ start: at, label: lbl }], label: lbl });
   }
   if (late) {
     // Undo the phase that would have started; keep the finished pomodoro.

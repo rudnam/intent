@@ -1,4 +1,4 @@
-import { counts, type Morning } from './api.ts';
+import { counts, pomodoroLabel, type Morning } from './api.ts';
 import { clock, minuteOfDay, START_HOUR } from './days.ts';
 import { w } from './words.ts';
 
@@ -43,7 +43,9 @@ function spansOf(m?: Morning): Span[] {
     const toRaw = minuteOfDay(p.end);
     const to = Math.min(DAY_TO, p.end > p.start && toRaw < from ? toRaw + 24 * 60 : toRaw);
     if (to > from) {
-      out.push({ from, to, tip: w.pomodoroTip(++n, clock(p.start), clock(p.end)) });
+      const tip = w.pomodoroTip(++n, clock(p.start), clock(p.end));
+      const lbl = pomodoroLabel(p, m);
+      out.push({ from, to, tip: lbl ? `${tip} · ${lbl}` : tip });
     }
   }
   return out;

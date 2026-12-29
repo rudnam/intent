@@ -1,11 +1,12 @@
 import { EditDay } from './EditDay.tsx';
-import { counts, type Morning, type RoutineItem, type Tick } from './api.ts';
+import { counts, pomodoroLabel, type Morning, type RoutineItem, type Tick } from './api.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
+import { Face } from './Mood.tsx';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf, type Window } from './timeline.ts';
 import { w } from './words.ts';
 
-type Row = { day: string; m?: Morning; label?: string };
+type Row = { day: string; m?: Morning; label?: string; mood?: number };
 
 /** One row per day from the first morning on record to today, newest first. */
 function rows(mornings: Record<string, Morning>, today: string): Row[] {
@@ -14,9 +15,11 @@ function rows(mornings: Record<string, Morning>, today: string): Row[] {
   const out: Row[] = [];
   for (let d = days[0]; d <= today; d = addDays(d, 1)) {
     const m = mornings[d];
-    const l = m?.pomodoros.length ? m.label : undefined;
-    // Every day with pomodoros says what they were on, even the same as the day before.
-    out.push({ day: d, m, label: l || undefined });
+    const counted = (m?.pomodoros ?? []).filter(counts);
+    const distinctLabels = [...new Set(counted.map((p) => pomodoroLabel(p, m)).filter((l): l is string => !!l))];
+    const l = distinctLabels.length ? distinctLabels.join(' · ') : m?.pomodoros.length ? m.label : undefined;
+    const mood = m?.journal?.mood && m.journal.mood >= 1 && m.journal.mood <= 5 ? m.journal.mood : undefined;
+    out.push({ day: d, m, label: l || undefined, mood });
   }
   return out.reverse();
 }
@@ -48,7 +51,8 @@ function Day({ r, win, onOpen }: { r: Row; win: Window; onOpen: () => void }) {
       <span className="day">{short(r.day)}</span>
       <Timeline m={r.m} window={win} />
       <span className={text === '—' ? 'faint' : ''}>{text}</span>
-      <span className="accent">{r.label}</span>
+      <span className="accent label-col">{r.label}</span>
+      <span className="mood-col">{r.mood ? <Face mood={r.mood} on size={18} /> : null}</span>
     </button>
   );
 }
@@ -78,8 +82,8 @@ export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave,
             <div className="month">
               <h1>{g.name}</h1>
               {i === 0 && (
-                <a className="back more" href="/app/time" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
-                  {w.timeSpent}
+                <a className="back more" href="/app/review" onClick={(e) => (e.preventDefault(), onTimeSpent())}>
+                  {w.review}
                   <svg width="14" height="14" viewBox="0 0 14 14" aria-hidden="true">
                     <path d="M5.6 3.5 9.1 7l-3.5 3.5" fill="none" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" strokeLinejoin="round" />
                   </svg>
@@ -92,6 +96,7 @@ export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave,
                 <TimelineAxis window={win} />
                 <span>{w.pomodoros}</span>
                 <span>{w.focusOn}</span>
+                <span />
               </div>
               {g.rows.map((r) => (
                 <Day key={r.day} r={r} win={win} onOpen={() => onOpen(r.day)} />

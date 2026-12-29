@@ -43,6 +43,7 @@ type Pomodoro struct {
 	Start int64  `json:"start"`
 	End   *int64 `json:"end,omitempty"`
 	Done  bool   `json:"done,omitempty"`
+	Label string `json:"label,omitempty"`
 }
 
 // Tick is one routine item on one morning: done or not, and when that was
@@ -68,11 +69,15 @@ type Morning struct {
 	Journal *Journal `json:"journal,omitempty"`
 }
 
-// RoutineItem is one thing on the morning checklist. The id is made on the
+// RoutineItem is one thing on the checklist. The id is made on the
 // device that added it and never changes, so renaming keeps its ticks.
+// Part is optional ("morning", "day", "evening"); Days is optional weekdays
+// (0=Sun..6=Sat), empty meaning every day.
 type RoutineItem struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
+	Part string `json:"part,omitempty"`
+	Days []int  `json:"days,omitempty"`
 }
 
 // Settings are what both devices share about focusing.
@@ -144,8 +149,16 @@ func Merge(have, in Morning) Morning {
 				continue
 			}
 			q, ok := byStart[p.Start]
-			if !ok || better(p, q) {
+			if !ok {
 				byStart[p.Start] = p
+			} else if better(p, q) {
+				if p.Label == "" && q.Label != "" {
+					p.Label = q.Label
+				}
+				byStart[p.Start] = p
+			} else if q.Label == "" && p.Label != "" {
+				q.Label = p.Label
+				byStart[p.Start] = q
 			}
 		}
 	}
@@ -517,13 +530,30 @@ func checkRoutine(items *[]RoutineItem) error {
 		return httpx.Errorf(http.StatusBadRequest, "at most %d routine items", maxRoutine)
 	}
 	seen := map[string]bool{}
-	for _, it := range *items {
+	for i := range *items {
+		it := &(*items)[i]
 		if it.ID == "" || len(it.ID) > maxRoutineID || seen[it.ID] {
 			return httpx.Errorf(http.StatusBadRequest, "each routine item needs its own id of 1 to %d characters", maxRoutineID)
 		}
 		seen[it.ID] = true
 		if n := len(strings.TrimSpace(it.Name)); n == 0 || len(it.Name) > maxRoutineName {
 			return httpx.Errorf(http.StatusBadRequest, "routine item names must be 1 to %d characters", maxRoutineName)
+		}
+		switch it.Part {
+		case "", "morning", "day", "evening":
+		default:
+			return httpx.Errorf(http.StatusBadRequest, "routine part must be morning, day, evening or empty")
+		}
+		if len(it.Days) > 0 {
+			days := make([]int, 0, len(it.Days))
+			for _, d := range it.Days {
+				if d < 0 || d > 6 {
+					return httpx.Errorf(http.StatusBadRequest, "routine days must be 0 (Sunday) to 6 (Saturday)")
+				}
+				days = append(days, d)
+			}
+			slices.Sort(days)
+			it.Days = slices.Compact(days)
 		}
 	}
 	return nil

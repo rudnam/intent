@@ -1,35 +1,67 @@
 import { useEffect, useRef, useState } from 'react';
-import { allDone, type Morning, type RoutineItem } from './api.ts';
+import { allDone, type Morning, type RoutineItem, type RoutinePart } from './api.ts';
 import {
   addRoutineItem,
+  dueRoutine,
+  isDueOn,
   MAX_ROUTINE,
   MAX_ROUTINE_NAME,
   moveRoutineItem,
+  partOf,
   removeRoutineItem,
   renameRoutineItem,
+  ROUTINE_PARTS,
+  updateRoutineItem,
 } from './routine.ts';
 import { w } from './words.ts';
 
 /** How long a finished list stays open before it folds, so the last tick is seen landing. */
 const FOLD_AFTER_MS = 550;
 
+const partLabel = (p: RoutinePart): string => (p === 'morning' ? w.morning : p === 'day' ? w.day : w.evening);
+
 type Props = {
   items: RoutineItem[];
+  today: string;
   m?: Morning;
+  yesterday?: Morning;
   onTick: (id: string, done: boolean) => void;
   onChange: (items: RoutineItem[]) => void;
 };
 
 /**
- * The morning checklist, as on the phone: a tick fills the circle, draws the mark and strikes
- * the name through; once everything is ticked the list folds to Routine · Done, and the tag
- * opens it again. Edit mode lets items be added, renamed, reordered, or removed in place.
+ * The routine checklist: supports whole-day Morning / Day / Evening collapsible buckets
+ * when any item assigns a part, weekday cadence filtering, and a quiet coral dot when an
+ * item due yesterday was missed. Edit mode lets items be added, renamed, scheduled, reordered,
+ * or removed in place.
  */
-export function Routine({ items, m, onTick, onChange }: Props) {
-  const done = allDone(items, m);
+export function Routine({ items, today, m, yesterday, onTick, onChange }: Props) {
+  const due = dueRoutine(items, today);
+  const grouped = items.some((i) => !!i.part);
+  const done = allDone(due, m);
   const [editing, setEditing] = useState(false);
   const [folded, setFolded] = useState(done);
   const [focusAdd, setFocusAdd] = useState(false);
+  const [bucketFolded, setBucketFolded] = useState<Partial<Record<RoutinePart, boolean>>>(() => {
+    const out: Partial<Record<RoutinePart, boolean>> = {};
+    for (const p of ROUTINE_PARTS) {
+      const group = due.filter((it) => partOf(it) === p);
+      if (group.length > 0 && allDone(group, m)) out[p] = true;
+    }
+    return out;
+  });
+
+  const yesterdayDay = (() => {
+    const [y, mo, d] = today.split('-').map(Number);
+    const dt = new Date(y, mo - 1, d - 1);
+    return `${dt.getFullYear()}-${String(dt.getMonth() + 1).padStart(2, '0')}-${String(dt.getDate()).padStart(2, '0')}`;
+  })();
+
+  const missedYesterday = (it: RoutineItem): boolean => {
+    if (!yesterday) return false;
+    if (m?.routine?.[it.id]?.done) return false;
+    return isDueOn(it, yesterdayDay) && !yesterday.routine?.[it.id]?.done;
+  };
 
   const [dragOrder, setDragOrder] = useState<RoutineItem[]>(items);
   const [dragId, setDragId] = useState<string | null>(null);
@@ -49,13 +81,25 @@ export function Routine({ items, m, onTick, onChange }: Props) {
   }, [items, dragId]);
 
   useEffect(() => {
-    if (editing || !done) {
-      setFolded(false);
+    if (editing || !done || grouped) {
+      if (!grouped && !done) setFolded(false);
       return;
     }
     const t = setTimeout(() => setFolded(true), FOLD_AFTER_MS);
     return () => clearTimeout(t);
-  }, [done, editing]);
+  }, [done, editing, grouped]);
+
+  const handleTick = (id: string, nextDone: boolean, part?: RoutinePart) => {
+    onTick(id, nextDone);
+    if (grouped && part && nextDone) {
+      const group = due.filter((it) => partOf(it) === part);
+      if (group.length > 0 && group.every((it) => it.id === id || m?.routine?.[it.id]?.done)) {
+        setTimeout(() => setBucketFolded((prev) => ({ ...prev, [part]: true })), FOLD_AFTER_MS);
+      }
+    } else if (grouped && part && !nextDone) {
+      setBucketFolded((prev) => ({ ...prev, [part]: false }));
+    }
+  };
 
   useEffect(() => {
     if (editing && focusAdd) {
@@ -64,7 +108,7 @@ export function Routine({ items, m, onTick, onChange }: Props) {
     }
   }, [editing, focusAdd]);
 
-  const isFolded = !editing && folded;
+  const isFolded = !editing && !grouped && folded;
   const shown = dragId != null ? dragOrder : items;
 
   const startDrag = (e: React.PointerEvent<HTMLButtonElement>, id: string) => {
@@ -150,7 +194,7 @@ export function Routine({ items, m, onTick, onChange }: Props) {
       <div className="rhead">
         <h2>{w.routine}</h2>
         <div className="rhead-actions">
-          {!editing && done && (
+          {!editing && !grouped && done && (
             <button
               type="button"
               className="tag swap"
@@ -209,9 +253,10 @@ export function Routine({ items, m, onTick, onChange }: Props) {
                   if (el) rowRefs.current.set(item.id, el);
                   else rowRefs.current.delete(item.id);
                 }}
-                className={`erow${dragging ? ' dragging' : ''}`}
+                className={`erow-wrap${dragging ? ' dragging' : ''}`}
                 style={dragging ? { transform: `translateY(${dragY}px)` } : undefined}
               >
+                <div className="erow">
                 <button
                   type="button"
                   ref={(el) => {
@@ -236,6 +281,19 @@ export function Routine({ items, m, onTick, onChange }: Props) {
                   name={item.name}
                   onCommit={(name) => onChange(renameRoutineItem(items, item.id, name))}
                 />
+                <select
+                  className="epart"
+                  aria-label={item.name}
+                  value={item.part ?? ''}
+                  onChange={(e) => {
+                    const val = e.target.value as RoutinePart | '';
+                    onChange(updateRoutineItem(items, item.id, { part: val || undefined }));
+                  }}
+                >
+                  <option value="">{w.morning}</option>
+                  <option value="day">{w.day}</option>
+                  <option value="evening">{w.evening}</option>
+                </select>
                 <button
                   type="button"
                   className="rmbtn"
@@ -246,6 +304,28 @@ export function Routine({ items, m, onTick, onChange }: Props) {
                     <path d="M3.5 3.5l7 7M10.5 3.5l-7 7" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" />
                   </svg>
                 </button>
+              </div>
+              <div className="edays" role="group" aria-label={item.name}>
+                {[1, 2, 3, 4, 5, 6, 0].map((wd) => {
+                  const active = !item.days?.length || item.days.includes(wd);
+                  return (
+                    <button
+                      key={wd}
+                      type="button"
+                      className={item.days?.includes(wd) ? 'on' : !item.days?.length ? 'all' : ''}
+                      aria-pressed={active}
+                      onClick={() => {
+                        const base = item.days?.length ? item.days : [0, 1, 2, 3, 4, 5, 6];
+                        const nextDays = base.includes(wd) ? base.filter((d) => d !== wd) : [...base, wd];
+                        if (nextDays.length === 0) return;
+                        onChange(updateRoutineItem(items, item.id, { days: nextDays }));
+                      }}
+                    >
+                      {w.weekdays[wd]}
+                    </button>
+                  );
+                })}
+              </div>
               </div>
             );
           })}
@@ -284,12 +364,58 @@ export function Routine({ items, m, onTick, onChange }: Props) {
             </form>
           )}
         </div>
+      ) : grouped ? (
+        due.length > 0 && (
+          <div>
+            {ROUTINE_PARTS.map((p) => {
+              const group = due.filter((it) => partOf(it) === p);
+              if (group.length === 0) return null;
+              const groupDone = allDone(group, m);
+              const doneCount = group.filter((it) => m?.routine?.[it.id]?.done).length;
+              const closed = !!bucketFolded[p] && groupDone;
+              return (
+                <div className={`rbucket${closed ? ' folded' : ''}`} key={p}>
+                  <button
+                    type="button"
+                    className="rbhead"
+                    aria-expanded={!closed}
+                    onClick={() => setBucketFolded((prev) => ({ ...prev, [p]: !closed }))}
+                  >
+                    <span>{partLabel(p)}</span>
+                    <span className={groupDone ? 'bdone' : 'faint'}>{groupDone ? w.done : `${doneCount}/${group.length}`}</span>
+                  </button>
+                  <div className="rbody" inert={closed || undefined}>
+                    <div>
+                      {group.map((i) => (
+                        <RoutineTick
+                          key={i.id}
+                          name={i.name}
+                          on={!!m?.routine?.[i.id]?.done}
+                          cadence={i.days?.length ? i.days.map((d) => w.weekdays[d]).join(' ') : undefined}
+                          missed={missedYesterday(i)}
+                          onTick={(on) => handleTick(i.id, on, p)}
+                        />
+                      ))}
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
+          </div>
+        )
       ) : (
-        items.length > 0 && (
+        due.length > 0 && (
           <div className="rbody" inert={isFolded || undefined}>
             <div>
-              {items.map((i) => (
-                <RoutineTick key={i.id} name={i.name} on={!!m?.routine?.[i.id]?.done} onTick={(on) => onTick(i.id, on)} />
+              {due.map((i) => (
+                <RoutineTick
+                  key={i.id}
+                  name={i.name}
+                  on={!!m?.routine?.[i.id]?.done}
+                  cadence={i.days?.length ? i.days.map((d) => w.weekdays[d]).join(' ') : undefined}
+                  missed={missedYesterday(i)}
+                  onTick={(on) => handleTick(i.id, on)}
+                />
               ))}
             </div>
           </div>
@@ -300,7 +426,19 @@ export function Routine({ items, m, onTick, onChange }: Props) {
 }
 
 /** One item to tick: the circle fills, the mark draws, the name is struck through. */
-export function RoutineTick({ name, on, onTick }: { name: string; on: boolean; onTick: (on: boolean) => void }) {
+export function RoutineTick({
+  name,
+  on,
+  cadence,
+  missed,
+  onTick,
+}: {
+  name: string;
+  on: boolean;
+  cadence?: string;
+  missed?: boolean;
+  onTick: (on: boolean) => void;
+}) {
   return (
     <button type="button" className={`ritem${on ? ' on' : ''}`} role="checkbox" aria-checked={on} onClick={() => onTick(!on)}>
       <svg className="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
@@ -309,6 +447,8 @@ export function RoutineTick({ name, on, onTick }: { name: string; on: boolean; o
         <path className="mark" d="M5.8 10.4l3 3 5.5-6" />
       </svg>
       <span className="name">{name}</span>
+      {!on && missed && <i className="missed-dot" title={w.missedYesterday} aria-label={w.missedYesterday} />}
+      {cadence && <span className="rcadence faint">{cadence}</span>}
     </button>
   );
 }

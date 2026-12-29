@@ -102,8 +102,11 @@ fun SettingsScreen(s: Settings, a: SettingsActions, email: String? = null) {
             val item = e.item
             EditRoutineItem(
                 item,
-                onSave = { name ->
-                    a.routine(if (item == null) s.routine + RoutineItem.new(name) else s.routine.map { if (it.id == item.id) it.copy(name = name) else it })
+                onSave = { name, part, days ->
+                    a.routine(
+                        if (item == null) s.routine + RoutineItem.new(name).copy(part = part, days = days)
+                        else s.routine.map { if (it.id == item.id) it.copy(name = name, part = part, days = days) else it },
+                    )
                     editing = null
                 },
                 onRemove = { a.routine(s.routine.filterNot { it.id == item?.id }); editing = null },

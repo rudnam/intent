@@ -87,9 +87,9 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab {
-    Today, Log, Settings;
+    Today, Log, Review, Settings;
 
-    val title: String get() = when (this) { Today -> words.today; Log -> words.log; Settings -> words.settings }
+    val title: String get() = when (this) { Today -> words.today; Log -> words.log; Review -> words.review; Settings -> words.settings }
 }
 
 private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
@@ -154,10 +154,13 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     writing?.let { day ->
         // The stored mornings are read a moment after the app starts: an entry must not open empty over them.
         val stored = mornings ?: return
+        val m = stored.firstOrNull { it.day == day }
         JournalScreen(
-            LocalDate.parse(day), stored.firstOrNull { it.day == day }?.journal,
+            LocalDate.parse(day), m?.journal,
             onWrite = { text, mood -> app.scope.launch { app.store.write(day, text, mood) } },
             onClose = { writing = null },
+            morning = m,
+            routine = settings.routine,
         )
         return
     }
@@ -187,6 +190,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                         TodayState(
                             today = today,
                             morning = days.firstOrNull { it.day == today.toString() },
+                            yesterday = days.firstOrNull { it.day == today.minusDays(1).toString() },
                             settings = settings,
                             focus = focus,
                             now = now,
@@ -206,8 +210,9 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                         label = "timeSpent",
                     ) { open ->
                         if (open) TimeSpentScreen(days, today) { timeSpent = false }
-                        else LogScreen(LogRows.build(days, today), today, logList, onTimeSpent = { timeSpent = true }) { editing = it }
+                        else LogScreen(LogRows.build(days, today), today, logList, onTimeSpent = { tab = Tab.Review.ordinal }) { editing = it }
                     }
+                    Tab.Review -> ReviewScreen(days, settings.routine, today)
                     Tab.Settings -> SettingsScreen(
                         settings,
                         a = SettingsActions(

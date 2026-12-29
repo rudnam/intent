@@ -100,6 +100,7 @@ type pomodoroOut struct {
 	Start    string `json:"start"`
 	End      string `json:"end,omitempty"`
 	Finished bool   `json:"finished"`
+	Label    string `json:"label,omitempty"`
 }
 
 type routineOut struct {
@@ -131,10 +132,31 @@ func routine(s sync.Settings) []sync.RoutineItem {
 	return *s.Routine
 }
 
-// left is the names of the items not ticked on m.
+// isDue reports whether it is scheduled on day (YYYY-MM-DD).
+func isDue(it sync.RoutineItem, day string) bool {
+	if len(it.Days) == 0 {
+		return true
+	}
+	d, err := time.Parse("2006-01-02", day)
+	if err != nil {
+		return true
+	}
+	wd := int(d.Weekday())
+	for _, x := range it.Days {
+		if x == wd {
+			return true
+		}
+	}
+	return false
+}
+
+// left is the names of the items due on m.Day not ticked on m.
 func left(items []sync.RoutineItem, m *sync.Morning) []string {
 	var out []string
 	for _, it := range items {
+		if !isDue(it, m.Day) {
+			continue
+		}
 		if !m.Routine[it.ID].Done {
 			out = append(out, it.Name)
 		}
@@ -157,7 +179,10 @@ func describe(day string, m *sync.Morning, s sync.Settings, loc *time.Location) 
 		if !counts(p) {
 			continue
 		}
-		po := pomodoroOut{Start: clock(p.Start), Finished: p.End != nil}
+		po := pomodoroOut{Start: clock(p.Start), Finished: p.End != nil, Label: p.Label}
+		if po.Label == "" && m.Label != nil {
+			po.Label = *m.Label
+		}
 		if p.End != nil {
 			po.End = clock(*p.End)
 			out.Finished++
@@ -385,7 +410,7 @@ func stopPomodoro(ctx context.Context, h *Handler, userID int64, _ json.RawMessa
 			end = f.EndsAt
 		}
 		day := time.UnixMilli(f.StartedAt).Add(-4 * time.Hour).In(loc).Format("2006-01-02")
-		m := sync.Morning{Day: day, Pomodoros: []sync.Pomodoro{{Start: f.StartedAt, End: &end, Done: done}}}
+		m := sync.Morning{Day: day, Pomodoros: []sync.Pomodoro{{Start: f.StartedAt, End: &end, Done: done, Label: f.Label}}}
 		if _, err := h.sync.PutMorning(ctx, userID, m); err != nil {
 			return nil, err
 		}

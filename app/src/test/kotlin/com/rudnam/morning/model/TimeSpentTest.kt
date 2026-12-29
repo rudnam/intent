@@ -23,4 +23,22 @@ class TimeSpentTest {
         assertEquals("45 min", TimeSpent.format(45))
         assertEquals("9 h 05", TimeSpent.format(545))
     }
+
+    @Test fun totalsSplitPerPomodoroLabelWithDayFallback() {
+        val mornings = listOf(
+            Morning(
+                "2026-12-29",
+                label = "Intent app",
+                pomodoros = listOf(
+                    Pomodoro(0, 25 * m, done = true, label = "Intent app"),
+                    Pomodoro(30 * m, 55 * m, done = true), // fallback to day label
+                    Pomodoro(60 * m, 85 * m, done = true, label = "Japanese study"),
+                ),
+            ),
+        )
+        assertEquals(
+            listOf(TimeSpent.Total("Intent app", 50), TimeSpent.Total("Japanese study", 25)),
+            TimeSpent.totals(mornings),
+        )
+    }
 }

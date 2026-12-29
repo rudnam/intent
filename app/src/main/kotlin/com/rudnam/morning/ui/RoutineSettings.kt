@@ -10,6 +10,7 @@ import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.gestures.detectDragGestures
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,8 @@ import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.AlertDialog
@@ -208,34 +211,93 @@ private fun Plus() {
 }
 
 /**
- * Names a new routine item, or renames or removes one ([item] not null). Saving an empty
- * name does nothing.
+ * Names a new routine item, or renames, schedules, or removes one ([item] not null).
+ * Saving an empty name does nothing.
  */
 @Composable
-fun EditRoutineItem(item: RoutineItem?, onSave: (String) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+fun EditRoutineItem(
+    item: RoutineItem?,
+    onSave: (name: String, part: String?, days: List<Int>) -> Unit,
+    onRemove: () -> Unit,
+    onDismiss: () -> Unit,
+) {
     val start = item?.name.orEmpty()
     var name by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
+    var part by remember { mutableStateOf(item?.part) }
+    var days by remember { mutableStateOf(item?.days.orEmpty()) }
     val focus = remember { FocusRequester() }
-    val save = { if (name.text.isNotBlank()) onSave(name.text.trim()) }
+    val save = {
+        if (name.text.isNotBlank()) {
+            val cleanDays = if (days.size in 1..6) days.distinct().sorted() else emptyList()
+            onSave(name.text.trim(), part, cleanDays)
+        }
+    }
     AlertDialog(
         onDismissRequest = onDismiss,
         containerColor = Palette.CardHigh,
         title = { Text(if (item == null) words.newRoutineItem else words.routineItem) },
         text = {
-            OutlinedTextField(
-                value = name,
-                onValueChange = { if (it.text.length <= 100) name = it },
-                label = { Text(words.name) },
-                singleLine = true,
-                modifier = Modifier.fillMaxWidth().focusRequester(focus),
-                keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                keyboardActions = KeyboardActions(onDone = { save() }),
-                colors = OutlinedTextFieldDefaults.colors(
-                    focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, unfocusedBorderColor = Palette.Edge,
-                    focusedLabelColor = Palette.Dim,
-                ),
-                shape = MaterialTheme.shapes.small,
-            )
+            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                OutlinedTextField(
+                    value = name,
+                    onValueChange = { if (it.text.length <= 100) name = it },
+                    label = { Text(words.name) },
+                    singleLine = true,
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
+                    keyboardActions = KeyboardActions(onDone = { save() }),
+                    colors = OutlinedTextFieldDefaults.colors(
+                        focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, unfocusedBorderColor = Palette.Edge,
+                        focusedLabelColor = Palette.Dim,
+                    ),
+                    shape = MaterialTheme.shapes.small,
+                )
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(words.partOfDay, style = MaterialTheme.typography.labelSmall, color = Palette.Dim)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
+                        listOf("morning" to words.morning, "day" to words.day, "evening" to words.evening).forEach { (key, label) ->
+                            val selected = (part ?: "morning") == key && (part != null || key == "morning")
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .background(if (selected) Palette.Ink else Palette.Card, CircleShape)
+                                    .clickable { part = if (key == "morning" && part == null) "morning" else key }
+                                    .padding(vertical = 8.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Palette.Ground else Palette.Dim)
+                            }
+                        }
+                    }
+                }
+                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
+                    Text(words.repeatDays, style = MaterialTheme.typography.labelSmall, color = Palette.Dim)
+                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                        listOf(1, 2, 3, 4, 5, 6, 0).forEach { wd ->
+                            val active = days.isEmpty() || wd in days
+                            val explicit = wd in days
+                            Box(
+                                Modifier
+                                    .weight(1f)
+                                    .background(if (explicit) Palette.Done.copy(alpha = 0.2f) else if (days.isEmpty()) Palette.Card else Palette.CardHigh, RoundedCornerShape(8.dp))
+                                    .clickable {
+                                        val base = if (days.isEmpty()) listOf(0, 1, 2, 3, 4, 5, 6) else days
+                                        val next = if (wd in base) base - wd else base + wd
+                                        if (next.isNotEmpty()) days = if (next.size == 7) emptyList() else next.sorted()
+                                    }
+                                    .padding(vertical = 7.dp),
+                                contentAlignment = Alignment.Center,
+                            ) {
+                                Text(
+                                    words.weekdays[wd],
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = if (explicit) Palette.Done else if (active) Palette.Dim else Palette.Faint,
+                                )
+                            }
+                        }
+                    }
+                }
+            }
             androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
         },
         confirmButton = { QuietButton(words.save, Palette.Accent) { save() } },
