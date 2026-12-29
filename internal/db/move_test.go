@@ -7,6 +7,7 @@ import (
 )
 
 func TestMove(t *testing.T) {
+	t.Parallel()
 	ctx := context.Background()
 	dir := t.TempDir()
 	from := filepath.Join(dir, "old", "intent.db")

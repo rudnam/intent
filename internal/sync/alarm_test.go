@@ -5,6 +5,7 @@ import "testing"
 func week(times ...*int) Alarm { return Alarm{Alarms: times} }
 
 func TestAlarmValid(t *testing.T) {
+	t.Parallel()
 	five := ptr(300)
 	for _, c := range []struct {
 		a    Alarm

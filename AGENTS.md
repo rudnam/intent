@@ -13,3 +13,9 @@ The user reviews changes in the pull request—not by deploying them, and not in
 
 - **Present changes in the PR first, chat second.** Put the full summary of what changed, why, verification results, and any visual walkthroughs/reports in the **PR description** and **PR Artifacts tab** (`gh pr-artifact publish` for custom reports/walkthroughs, plus the CI-published `android-screenshots`). Keep the chat reply brief: link to the PR (and its Artifacts tab when relevant), highlight only key decisions or open questions, and avoid repeating the full PR write-up in chat.
 - On pull requests, CI publishes Roborazzi screenshots as `android-screenshots` to the PR's **Artifacts** tab alongside the `screenshots` workflow artifact.
+
+## Verification & Rules
+
+- Run `./scripts/check.sh` after every edit (`go vet ./...`, `go test -race -count=1 ./...`, and `web` typecheck + tests).
+- Test Go endpoints against real SQLite rather than introducing mocked DB/Store interfaces.
+- Never weaken test assertions, skip tests, loosen linters, or delete checks to make failing tests pass.

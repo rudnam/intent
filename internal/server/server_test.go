@@ -62,6 +62,7 @@ func call(t *testing.T, c *http.Client, srv *httptest.Server, method, path, body
 }
 
 func TestPagesAndAuth(t *testing.T) {
+	t.Parallel()
 	srv, c := newServer(t)
 	for path, want := range map[string]string{"/": "landing", "/app/": "app", "/app/log": "app"} {
 		res, _ := c.Get(srv.URL + path)
@@ -87,6 +88,7 @@ func TestPagesAndAuth(t *testing.T) {
 }
 
 func TestSyncRoundTrip(t *testing.T) {
+	t.Parallel()
 	srv, c := newServer(t)
 	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
 	call(t, c, srv, "PUT", "/api/mornings/2026-12-16", `{"routine":{"r1":{"done":true,"at":2}},"pomodoros":[]}`, nil)
@@ -122,6 +124,7 @@ func TestSyncRoundTrip(t *testing.T) {
 func itoa(n int64) string { b, _ := json.Marshal(n); return string(b) }
 
 func TestMCPConnectAndTools(t *testing.T) {
+	t.Parallel()
 	srv, c := newServer(t)
 	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
 	call(t, c, srv, "PUT", "/api/settings", `{"label":"","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"r1","name":"Stretch"},{"id":"r2","name":"Shower"}],"updatedAt":1}`, nil)
@@ -278,6 +281,7 @@ func TestMCPConnectAndTools(t *testing.T) {
 // Settings from a device that doesn't know the routine keep it; an empty
 // list from one that does clears it.
 func TestSettingsKeepRoutine(t *testing.T) {
+	t.Parallel()
 	srv, c := newServer(t)
 	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
 	call(t, c, srv, "PUT", "/api/settings", `{"label":"a","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"r1","name":"Stretch"}],"updatedAt":1}`, nil)
@@ -296,6 +300,7 @@ func TestSettingsKeepRoutine(t *testing.T) {
 }
 
 func TestPrefersJapanese(t *testing.T) {
+	t.Parallel()
 	for h, want := range map[string]bool{"ja,en-US;q=0.9": true, "ja-JP": true, "en-US,ja;q=0.8": false, "": false, "jam": false} {
 		if got := prefersJapanese(h); got != want {
 			t.Errorf("prefersJapanese(%q) = %v", h, got)
@@ -306,6 +311,7 @@ func TestPrefersJapanese(t *testing.T) {
 // Every device sends its time zone with each sync; storing it must never
 // break the sync itself.
 func TestSyncWithTimeZone(t *testing.T) {
+	t.Parallel()
 	srv, c := newServer(t)
 	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
 	for _, tz := range []string{"Asia%2FTokyo", "Asia%2FTokyo", "Europe%2FLondon", "Not%2FAZone"} {
@@ -317,6 +323,7 @@ func TestSyncWithTimeZone(t *testing.T) {
 
 // Phones that haven't updated still sync their alarm.
 func TestAlarmSync(t *testing.T) {
+	t.Parallel()
 	srv, c := newServer(t)
 	call(t, c, srv, "POST", "/api/auth/dev", "", nil)
 	if code := call(t, c, srv, "PUT", "/api/alarm", `{"alarms":[300,300],"updatedAt":1}`, nil); code != 400 {

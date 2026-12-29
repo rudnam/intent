@@ -5,6 +5,7 @@ import "testing"
 func ptr[T any](v T) *T { return &v }
 
 func TestMergeKeepsBothDevicesPomodoros(t *testing.T) {
+	t.Parallel()
 	phone := Morning{Day: "2026-12-16", Pomodoros: []Pomodoro{{Start: 100, End: ptr[int64](200), Done: true}, {Start: 300}}}
 	web := Morning{Day: "2026-12-16", Pomodoros: []Pomodoro{{Start: 300, End: ptr[int64](400), Done: true}, {Start: 500}}}
 	got := Merge(phone, web)
@@ -22,6 +23,7 @@ func TestMergeKeepsBothDevicesPomodoros(t *testing.T) {
 }
 
 func TestMergeRoutineLaterChangeWins(t *testing.T) {
+	t.Parallel()
 	have := Morning{Routine: map[string]Tick{"a": {Done: true, At: 10}, "b": {Done: true, At: 10}}}
 	// A device that never saw the routine sends pomodoros only.
 	got := Merge(have, Morning{Pomodoros: []Pomodoro{{Start: 30}}})
@@ -40,6 +42,7 @@ func TestMergeRoutineLaterChangeWins(t *testing.T) {
 }
 
 func TestMergeKeepsFirstLabel(t *testing.T) {
+	t.Parallel()
 	got := Merge(Morning{Label: ptr("CS50x")}, Morning{Label: ptr("Anki")})
 	if *got.Label != "CS50x" {
 		t.Errorf("label = %q", *got.Label)
@@ -47,6 +50,7 @@ func TestMergeKeepsFirstLabel(t *testing.T) {
 }
 
 func TestMergeDeletedStaysDeleted(t *testing.T) {
+	t.Parallel()
 	have := Morning{Pomodoros: []Pomodoro{{Start: 1, End: ptr(int64(2)), Done: true}, {Start: 5}}}
 	out := Merge(have, Morning{Deleted: []int64{5, 1, 5}})
 	if len(out.Pomodoros) != 0 || len(out.Deleted) != 2 {
@@ -60,6 +64,7 @@ func TestMergeDeletedStaysDeleted(t *testing.T) {
 }
 
 func TestStoppedRunStaysStopped(t *testing.T) {
+	t.Parallel()
 	have := Focus{Phase: "idle", Run: 100, Stopped: 100, UpdatedAt: 5}
 	if got := keepStopped(have, Focus{Phase: "break", Run: 100, UpdatedAt: 9}); got != have {
 		t.Errorf("the stopped run came back: %+v", got)
