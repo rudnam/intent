@@ -1,6 +1,6 @@
 // The server's API, in the same JSON the phone keeps.
 
-export type Pomodoro = { start: number; end?: number; done?: boolean };
+export type Pomodoro = { start: number; end?: number; done?: boolean; label?: string };
 
 /** A stop within a pomodoro's first minute is taken as a slip and left out. */
 export const MIN_COUNTED_MS = 60_000;
@@ -39,8 +39,13 @@ export type Journal = {
 
 export type Tick = { done: boolean; at: number };
 
-/** An item of the morning routine. */
-export type RoutineItem = { id: string; name: string };
+export type RoutinePart = 'morning' | 'day' | 'evening';
+
+/** An item of the routine checklist. */
+export type RoutineItem = { id: string; name: string; part?: RoutinePart; days?: number[] };
+
+/** The label a pomodoro belongs to, falling back to the day's legacy label. */
+export const pomodoroLabel = (p: Pomodoro, m?: Morning): string | undefined => p.label?.trim() || m?.label?.trim() || undefined;
 
 /** Whether every item of the routine is ticked (never, when there are none). */
 export const allDone = (items: RoutineItem[], m?: Morning): boolean => items.length > 0 && items.every((i) => m?.routine?.[i.id]?.done);

@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from 'react';
-import type { Journal } from './api.ts';
+import { counts, pomodoroLabel, type Journal, type Morning, type RoutineItem } from './api.ts';
 import { label } from './days.ts';
 import { MAX_TEXT, rebase } from './journal.ts';
 import { MoodPicker } from './Mood.tsx';
+import { dueRoutine } from './routine.ts';
 import { w } from './words.ts';
 
 const SAVE_MS = 600;
@@ -11,7 +12,21 @@ type Entry = { text: string; mood: number };
 const entryOf = (j?: Journal): Entry => ({ text: j?.text ?? '', mood: j?.mood ?? 0 });
 
 /** The day's entry on a blank page. It saves as you type; there is nothing to press. */
-export function JournalPage({ day, journal, onWrite, onClose }: { day: string; journal?: Journal; onWrite: (e: Entry) => void; onClose: () => void }) {
+export function JournalPage({
+  day,
+  journal,
+  m,
+  routineItems = [],
+  onWrite,
+  onClose,
+}: {
+  day: string;
+  journal?: Journal;
+  m?: Morning;
+  routineItems?: RoutineItem[];
+  onWrite: (e: Entry) => void;
+  onClose: () => void;
+}) {
   const [entry, setEntry] = useState(entryOf(journal));
   // What the store has, to tell a change made elsewhere from our own.
   const saved = useRef(entryOf(journal));
@@ -51,6 +66,12 @@ export function JournalPage({ day, journal, onWrite, onClose }: { day: string; j
     };
   }, [save]);
 
+  const counted = (m?.pomodoros ?? []).filter(counts);
+  const labels = [...new Set(counted.map((p) => pomodoroLabel(p, m)).filter((l): l is string => !!l))];
+  const due = dueRoutine(routineItems, day);
+  const routineDone = due.filter((it) => m?.routine?.[it.id]?.done).length;
+  const hasSummary = counted.length > 0 || routineDone > 0;
+
   return (
     <main className="journal enter" onKeyDown={(e) => e.key === 'Escape' && !e.nativeEvent.isComposing && onClose()}>
       <div className="head">
@@ -59,6 +80,17 @@ export function JournalPage({ day, journal, onWrite, onClose }: { day: string; j
           {w.close}
         </button>
       </div>
+      {hasSummary && (
+        <div className="jsummary faint">
+          {counted.length > 0 && (
+            <span>
+              {counted.length} {w.pomodoros.toLowerCase()}
+              {labels.length > 0 ? ` · ${labels.join(', ')}` : ''}
+            </span>
+          )}
+          {due.length > 0 && <span>{w.routineDoneCount(routineDone, due.length)}</span>}
+        </div>
+      )}
       <textarea
         aria-label={w.journal}
         autoFocus

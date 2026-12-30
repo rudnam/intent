@@ -24,7 +24,12 @@ object LogRows {
         var d = first
         while (!d.isAfter(today)) {
             val m = byDay[d]
-            val label = m?.label?.takeIf { it.isNotBlank() && m.pomodoros.isNotEmpty() }
+            val counted = m?.pomodoros.orEmpty().filter { it.counts }
+            val distinct = counted.mapNotNull { m?.pomodoroLabel(it) }.distinct()
+            val label = when {
+                distinct.isNotEmpty() -> distinct.joinToString(" · ")
+                else -> m?.label?.takeIf { it.isNotBlank() && m.pomodoros.isNotEmpty() }
+            }
             val mood = m?.journal?.mood?.takeIf { it in 1..5 }
             rows += LogRow(d, focus(m, zone), label, spans(m, zone), mood)
             d = d.plusDays(1)

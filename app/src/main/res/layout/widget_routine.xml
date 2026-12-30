@@ -37,10 +37,21 @@
                     android:layout_height="wrap_content"
                     android:layout_weight="1"
                     android:fontFamily="sans-serif-medium"
+                    android:letterSpacing="-0.01"
                     android:maxLines="1"
                     android:text="@string/widget_routine"
                     android:textColor="@color/widget_ink"
                     android:textSize="16sp" />
+                <TextView
+                    android:id="@+id/count"
+                    android:layout_width="wrap_content"
+                    android:layout_height="wrap_content"
+                    android:layout_marginEnd="10dp"
+                    android:fontFamily="sans-serif-medium"
+                    android:maxLines="1"
+                    android:textColor="@color/widget_done"
+                    android:textSize="12sp"
+                    android:visibility="gone" />
                 <TextView
                     android:id="@+id/date"
                     android:layout_width="wrap_content"

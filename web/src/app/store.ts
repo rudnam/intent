@@ -34,7 +34,8 @@ export function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
   for (const p of w.pomodoros) {
     const i = out.pomodoros.findIndex((q) => q.start === p.start);
     if (i < 0) out.pomodoros.push(p);
-    else if (p.done || (p.end && !out.pomodoros[i].done)) out.pomodoros[i] = p;
+    else if (p.done || (p.end && !out.pomodoros[i].done)) out.pomodoros[i] = p.label || !out.pomodoros[i].label ? p : { ...p, label: out.pomodoros[i].label };
+    else if (!out.pomodoros[i].label && p.label) out.pomodoros[i] = { ...out.pomodoros[i], label: p.label };
   }
   out.pomodoros = out.pomodoros.filter((p) => !out.deleted?.includes(p.start));
   out.pomodoros.sort((a, b) => a.start - b.start);

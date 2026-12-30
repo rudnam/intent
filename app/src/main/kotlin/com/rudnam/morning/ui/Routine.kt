@@ -9,6 +9,9 @@ import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
+import androidx.compose.foundation.clickable
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
@@ -18,17 +21,20 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.selection.toggleable
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
 import androidx.compose.ui.draw.drawWithContent
 import androidx.compose.ui.text.TextLayoutResult
 import androidx.compose.ui.graphics.Path
@@ -48,15 +54,88 @@ import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.words
 import kotlinx.coroutines.delay
+import java.time.LocalDate
+
+private fun partTitle(part: String): String = when (part) {
+    "day" -> words.day
+    "evening" -> words.evening
+    else -> words.morning
+}
 
 /**
- * The morning checklist on Today. A ticked item is checked and struck through. It never takes the orange: that stays on the next thing to
- * start. Once everything is ticked it folds to one line with a Done tag, as the morning moves
- * on; tapping that line opens the list again so a tick can still be undone.
+ * The routine checklist on Today: supports whole-day Morning / Day / Evening collapsible
+ * sections when any item sets a part, filters to items due on [today], and shows a quiet
+ * 6dp coral dot for unticked items missed yesterday.
  */
 @Composable
-fun RoutineCard(items: List<RoutineItem>, morning: Morning?, onTick: (String, Boolean) -> Unit) {
-    val all = morning?.allDone(items) == true
+fun RoutineCard(
+    items: List<RoutineItem>,
+    morning: Morning?,
+    onTick: (String, Boolean) -> Unit,
+    today: LocalDate? = null,
+    yesterday: Morning? = null,
+) {
+    val due = if (today != null) items.filter { it.isDueOn(today) } else items
+    val grouped = items.any { it.part != null }
+    val all = morning?.allDone(due) == true
+    val yesterdayDate = today?.minusDays(1)
+    fun isMissed(it: RoutineItem): Boolean =
+        yesterday != null && yesterdayDate != null && morning?.done(it) != true && it.isDueOn(yesterdayDate) && !yesterday.done(it)
+
+    if (grouped) {
+        val bucketFolded = remember(morning?.day) {
+            mutableStateMapOf<String, Boolean>().apply {
+                for (p in RoutineItem.PARTS) {
+                    val g = due.filter { it.partOrMorning == p }
+                    if (g.isNotEmpty() && morning?.allDone(g) == true) put(p, true)
+                }
+            }
+        }
+        Panel {
+            Text(words.routine, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
+            if (due.isEmpty()) return@Panel
+            RoutineItem.PARTS.forEach { p ->
+                val group = due.filter { it.partOrMorning == p }
+                if (group.isEmpty()) return@forEach
+                val groupDone = morning?.allDone(group) == true
+                val doneCount = group.count { morning?.done(it) == true }
+                val closed = bucketFolded[p] == true && groupDone
+                LaunchedEffect(groupDone) {
+                    if (groupDone && bucketFolded[p] != true) {
+                        delay(FOLD_AFTER_MS)
+                        bucketFolded[p] = true
+                    } else if (!groupDone) {
+                        bucketFolded[p] = false
+                    }
+                }
+                Column(Modifier.fillMaxWidth()) {
+                    Row(
+                        Modifier.fillMaxWidth().clickable(enabled = groupDone) { bucketFolded[p] = !closed }.padding(vertical = 8.dp),
+                        verticalAlignment = Alignment.CenterVertically,
+                    ) {
+                        Text(partTitle(p), style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = Modifier.weight(1f))
+                        Text(
+                            if (groupDone) words.done else "$doneCount/${group.size}",
+                            style = MaterialTheme.typography.labelSmall,
+                            color = if (groupDone) Palette.Done else Palette.Faint,
+                        )
+                    }
+                    if (!closed) {
+                        group.forEachIndexed { i, item ->
+                            if (i > 0) HorizontalDivider(color = Palette.Line)
+                            val cadence = if (item.days.isNotEmpty()) item.days.joinToString(" ") { words.weekdays[it] } else null
+                            RoutineRow(item.name, morning?.done(item) == true, missed = isMissed(item), cadence = cadence) {
+                                onTick(item.id, it)
+                            }
+                        }
+                    }
+                    HorizontalDivider(color = Palette.Line)
+                }
+            }
+        }
+        return
+    }
+
     var folded by remember(morning?.day) { mutableStateOf(all) }
     LaunchedEffect(all) {
         if (all && !folded) {
@@ -82,15 +161,18 @@ fun RoutineCard(items: List<RoutineItem>, morning: Morning?, onTick: (String, Bo
                     Tag(words.done, Palette.Done)
                 }
             } else {
-                val doneCount = items.count { morning?.done(it) == true }
+                val doneCount = due.count { morning?.done(it) == true }
                 Column(Modifier.fillMaxWidth()) {
                     Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(words.routine, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Text("$doneCount / ${items.size}", style = MaterialTheme.typography.labelMedium, color = Palette.Dim)
+                        Text("$doneCount / ${due.size}", style = MaterialTheme.typography.labelMedium, color = Palette.Dim)
                     }
-                    items.forEachIndexed { i, item ->
+                    due.forEachIndexed { i, item ->
                         if (i > 0) HorizontalDivider(color = Palette.CardLine)
-                        RoutineRow(item.name, morning?.done(item) == true) { onTick(item.id, it) }
+                        val cadence = if (item.days.isNotEmpty()) item.days.joinToString(" ") { words.weekdays[it] } else null
+                        RoutineRow(item.name, morning?.done(item) == true, missed = isMissed(item), cadence = cadence) {
+                            onTick(item.id, it)
+                        }
                     }
                 }
             }
@@ -101,9 +183,16 @@ fun RoutineCard(items: List<RoutineItem>, morning: Morning?, onTick: (String, Bo
 /** How long a just-finished routine stays open, so the last check is seen landing. */
 const val FOLD_AFTER_MS = 550L
 
-/** One item: a check and its name. The whole row is the target. */
+/** One item: a check, its name, optional quiet coral dot if missed yesterday, and optional weekday cadence. */
 @Composable
-fun RoutineRow(name: String, done: Boolean, modifier: Modifier = Modifier, onToggle: (Boolean) -> Unit) {
+fun RoutineRow(
+    name: String,
+    done: Boolean,
+    modifier: Modifier = Modifier,
+    missed: Boolean = false,
+    cadence: String? = null,
+    onToggle: (Boolean) -> Unit,
+) {
     val haptics = LocalHapticFeedback.current
     val ink by animateColorAsState(if (done) Palette.Dim else Palette.Ink, Motion.effects(), label = "ink")
     Row(
@@ -117,7 +206,13 @@ fun RoutineRow(name: String, done: Boolean, modifier: Modifier = Modifier, onTog
     ) {
         Check(done)
         Spacer(Modifier.width(12.dp))
-        Struck(name, done, ink)
+        Box(Modifier.weight(1f)) { Struck(name, done, ink) }
+        if (!done && missed) {
+            Box(Modifier.padding(start = 8.dp).size(6.dp).clip(CircleShape).background(Palette.Accent.copy(alpha = 0.8f)))
+        }
+        if (cadence != null) {
+            Text(cadence, style = MaterialTheme.typography.labelSmall, color = Palette.Faint, modifier = Modifier.padding(start = 8.dp))
+        }
     }
 }
 

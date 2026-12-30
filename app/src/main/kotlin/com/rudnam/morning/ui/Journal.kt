@@ -56,6 +56,8 @@ import androidx.lifecycle.Lifecycle
 import androidx.lifecycle.compose.LifecycleEventEffect
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Journal
+import com.rudnam.morning.model.Morning
+import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.words
 import kotlinx.coroutines.delay
 import java.time.LocalDate
@@ -130,9 +132,16 @@ fun JournalCard(journal: Journal?, onOpen: () -> Unit) {
 
 private const val SAVE_MS = 600L
 
-/** The day's entry on a blank page. It saves as you type; there is nothing to press. */
+/** The day's entry on a blank page, with an optional quiet summary line of that day's activity. It saves as you type. */
 @Composable
-fun JournalScreen(day: LocalDate, journal: Journal?, onWrite: (text: String, mood: Int) -> Unit, onClose: () -> Unit) {
+fun JournalScreen(
+    day: LocalDate,
+    journal: Journal?,
+    onWrite: (text: String, mood: Int) -> Unit,
+    onClose: () -> Unit,
+    morning: Morning? = null,
+    routine: List<RoutineItem> = emptyList(),
+) {
     val theirs = (journal?.text ?: "") to (journal?.mood ?: 0)
     var text by rememberSaveable(stateSaver = TextFieldValue.Saver) { mutableStateOf(TextFieldValue(theirs.first, TextRange(theirs.first.length))) }
     var mood by rememberSaveable { mutableIntStateOf(theirs.second) }
@@ -174,6 +183,26 @@ fun JournalScreen(day: LocalDate, journal: Journal?, onWrite: (text: String, moo
             Text(Days.label(day), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
             // The text button's own padding would indent it; line its word up with the rest.
             Box(Modifier.offset(x = 12.dp)) { QuietButton(words.close, onClick = close) }
+        }
+        val counted = morning?.pomodoros.orEmpty().filter { it.counts }
+        val labels = counted.mapNotNull { morning?.pomodoroLabel(it) }.distinct()
+        val due = routine.filter { it.isDueOn(day) }
+        val doneCount = due.count { morning?.done(it) == true }
+        if (counted.isNotEmpty() || doneCount > 0) {
+            val parts = buildList {
+                if (counted.isNotEmpty()) {
+                    val base = "${counted.size} ${words.pomodoros.lowercase()}"
+                    add(if (labels.isNotEmpty()) "$base · ${labels.joinToString(", ")}" else base)
+                }
+                if (due.isNotEmpty()) add(words.routineDoneCount(doneCount, due.size))
+            }
+            Text(
+                parts.joinToString("  ·  "),
+                style = MaterialTheme.typography.bodySmall,
+                color = Palette.Faint,
+                modifier = Modifier.padding(top = 6.dp, bottom = 10.dp),
+            )
+            HorizontalDivider(color = Palette.Line)
         }
         BasicTextField(
             text,

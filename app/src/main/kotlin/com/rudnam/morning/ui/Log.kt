@@ -98,7 +98,7 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, state: LazyListState = remem
                             modifier = Modifier.weight(1f).padding(top = if (item == list.first()) 10.dp else 24.dp, bottom = 10.dp),
                         )
                         // Only beside the newest month: one way in is enough.
-                        if (item == list.first()) Box(Modifier.offset(x = 8.dp)) { OpenLink(words.timeSpent, onTimeSpent) }
+                        if (item == list.first()) Box(Modifier.offset(x = 8.dp)) { OpenLink(words.review, onTimeSpent) }
                     }
                     Axis(item.window)
                 }
@@ -162,6 +162,9 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(56.dp),
             )
             Timeline(r.spans, window, Modifier.weight(1f))
+            if (r.mood != null) {
+                Box(Modifier.padding(start = 10.dp)) { Face(r.mood, on = true, 18.dp) }
+            }
         }
         val text = r.focus.ifEmpty { "—" }
         Row(Modifier.padding(start = 56.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {

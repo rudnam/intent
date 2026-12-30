@@ -13,7 +13,7 @@ test('a pomodoro runs into a break, then the next pomodoro', () => {
   const b = advance(a.focus, t0 + 25 * M, s)!;
   assert.equal(b.focus.phase, 'break');
   assert.equal(b.sound, 'end');
-  assert.deepEqual(b.writes[0].pomodoros[0], { start: t0, end: t0 + 25 * M, done: true });
+  assert.deepEqual(b.writes[0].pomodoros[0], { start: t0, end: t0 + 25 * M, done: true, label: 'CS50x' });
   const c = advance(b.focus, t0 + 30 * M, s)!;
   assert.equal(c.focus.phase, 'focus');
   assert.equal(c.focus.number, 2);
@@ -38,7 +38,7 @@ test('stopping early keeps an unfinished pomodoro', () => {
   const a = start(t0, s);
   const b = stop(a.focus, t0 + 5 * M);
   assert.equal(b.focus.phase, 'idle');
-  assert.deepEqual(b.writes[0].pomodoros[0], { start: t0, end: t0 + 5 * M });
+  assert.deepEqual(b.writes[0].pomodoros[0], { start: t0, end: t0 + 5 * M, label: 'CS50x' });
 });
 
 test('the run stays the same through breaks', () => {
@@ -57,7 +57,7 @@ test('a run stopped from elsewhere stops here', () => {
   assert.deepEqual(same.writes, []);
   // This tab had already gone on to the next pomodoro: that one ends too.
   const next = { ...a, startedAt: t0 + 30 * M, endsAt: t0 + 55 * M };
-  assert.deepEqual(stoppedElsewhere(next, server, t0 + 31 * M)!.writes[0].pomodoros, [{ start: t0 + 30 * M, end: t0 + 31 * M }]);
+  assert.deepEqual(stoppedElsewhere(next, server, t0 + 31 * M)!.writes[0].pomodoros, [{ start: t0 + 30 * M, end: t0 + 31 * M, label: 'CS50x' }]);
   // A run started since is another one.
   assert.equal(stoppedElsewhere(start(t0 + 60 * M, s).focus, server, t0 + 61 * M), null);
 });

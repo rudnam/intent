@@ -1,7 +1,22 @@
-import type { RoutineItem } from './api.ts';
+import type { RoutineItem, RoutinePart } from './api.ts';
+import { parseDay } from './days.ts';
 
 export const MAX_ROUTINE = 50;
 export const MAX_ROUTINE_NAME = 100;
+export const ROUTINE_PARTS: readonly RoutinePart[] = ['morning', 'day', 'evening'];
+
+export const partOf = (item: RoutineItem): RoutinePart => item.part ?? 'morning';
+
+/** Whether item is scheduled on day (YYYY-MM-DD); empty days means every day. */
+export function isDueOn(item: RoutineItem, day: string): boolean {
+  if (!item.days || item.days.length === 0) return true;
+  return item.days.includes(parseDay(day).getDay());
+}
+
+/** Items scheduled on day (YYYY-MM-DD). */
+export function dueRoutine(items: RoutineItem[], day: string): RoutineItem[] {
+  return items.filter((it) => isDueOn(it, day));
+}
 
 const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';
 const ID_LENGTH = 10;
@@ -40,6 +55,35 @@ export function renameRoutineItem(items: RoutineItem[], id: string, name: string
   const idx = items.findIndex((i) => i.id === id);
   if (idx < 0 || items[idx].name === trimmed) return items;
   return items.map((i) => (i.id === id ? { ...i, name: trimmed } : i));
+}
+
+/** Updates an existing routine item's name, part, or weekday cadence while keeping its id. */
+export function updateRoutineItem(
+  items: RoutineItem[],
+  id: string,
+  patch: Partial<Pick<RoutineItem, 'name' | 'part' | 'days'>>,
+): RoutineItem[] {
+  const idx = items.findIndex((i) => i.id === id);
+  if (idx < 0) return items;
+  const cur = items[idx];
+  const next: RoutineItem = { ...cur };
+  if (patch.name !== undefined) {
+    const trimmed = clampName(patch.name);
+    if (!trimmed) return items;
+    next.name = trimmed;
+  }
+  if ('part' in patch) {
+    if (patch.part) next.part = patch.part;
+    else delete next.part;
+  }
+  if ('days' in patch) {
+    if (patch.days && patch.days.length > 0 && patch.days.length < 7) {
+      next.days = [...new Set(patch.days)].filter((d) => d >= 0 && d <= 6).sort((a, b) => a - b);
+    } else {
+      delete next.days;
+    }
+  }
+  return items.map((i) => (i.id === id ? next : i));
 }
 
 /** Removes a routine item by id. */
