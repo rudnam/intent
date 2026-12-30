@@ -64,8 +64,8 @@ button { font: inherit; color: inherit; }
 .bar, .lead, .stage, .log .panel, footer { width: 100%; max-width: 1160px; margin: 0 auto; padding-inline: max(24px, env(safe-area-inset-left)); }
 .bar { position: relative; z-index: 2; min-height: 72px; display: flex; align-items: center; justify-content: space-between; }
 .bar-nav { display: flex; align-items: center; gap: 20px; }
-.bar-nav a { font-size: 15px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; transition: color .2s; }
-.bar-nav .lang { font-weight: 500; font-size: 14px; color: rgba(232,238,240,.72); }
+.bar-nav a, .bar-nav button { font-size: 15px; text-decoration: none; min-height: 44px; display: inline-flex; align-items: center; transition: color .2s; }
+.bar-nav .lang { font-weight: 500; font-size: 14px; color: rgba(232,238,240,.72); background: none; border: 0; padding: 0; cursor: pointer; }
 .bar-nav .lang:hover { color: var(--ink); }
 .bar-nav .signin { font-weight: 600; }
 
@@ -83,7 +83,7 @@ h1 {
 .btn.light:hover { background: #fff; }
 .btn.ghost { background: rgba(11,16,19,.45); border: 1px solid rgba(232,238,240,.35); backdrop-filter: blur(8px); }
 .btn.ghost:hover { background: rgba(11,16,19,.6); }
-.btn:focus-visible, .bar a:focus-visible, .stage-tab:focus-visible, .ritem:focus-visible, .focus-chip:focus-visible, .chips button:focus-visible, .seg button:focus-visible, .focus-primary:focus-visible, .focus-reset:focus-visible, .track .pom:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
+.btn:focus-visible, .bar a:focus-visible, .bar button:focus-visible, .stage-tab:focus-visible, .ritem:focus-visible, .focus-chip:focus-visible, .chips button:focus-visible, .seg button:focus-visible, .focus-primary:focus-visible, .focus-reset:focus-visible, .track .pom:focus-visible { outline: 2px solid var(--ink); outline-offset: 3px; }
 
 /* Minimalist 2-column interactive stage */
 .stage {

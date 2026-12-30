@@ -299,15 +299,6 @@ func TestSettingsKeepRoutine(t *testing.T) {
 	}
 }
 
-func TestPrefersJapanese(t *testing.T) {
-	t.Parallel()
-	for h, want := range map[string]bool{"ja,en-US;q=0.9": true, "ja-JP": true, "en-US,ja;q=0.8": false, "": false, "jam": false} {
-		if got := prefersJapanese(h); got != want {
-			t.Errorf("prefersJapanese(%q) = %v", h, got)
-		}
-	}
-}
-
 // Every device sends its time zone with each sync; storing it must never
 // break the sync itself.
 func TestSyncWithTimeZone(t *testing.T) {

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Intent</title>
-  <meta name="description" content="Start each morning with intent: a short routine, then pomodoros on one thing, kept in a plain log.">
+  <meta name="description" content="Start each morning with intent: a short routine, then pomodoros on one thing, kept in a plain log." data-ja-content="毎朝を、意図をもって始める。短いルーティン、そしてひとつのことにポモドーロ。すべてシンプルな記録に。">
   <meta name="theme-color" content="#0E1840">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/inter_regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -35,50 +35,50 @@
     <div class="sun" aria-hidden="true"><i></i><i></i><i></i><b></b></div>
     <header class="bar">
       <span class="mark">Intent</span>
-      <nav class="bar-nav" aria-label="Primary">
-        <a class="lang" href="/ja/" lang="ja">日本語</a>
-        <a class="signin" href="/app/">Sign in</a>
+      <nav class="bar-nav" aria-label="Primary" data-ja-aria-label="ナビゲーション">
+        <button type="button" class="lang" id="language-toggle" lang="ja" data-ja="English">日本語</button>
+        <a class="signin" href="/app/" data-ja="ログイン">Sign in</a>
       </nav>
     </header>
     <div class="lead">
       <h1>Intent</h1>
-      <p>Start each morning with intent: a short routine, then pomodoros on one thing, kept in a plain log.</p>
+      <p data-ja="毎朝を、意図をもって始める。短いルーティン、そしてひとつのことにポモドーロ。すべてシンプルな記録に。">Start each morning with intent: a short routine, then pomodoros on one thing, kept in a plain log.</p>
       <div class="actions">
-        <a class="btn light" href="https://play.google.com/store/apps/details?id=com.rudnam.morning">Get the Android app</a>
-        <a class="btn ghost" href="/app/">Open on the web</a>
+        <a class="btn light" href="https://play.google.com/store/apps/details?id=com.rudnam.morning" data-ja="Androidアプリを入手">Get the Android app</a>
+        <a class="btn ghost" href="/app/" data-ja="Webで開く">Open on the web</a>
       </div>
     </div>
   </section>
 
   <main>
-    <section class="stage" aria-label="How Intent works">
+    <section class="stage" aria-label="How Intent works" data-ja-aria-label="Intentの流れ">
       <div class="stage-nav" role="tablist" aria-orientation="vertical">
         <button type="button" class="stage-tab" role="tab" id="tab-routine" aria-controls="scene-routine" aria-selected="true" data-stage="routine">
           <span class="t routine">5:04</span>
-          <span class="tab-title">Routine</span>
-          <span class="tab-copy">A short checklist of your own, like stretch and shower. Tick it off on your phone, the web or a home-screen widget.</span>
+          <span class="tab-title" data-ja="ルーティン">Routine</span>
+          <span class="tab-copy" data-ja="ストレッチやシャワーなど、自分だけの短いチェックリスト。スマホでも、Webでも、ホーム画面のウィジェットでもチェックできます。">A short checklist of your own, like stretch and shower. Tick it off on your phone, the web or a home-screen widget.</span>
         </button>
         <button type="button" class="stage-tab" role="tab" id="tab-focus" aria-controls="scene-focus" aria-selected="false" data-stage="focus">
           <span class="t focus">6:12</span>
-          <span class="tab-title">Focus</span>
-          <span class="tab-copy">Pomodoros on whatever you've chosen to focus on, from your phone or your laptop.</span>
+          <span class="tab-title" data-ja="集中">Focus</span>
+          <span class="tab-copy" data-ja="自分で決めたことにポモドーロで取り組む。スマホからでも、パソコンからでも。">Pomodoros on whatever you've chosen to focus on, from your phone or your laptop.</span>
         </button>
       </div>
 
       <div class="stage-frame">
         <div class="scene scene-routine is-active" id="scene-routine" role="tabpanel" aria-labelledby="tab-routine">
           <div class="rhead">
-            <span class="rtitle">Routine</span>
-            <span class="done-badge" id="demo-routine-badge" hidden>Done</span>
+            <span class="rtitle" data-ja="ルーティン">Routine</span>
+            <span class="done-badge" id="demo-routine-badge" hidden data-ja="完了">Done</span>
           </div>
-          <div class="rlist" role="group" aria-label="Routine checklist preview">
+          <div class="rlist" role="group" aria-label="Routine checklist preview" data-ja-aria-label="ルーティンチェックリストプレビュー">
             <button type="button" class="ritem on" aria-pressed="true">
               <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
                 <circle class="ring" cx="10" cy="10" r="8.5"/>
                 <circle class="fill" cx="10" cy="10" r="8.5"/>
                 <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
               </svg>
-              <span class="name">Stretch</span>
+              <span class="name" data-ja="ストレッチ">Stretch</span>
             </button>
             <button type="button" class="ritem" aria-pressed="false">
               <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
@@ -86,7 +86,7 @@
                 <circle class="fill" cx="10" cy="10" r="8.5"/>
                 <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
               </svg>
-              <span class="name">Shower</span>
+              <span class="name" data-ja="シャワー">Shower</span>
             </button>
             <button type="button" class="ritem" aria-pressed="false">
               <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
@@ -94,7 +94,7 @@
                 <circle class="fill" cx="10" cy="10" r="8.5"/>
                 <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
               </svg>
-              <span class="name">Make coffee</span>
+              <span class="name" data-ja="コーヒーを淹れる">Make coffee</span>
             </button>
             <button type="button" class="ritem" aria-pressed="false">
               <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
@@ -102,7 +102,7 @@
                 <circle class="fill" cx="10" cy="10" r="8.5"/>
                 <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
               </svg>
-              <span class="name">Review today</span>
+              <span class="name" data-ja="今日の予定を確認">Review today</span>
             </button>
           </div>
         </div>
@@ -116,20 +116,20 @@
                   <path d="M3.5 5.5l3.5 3.5 3.5-3.5" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/>
                 </svg>
               </button>
-              <div class="picker" id="demo-focus-picker" role="dialog" aria-label="Focus on" hidden>
+              <div class="picker" id="demo-focus-picker" role="dialog" aria-label="Focus on" data-ja-aria-label="取り組むこと" hidden>
                 <label>
-                  <span class="picker-label">Focus on</span>
-                  <input id="demo-focus-input" type="text" value="Writing" maxlength="60" placeholder="e.g. Writing">
+                  <span class="picker-label" data-ja="取り組むこと">Focus on</span>
+                  <input id="demo-focus-input" type="text" value="Writing" maxlength="60" placeholder="e.g. Writing" data-ja-placeholder="例: 執筆">
                 </label>
-                <div class="chips" role="group" aria-label="Recent categories">
-                  <button type="button" class="on">Writing</button>
-                  <button type="button">Reading</button>
-                  <button type="button">Design</button>
-                  <button type="button">Deep work</button>
+                <div class="chips" role="group" aria-label="Recent categories" data-ja-aria-label="最近のカテゴリ">
+                  <button type="button" class="on" data-ja="執筆">Writing</button>
+                  <button type="button" data-ja="読書">Reading</button>
+                  <button type="button" data-ja="設計">Design</button>
+                  <button type="button" data-ja="開発">Deep work</button>
                 </div>
-                <div class="seg" role="group" aria-label="Length">
-                  <button type="button" data-minutes="25" aria-pressed="true">25 min</button>
-                  <button type="button" data-minutes="50" aria-pressed="false">50 min</button>
+                <div class="seg" role="group" aria-label="Length" data-ja-aria-label="長さ">
+                  <button type="button" data-minutes="25" aria-pressed="true" data-ja="25分">25 min</button>
+                  <button type="button" data-minutes="50" aria-pressed="false" data-ja="50分">50 min</button>
                 </div>
               </div>
             </div>
@@ -138,7 +138,7 @@
           <div class="focus-bar" aria-hidden="true"><i id="demo-focus-bar"></i></div>
           <div class="focus-actions">
             <button type="button" class="focus-primary" id="demo-focus-btn">Start</button>
-            <button type="button" class="focus-reset" id="demo-focus-reset" hidden>Reset</button>
+            <button type="button" class="focus-reset" id="demo-focus-reset" hidden data-ja="リセット">Reset</button>
           </div>
         </div>
       </div>
@@ -146,7 +146,7 @@
 
     <section class="log">
       <div class="panel">
-        <h2>The log</h2>
+        <h2 data-ja="記録">The log</h2>
         <div class="axis"><span></span><div><span>5:00</span><span>6:00</span><span>7:00</span><span>7:30</span></div></div>
         <div id="rows"></div>
       </div>
