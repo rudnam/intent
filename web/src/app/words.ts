@@ -1,4 +1,5 @@
-// Every word the web app shows, in English and Japanese; the browser's language picks.
+// Every word the web app shows, in English and Japanese; the picked or browser language picks.
+import { language } from '../language.ts';
 
 const en = {
   lang: 'en',
@@ -205,7 +206,7 @@ const ja: Words = {
   deny: '拒否',
 };
 
-const pick = (): Words => (typeof navigator !== 'undefined' && navigator.language?.toLowerCase().startsWith('ja') ? ja : en);
+const pick = (): Words => (language() === 'ja' ? ja : en);
 
 /** The words for the browser's language. */
 export const w: Words = pick();

@@ -1,10 +1,10 @@
-// Landing page interactions: minimalist 2-step stage and the log timeline.
+import { language, setLanguage } from '../language.ts';
+
+// Landing page interactions: minimalist 2-step stage, the log timeline, and
+// in-place English / Japanese switching.
 const pom = (a: number): [number, number] => [a, a + 25];
 const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
-
-// Day names and labels follow the page's language (ja/index.html is lang="ja").
-const ja = document.documentElement.lang === 'ja';
-const text = (en: string, jp: string) => (ja ? jp : en);
+const text = (en: string, jp: string) => (language() === 'ja' ? jp : en);
 
 // 1. Minimalist stage tabs + keyboard navigation
 const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.stage-tab'));
@@ -76,6 +76,8 @@ const focusLabel = document.getElementById('demo-focus-label');
 const focusInput = document.getElementById('demo-focus-input') as HTMLInputElement | null;
 const focusAnchor = document.querySelector<HTMLElement>('.focus-anchor');
 
+let syncFocusLanguage = () => {};
+
 if (focusBtn && focusResetBtn && focusTime && focusBar) {
   let total = 25 * 60;
   let remaining = total;
@@ -89,12 +91,16 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
     focusResetBtn.hidden = remaining === total;
   };
 
+  const syncFocusBtn = () => {
+    focusBtn.textContent = timer !== undefined ? text('Pause', '一時停止') : text('Start', '開始');
+  };
+
   const stopTimer = () => {
     if (timer !== undefined) {
       window.clearInterval(timer);
       timer = undefined;
     }
-    focusBtn.textContent = text('Start', '開始');
+    syncFocusBtn();
   };
 
   focusBtn.addEventListener('click', () => {
@@ -103,12 +109,12 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
       return;
     }
     if (remaining === 0) remaining = total;
-    focusBtn.textContent = text('Pause', '一時停止');
     timer = window.setInterval(() => {
       remaining = Math.max(0, remaining - 1);
       renderFocus();
       if (remaining === 0) stopTimer();
     }, 1000);
+    syncFocusBtn();
   });
 
   focusResetBtn.addEventListener('click', () => {
@@ -117,6 +123,7 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
     renderFocus();
   });
 
+  let syncChipLabel = () => {};
   if (focusChip && focusPicker && focusLabel && focusInput && focusAnchor) {
     const chipButtons = Array.from(focusPicker.querySelectorAll<HTMLButtonElement>('.chips button'));
     const lengthButtons = Array.from(focusPicker.querySelectorAll<HTMLButtonElement>('.seg button[data-minutes]'));
@@ -128,6 +135,14 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
       for (const c of chipButtons) {
         c.classList.toggle('on', c.textContent === next);
       }
+    };
+
+    syncChipLabel = () => {
+      const active = chipButtons.find((c) => c.classList.contains('on'));
+      if (!active) return;
+      const next = active.textContent ?? '';
+      focusLabel.textContent = next;
+      focusInput.value = next;
     };
 
     const openPicker = () => {
@@ -189,20 +204,27 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
     });
   }
 
+  syncFocusLanguage = () => {
+    syncFocusBtn();
+    syncChipLabel();
+  };
+
   renderFocus();
 }
 
 // 4. The log timeline: made-up mornings drawn the same way the app's log draws them (5:00–7:30).
-const rows: [string, [number, number][]][] = [
-  [text('We 16', '16(水)'), [pom(332), pom(362), pom(392)]],
-  [text('Tu 15', '15(火)'), [pom(320), pom(350), pom(380), pom(410)]],
-  [text('Mo 14', '14(月)'), [pom(330), pom(360)]],
-  [text('Su 13', '13(日)'), []],
-  [text('Sa 12', '12(土)'), [pom(400)]],
-];
+const renderRows = () => {
+  const el = document.getElementById('rows');
+  if (!el) return;
+  const rows: [string, [number, number][]][] = [
+    [text('We 16', '16(水)'), [pom(332), pom(362), pom(392)]],
+    [text('Tu 15', '15(火)'), [pom(320), pom(350), pom(380), pom(410)]],
+    [text('Mo 14', '14(月)'), [pom(330), pom(360)]],
+    [text('Su 13', '13(日)'), []],
+    [text('Sa 12', '12(土)'), [pom(400)]],
+  ];
 
-const el = document.getElementById('rows');
-if (el) {
+  el.replaceChildren();
   for (const [name, bars] of rows) {
     const row = document.createElement('div');
     row.className = 'row';
@@ -235,4 +257,38 @@ if (el) {
     row.append(label, track);
     el.append(row);
   }
-}
+};
+
+// 5. In-place English / Japanese translation (the HTML is English; Japanese
+// lives in data-ja* attributes, and English is cached in data-en* to switch back).
+const translate = () => {
+  const ja = language() === 'ja';
+  document.querySelectorAll<HTMLElement>('[data-ja]').forEach((el) => {
+    el.dataset.en ??= el.textContent ?? '';
+    el.textContent = ja ? el.dataset.ja! : el.dataset.en;
+  });
+  const description = document.querySelector<HTMLMetaElement>('meta[data-ja-content]');
+  if (description) {
+    description.dataset.en ??= description.content;
+    description.content = ja ? description.dataset.jaContent! : description.dataset.en;
+  }
+  document.querySelectorAll<HTMLElement>('[data-ja-aria-label]').forEach((el) => {
+    el.dataset.enAriaLabel ??= el.getAttribute('aria-label') ?? '';
+    el.setAttribute('aria-label', ja ? el.dataset.jaAriaLabel! : el.dataset.enAriaLabel);
+  });
+  document.querySelectorAll<HTMLInputElement>('[data-ja-placeholder]').forEach((el) => {
+    el.dataset.enPlaceholder ??= el.placeholder;
+    el.placeholder = ja ? el.dataset.jaPlaceholder! : el.dataset.enPlaceholder;
+  });
+  // The switch names the other language, in that language.
+  const toggle = document.querySelector<HTMLElement>('#language-toggle');
+  if (toggle) toggle.lang = ja ? 'en' : 'ja';
+  syncFocusLanguage();
+  renderRows();
+};
+
+translate();
+document.querySelector('#language-toggle')?.addEventListener('click', () => {
+  setLanguage(language() === 'ja' ? 'en' : 'ja');
+  translate();
+});
