@@ -103,6 +103,10 @@ class ScreensTest {
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15")) }
 
+    @Test fun todayJournalFilled() = shot("1d-today-journal-filled") {
+        today(Morning("2026-12-15", journal = entry).ticked(3))
+    }
+
     private val entry = Journal(
         "Got through the forms part and finally saw why the state kept resetting. Long walk after lunch, cold but clear.\n\nCalled in the evening. Should sleep earlier than yesterday.",
         mood = 4,

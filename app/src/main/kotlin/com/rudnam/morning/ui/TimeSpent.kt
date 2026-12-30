@@ -63,7 +63,7 @@ fun TimeSpentScreen(mornings: List<Morning>, today: LocalDate, onBack: () -> Uni
             Segment(words.thisMonth, !allTime, Modifier.weight(1f)) { allTime = false }
             Segment(words.allTime, allTime, Modifier.weight(1f)) { allTime = true }
         }
-        AnimatedContent(allTime, transitionSpec = { fadeIn(Motion.enter(240)) togetherWith fadeOut(Motion.exit(100)) }, label = "range") { all ->
+        AnimatedContent(allTime, transitionSpec = { fadeIn(Motion.effects()) togetherWith fadeOut(Motion.effectsFast()) }, label = "range") { all ->
             val totals = TimeSpent.totals(mornings, if (all) null else today.withDayOfMonth(1))
             Column(Modifier.padding(top = 12.dp)) {
                 if (totals.isEmpty()) {
@@ -78,8 +78,8 @@ fun TimeSpentScreen(mornings: List<Morning>, today: LocalDate, onBack: () -> Uni
 
 @Composable
 private fun TotalRow(t: TimeSpent.Total, fraction: Float) {
-    val f by animateFloatAsState(fraction, Motion.soft(), label = "total")
-    Column(Modifier.fillMaxWidth().padding(vertical = 14.dp), verticalArrangement = Arrangement.spacedBy(8.dp)) {
+    val f by animateFloatAsState(fraction, Motion.spatial(), label = "total")
+    Column(Modifier.fillMaxWidth().padding(vertical = 16.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
         Row(verticalAlignment = Alignment.CenterVertically) {
             Text(
                 t.label ?: words.noLabel, style = MaterialTheme.typography.bodyLarge.copy(fontWeight = FontWeight.Medium),
@@ -87,8 +87,8 @@ private fun TotalRow(t: TimeSpent.Total, fraction: Float) {
             )
             Text(TimeSpent.format(t.minutes), style = MaterialTheme.typography.bodyLarge)
         }
-        Box(Modifier.fillMaxWidth().height(4.dp).clip(RoundedCornerShape(2.dp)).background(Palette.Card)) {
-            Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(Palette.Accent))
+        Box(Modifier.fillMaxWidth().height(6.dp).clip(RoundedCornerShape(3.dp)).background(Palette.Card)) {
+            Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(RoundedCornerShape(3.dp)).background(Palette.Accent))
         }
     }
     HorizontalDivider(color = Palette.Line)

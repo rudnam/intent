@@ -3,6 +3,7 @@ package com.rudnam.morning.ui
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -145,7 +146,7 @@ fun RoutineCard(
     Panel {
         AnimatedContent(
             folded,
-            transitionSpec = { fadeIn(Motion.enter(260)) togetherWith fadeOut(Motion.exit(120)) },
+            transitionSpec = { fadeIn(Motion.effects()) togetherWith fadeOut(Motion.effectsFast()) },
             label = "routine",
         ) { isFolded ->
             if (isFolded) {
@@ -160,10 +161,14 @@ fun RoutineCard(
                     Tag(words.done, Palette.Done)
                 }
             } else {
+                val doneCount = due.count { morning?.done(it) == true }
                 Column(Modifier.fillMaxWidth()) {
-                    Text(words.routine, style = MaterialTheme.typography.titleMedium, modifier = Modifier.padding(bottom = 4.dp))
+                    Row(Modifier.fillMaxWidth().padding(bottom = 6.dp), verticalAlignment = Alignment.CenterVertically) {
+                        Text(words.routine, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+                        Text("$doneCount / ${due.size}", style = MaterialTheme.typography.labelMedium, color = Palette.Dim)
+                    }
                     due.forEachIndexed { i, item ->
-                        if (i > 0) HorizontalDivider(color = Palette.Line)
+                        if (i > 0) HorizontalDivider(color = Palette.CardLine)
                         val cadence = if (item.days.isNotEmpty()) item.days.joinToString(" ") { words.weekdays[it] } else null
                         RoutineRow(item.name, morning?.done(item) == true, missed = isMissed(item), cadence = cadence) {
                             onTick(item.id, it)
@@ -189,7 +194,7 @@ fun RoutineRow(
     onToggle: (Boolean) -> Unit,
 ) {
     val haptics = LocalHapticFeedback.current
-    val ink by animateColorAsState(if (done) Palette.Dim else Palette.Ink, Motion.enter(), label = "ink")
+    val ink by animateColorAsState(if (done) Palette.Dim else Palette.Ink, Motion.effects(), label = "ink")
     Row(
         modifier.fillMaxWidth()
             .heightIn(min = 48.dp)
@@ -252,7 +257,11 @@ private fun Struck(name: String, done: Boolean, color: androidx.compose.ui.graph
  */
 @Composable
 fun Check(done: Boolean, size: Dp = 22.dp) {
-    val fill by animateFloatAsState(if (done) 1f else 0f, if (done) tween(240, easing = Motion.Settle) else tween(160), label = "fill")
+    val fill by animateFloatAsState(
+        if (done) 1f else 0f,
+        if (done) spring(dampingRatio = 0.72f, stiffness = 520f) else Motion.effectsFast(),
+        label = "fill",
+    )
     val mark by animateFloatAsState(if (done) 1f else 0f, if (done) tween(260, delayMillis = 110, easing = Motion.Settle) else tween(100), label = "mark")
     val path = remember { Path() }
     val measure = remember { PathMeasure() }

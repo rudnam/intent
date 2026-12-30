@@ -16,6 +16,7 @@ import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
 import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
@@ -92,6 +93,12 @@ private enum class Tab {
     val title: String get() = when (this) { Today -> words.today; Log -> words.log; Review -> words.review; Settings -> words.settings }
 }
 
+private sealed interface RootView {
+    data object Tabs : RootView
+    data class Journal(val day: String) : RootView
+    data object Focusing : RootView
+}
+
 private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
     scope.launch { store.updateSettings(change) }
 }
@@ -151,80 +158,90 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         updateNow = { activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } } },
     )
 
-    writing?.let { day ->
-        // The stored mornings are read a moment after the app starts: an entry must not open empty over them.
-        val stored = mornings ?: return
-        val m = stored.firstOrNull { it.day == day }
-        JournalScreen(
-            LocalDate.parse(day), m?.journal,
-            onWrite = { text, mood -> app.scope.launch { app.store.write(day, text, mood) } },
-            onClose = { writing = null },
-            morning = m,
-            routine = settings.routine,
-        )
-        return
+    val rootView = when {
+        writing != null && mornings != null -> RootView.Journal(writing!!)
+        focus.phase != Phase.Idle && focusOpen -> RootView.Focusing
+        else -> RootView.Tabs
     }
 
-    if (focus.phase != Phase.Idle && focusOpen) {
-        FocusingScreen(focus, settings.label, now, actions) { focusOpen = false }
-        return
-    }
-
-    Scaffold(
-        containerColor = Palette.Ground,
-        bottomBar = { Tabs(Tab.entries.map { it.title }, tab) { tab = it } },
-    ) { pad ->
-        Box(Modifier.fillMaxSize().padding(pad)) {
-            AnimatedContent(
-                targetState = tab,
-                transitionSpec = {
-                    // Slides a short way in the direction of the tab, fading through: you see where you went without a big swoosh.
-                    val dir = if (targetState > initialState) 1 else -1
-                    (slideInHorizontally(Motion.slide) { dir * it / 10 } + fadeIn(Motion.enter(260))) togetherWith
-                        (slideOutHorizontally(Motion.slide) { -dir * it / 14 } + fadeOut(Motion.exit(120)))
-                },
-                label = "tab",
-            ) { t ->
-                when (Tab.entries[t]) {
-                    Tab.Today -> TodayScreen(
-                        TodayState(
-                            today = today,
-                            morning = days.firstOrNull { it.day == today.toString() },
-                            yesterday = days.firstOrNull { it.day == today.minusDays(1).toString() },
-                            settings = settings,
-                            focus = focus,
-                            now = now,
-                            issues = issues,
-                            // Not during a pomodoro: the update restarts the app, which would end it.
-                            update = available
-                                ?.takeIf { it > settings.updateLater && focus.phase == Phase.Idle }
-                                ?.let(Updates::name),
-                            web = web,
-                            weather = weather,
-                        ),
-                        actions,
-                    )
-                    Tab.Log -> AnimatedContent(
-                        timeSpent,
-                        transitionSpec = { (fadeIn(Motion.enter(260)) + slideInHorizontally(Motion.slide) { (if (targetState) 1 else -1) * it / 12 }) togetherWith fadeOut(Motion.exit(110)) },
-                        label = "timeSpent",
-                    ) { open ->
-                        if (open) TimeSpentScreen(days, today) { timeSpent = false }
-                        else LogScreen(LogRows.build(days, today), today, logList, onTimeSpent = { tab = Tab.Review.ordinal }) { editing = it }
+    AnimatedContent(
+        targetState = rootView,
+        transitionSpec = {
+            (slideInVertically(Motion.spatialSlow()) { it / 18 } + fadeIn(Motion.effects())) togetherWith
+                fadeOut(Motion.effectsFast())
+        },
+        label = "root",
+    ) { view ->
+        when (view) {
+            is RootView.Journal -> {
+                val stored = mornings ?: emptyList()
+                val m = stored.firstOrNull { it.day == view.day }
+                JournalScreen(
+                    LocalDate.parse(view.day), m?.journal,
+                    onWrite = { text, mood -> app.scope.launch { app.store.write(view.day, text, mood) } },
+                    onClose = { writing = null },
+                    morning = m,
+                    routine = settings.routine,
+                )
+            }
+            RootView.Focusing -> FocusingScreen(focus, settings.label, now, actions) { focusOpen = false }
+            RootView.Tabs -> Scaffold(
+                containerColor = Palette.Ground,
+                bottomBar = { Tabs(Tab.entries.map { it.title }, tab) { tab = it } },
+            ) { pad ->
+                Box(Modifier.fillMaxSize().padding(pad)) {
+                    AnimatedContent(
+                        targetState = tab,
+                        transitionSpec = {
+                            // Slides a short way in the direction of the tab, fading through: you see where you went without a big swoosh.
+                            val dir = if (targetState > initialState) 1 else -1
+                            (slideInHorizontally(Motion.slide) { dir * it / 10 } + fadeIn(Motion.effects())) togetherWith
+                                (slideOutHorizontally(Motion.slide) { -dir * it / 14 } + fadeOut(Motion.effectsFast()))
+                        },
+                        label = "tab",
+                    ) { t ->
+                        when (Tab.entries[t]) {
+                            Tab.Today -> TodayScreen(
+                                TodayState(
+                                    today = today,
+                                    morning = days.firstOrNull { it.day == today.toString() },
+                                    yesterday = days.firstOrNull { it.day == today.minusDays(1).toString() },
+                                    settings = settings,
+                                    focus = focus,
+                                    now = now,
+                                    issues = issues,
+                                    // Not during a pomodoro: the update restarts the app, which would end it.
+                                    update = available
+                                        ?.takeIf { it > settings.updateLater && focus.phase == Phase.Idle }
+                                        ?.let(Updates::name),
+                                    web = web,
+                                    weather = weather,
+                                ),
+                                actions,
+                            )
+                            Tab.Log -> AnimatedContent(
+                                timeSpent,
+                                transitionSpec = { (fadeIn(Motion.effects()) + slideInHorizontally(Motion.slide) { (if (targetState) 1 else -1) * it / 12 }) togetherWith fadeOut(Motion.effectsFast()) },
+                                label = "timeSpent",
+                            ) { open ->
+                                if (open) TimeSpentScreen(days, today) { timeSpent = false }
+                                else LogScreen(LogRows.build(days, today), today, logList, onTimeSpent = { tab = Tab.Review.ordinal }) { editing = it }
+                            }
+                            Tab.Review -> ReviewScreen(days, settings.routine, today)
+                            Tab.Settings -> SettingsScreen(
+                                settings,
+                                a = SettingsActions(
+                                    label = { l -> app.saveSettings { it.copy(label = l) } },
+                                    focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
+                                    breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
+                                    routine = { items -> app.saveSettings { it.copy(routine = items) } },
+                                    signIn = { activity?.let { app.sync.signIn(it) } },
+                                    signOut = { app.sync.signOut() },
+                                ),
+                                email = email,
+                            )
+                        }
                     }
-                    Tab.Review -> ReviewScreen(days, settings.routine, today)
-                    Tab.Settings -> SettingsScreen(
-                        settings,
-                        a = SettingsActions(
-                            label = { l -> app.saveSettings { it.copy(label = l) } },
-                            focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
-                            breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
-                            routine = { items -> app.saveSettings { it.copy(routine = items) } },
-                            signIn = { activity?.let { app.sync.signIn(it) } },
-                            signOut = { app.sync.signOut() },
-                        ),
-                        email = email,
-                    )
                 }
             }
         }

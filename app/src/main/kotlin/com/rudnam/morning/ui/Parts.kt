@@ -19,6 +19,7 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ColumnScope
@@ -29,6 +30,7 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.Button
@@ -53,15 +55,18 @@ import androidx.compose.foundation.BorderStroke
 @Composable
 fun Panel(
     modifier: Modifier = Modifier,
-    contentPadding: PaddingValues = PaddingValues(horizontal = 16.dp, vertical = 14.dp),
+    contentPadding: PaddingValues = PaddingValues(horizontal = 20.dp, vertical = 18.dp),
+    color: Color = Palette.Card,
+    border: BorderStroke? = BorderStroke(1.dp, Palette.CardBorder),
     content: @Composable ColumnScope.() -> Unit,
 ) {
     Column(
         modifier
             .fillMaxWidth()
             .clip(MaterialTheme.shapes.large)
-            .background(Palette.Card)
-            .animateContentSize(Motion.soft())
+            .background(color)
+            .then(if (border != null) Modifier.border(border, MaterialTheme.shapes.large) else Modifier)
+            .animateContentSize(Motion.size)
             .padding(contentPadding),
         content = content,
     )
@@ -69,9 +74,9 @@ fun Panel(
 
 /** Sinks slightly while pressed. */
 @Composable
-private fun pressScale(source: MutableInteractionSource): Modifier {
+fun pressScale(source: MutableInteractionSource, pressedScale: Float = 0.96f): Modifier {
     val pressed by source.collectIsPressedAsState()
-    val scale by animateFloatAsState(if (pressed) 0.96f else 1f, Motion.soft(), label = "press")
+    val scale by animateFloatAsState(if (pressed) pressedScale else 1f, Motion.spatialSnappy(), label = "press")
     return Modifier.graphicsLayer { scaleX = scale; scaleY = scale }
 }
 
@@ -86,7 +91,7 @@ fun MainButton(
     val source = remember { MutableInteractionSource() }
     Button(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 46.dp).then(pressScale(source)),
+        modifier = modifier.heightIn(min = 48.dp).then(pressScale(source)),
         interactionSource = source,
         shape = CircleShape,
         colors = ButtonDefaults.buttonColors(containerColor = color, contentColor = textColor),
@@ -100,7 +105,7 @@ fun SideButton(text: String, modifier: Modifier = Modifier, onClick: () -> Unit)
     val source = remember { MutableInteractionSource() }
     OutlinedButton(
         onClick = onClick,
-        modifier = modifier.heightIn(min = 46.dp).then(pressScale(source)),
+        modifier = modifier.heightIn(min = 48.dp).then(pressScale(source)),
         interactionSource = source,
         shape = CircleShape,
         border = BorderStroke(1.dp, Palette.Edge),
@@ -130,7 +135,7 @@ fun Tag(text: String, color: Color = Palette.Dim) {
         color = color,
         modifier = Modifier
             .border(1.dp, if (color == Palette.Dim) Palette.Edge else color.copy(alpha = 0.35f), CircleShape)
-            .padding(horizontal = 9.dp, vertical = 2.dp),
+            .padding(horizontal = 10.dp, vertical = 3.dp),
     )
 }
 
@@ -139,17 +144,17 @@ fun Tag(text: String, color: Color = Palette.Dim) {
 fun ListRow(name: String, modifier: Modifier = Modifier, onClick: (() -> Unit)? = null, last: Boolean = false, value: @Composable () -> Unit) {
     Column(modifier.fillMaxWidth()) {
         Row(
-            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 14.dp),
+            Modifier.fillMaxWidth().then(if (onClick != null) Modifier.clickable(onClick = onClick) else Modifier).padding(vertical = 15.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Text(name, style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(end = 16.dp))
             Box(Modifier.weight(1f), contentAlignment = Alignment.CenterEnd) { value() }
         }
-        if (!last) HorizontalDivider(color = Color(0xFF26343B))
+        if (!last) HorizontalDivider(color = Palette.CardLine)
     }
 }
 
-/** The tabs: three words over a hairline, the current one in bold. */
+/** The tabs: three words over a hairline, the current one in bold with a subtle dot. */
 @Composable
 fun Tabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
     Column(Modifier.fillMaxWidth().background(Palette.Ground).navigationBarsPadding()) {
@@ -157,16 +162,25 @@ fun Tabs(titles: List<String>, selected: Int, onSelect: (Int) -> Unit) {
         Row(Modifier.fillMaxWidth()) {
             titles.forEachIndexed { i, title ->
                 val on = i == selected
-                val color by animateColorAsState(if (on) Palette.Ink else Palette.Faint, Motion.enter(), label = "tab")
+                val color by animateColorAsState(if (on) Palette.Ink else Palette.Faint, Motion.effects(), label = "tab")
+                val dotScale by animateFloatAsState(if (on) 1f else 0f, Motion.spatialSnappy(), label = "tabDot")
                 Box(
-                    Modifier.weight(1f).heightIn(min = 52.dp)
+                    Modifier.weight(1f).heightIn(min = 56.dp)
                         .selectable(on, role = Role.Tab, onClick = { onSelect(i) }),
                     contentAlignment = Alignment.Center,
                 ) {
-                    Text(
-                        title, color = color,
-                        style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
-                    )
+                    Column(horizontalAlignment = Alignment.CenterHorizontally, verticalArrangement = Arrangement.spacedBy(4.dp)) {
+                        Text(
+                            title, color = color,
+                            style = MaterialTheme.typography.labelLarge.copy(fontWeight = if (on) FontWeight.SemiBold else FontWeight.Medium),
+                        )
+                        Box(
+                            Modifier.size(4.dp)
+                                .graphicsLayer { scaleX = dotScale; scaleY = dotScale }
+                                .clip(CircleShape)
+                                .background(Palette.Accent),
+                        )
+                    }
                 }
             }
         }
@@ -184,8 +198,8 @@ fun RollingText(text: String, style: TextStyle, color: Color = Color.Unspecified
             AnimatedContent(
                 targetState = ch,
                 transitionSpec = {
-                    (slideInVertically(Motion.slide) { -it / 14 } + fadeIn(Motion.enter(200))) togetherWith
-                        fadeOut(Motion.exit(110))
+                    (slideInVertically(Motion.slide) { -it / 14 } + fadeIn(Motion.effects())) togetherWith
+                        fadeOut(Motion.effectsFast())
                 },
                 label = "char$i",
             ) { c -> Text(c.toString(), style = style, color = color) }
@@ -196,14 +210,14 @@ fun RollingText(text: String, style: TextStyle, color: Color = Color.Unspecified
 /** A thin bar that glides to [fraction] rather than jumping. */
 @Composable
 fun Progress(fraction: Float, color: Color, modifier: Modifier = Modifier) {
-    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), Motion.soft(), label = "progress")
-    val c by animateColorAsState(color, Motion.enter(400), label = "progressColor")
+    val f by animateFloatAsState(fraction.coerceIn(0f, 1f), Motion.spatial(), label = "progress")
+    val c by animateColorAsState(color, Motion.effects(), label = "progressColor")
     Box(
         modifier
             .fillMaxWidth()
             .height(4.dp)
             .clip(RoundedCornerShape(2.dp))
-            .background(Color(0xFF26343B)),
+            .background(Palette.CardLine),
     ) {
         Box(Modifier.fillMaxWidth(f).fillMaxHeight().clip(RoundedCornerShape(2.dp)).background(c))
     }
@@ -212,7 +226,7 @@ fun Progress(fraction: Float, color: Color, modifier: Modifier = Modifier) {
 /** A small dim heading over a group: "Routine". */
 @Composable
 fun SectionLabel(text: String, modifier: Modifier = Modifier) {
-    Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(bottom = 8.dp))
+    Text(text, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(start = 4.dp, bottom = 8.dp))
 }
 
 /**
@@ -225,13 +239,13 @@ fun HoldButton(text: String, modifier: Modifier = Modifier, holdMillis: Int = 90
     val pressed by source.collectIsPressedAsState()
     val fill by animateFloatAsState(
         if (pressed) 1f else 0f,
-        if (pressed) androidx.compose.animation.core.tween(holdMillis, easing = androidx.compose.animation.core.LinearEasing) else Motion.soft(),
+        if (pressed) androidx.compose.animation.core.tween(holdMillis, easing = androidx.compose.animation.core.LinearEasing) else Motion.spatial(),
         label = "hold",
         finishedListener = { if (it == 1f) onDone() },
     )
     Box(
         modifier
-            .heightIn(min = 46.dp)
+            .heightIn(min = 48.dp)
             .then(pressScale(source))
             .clip(CircleShape)
             .border(1.dp, Palette.Edge, CircleShape)

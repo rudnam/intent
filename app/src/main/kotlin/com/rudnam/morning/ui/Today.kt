@@ -11,7 +11,9 @@ import androidx.compose.animation.slideInVertically
 import androidx.compose.animation.slideOutVertically
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.size
 import androidx.compose.ui.draw.clip
@@ -90,11 +92,11 @@ class TodayActions(
 fun TodayScreen(s: TodayState, a: TodayActions) {
     Column(
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
+        verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(Days.label(s.today), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp, bottom = 6.dp))
+        Text(Days.label(s.today), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
         for (issue in Issue.entries) {
-            AnimatedVisibility(issue in s.issues, enter = fadeIn() + expandVertically(), exit = fadeOut() + shrinkVertically()) {
+            AnimatedVisibility(issue in s.issues, enter = fadeIn(Motion.effects()) + expandVertically(Motion.size), exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size)) {
                 IssueCard(issue) { a.fix(issue) }
             }
         }
@@ -103,7 +105,7 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
         val yesterday = s.morning?.let { m -> s.yesterday } ?: s.yesterday
         AnimatedVisibility(
             s.settings.routine.isNotEmpty(),
-            enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically(),
+            enter = fadeIn(Motion.effects()) + expandVertically(Motion.size), exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size),
         ) {
             RoutineCard(s.settings.routine, s.morning, a.tick, today = s.today, yesterday = yesterday)
         }
@@ -112,7 +114,7 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
         // Remembers the last version while it leaves, so the card doesn't empty as it shrinks.
         var shown by remember { mutableStateOf(s.update) }
         if (s.update != null) shown = s.update
-        AnimatedVisibility(s.update != null, enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically()) {
+        AnimatedVisibility(s.update != null, enter = fadeIn(Motion.effects()) + expandVertically(Motion.size), exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size)) {
             shown?.let { UpdateCard(it, a.updateNow, a.updateLater) }
         }
         Spacer(Modifier.height(8.dp))
@@ -137,7 +139,7 @@ private fun UpdateCard(version: String, onUpdate: () -> Unit, onLater: () -> Uni
 
 @Composable
 private fun IssueCard(issue: Issue, onFix: () -> Unit) {
-    Panel(Modifier.border(BorderStroke(1.dp, Palette.Accent.copy(alpha = 0.6f)), MaterialTheme.shapes.large)) {
+    Panel(border = BorderStroke(1.dp, Palette.Accent.copy(alpha = 0.55f))) {
         Text(issue.title, style = MaterialTheme.typography.titleMedium)
         Text(issue.text, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
         Text(
@@ -155,15 +157,16 @@ private fun WeatherCard(state: WeatherState?, onAllowLocation: () -> Unit, onRef
     if (showable) shown = state
     AnimatedVisibility(
         visible = showable,
-        enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()),
-        exit = fadeOut() + shrinkVertically(),
+        enter = fadeIn(Motion.effects()) + expandVertically(Motion.size),
+        exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size),
     ) {
         when (val w = shown) {
             is WeatherState.Ready -> {
                 val snapshot = w.snapshot
                 val condition = words.weatherCondition(WeatherRules.condition(snapshot.weatherCode))
                 val advice = WeatherRules.advice(snapshot)
-                Panel(Modifier.clickable(onClick = onRefresh)) {
+                val source = remember { MutableInteractionSource() }
+                Panel(Modifier.then(pressScale(source, 0.985f)).clickable(interactionSource = source, indication = LocalIndication.current, onClick = onRefresh)) {
                     Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
                         Text(words.weather, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
                         Text(
@@ -177,7 +180,7 @@ private fun WeatherCard(state: WeatherState?, onAllowLocation: () -> Unit, onRef
                             words.goodForWalk,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.Done,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     } else {
                         val reason = advice.reason
@@ -190,7 +193,7 @@ private fun WeatherCard(state: WeatherState?, onAllowLocation: () -> Unit, onRef
                             note,
                             style = MaterialTheme.typography.bodyMedium,
                             color = Palette.Dim,
-                            modifier = Modifier.padding(top = 4.dp),
+                            modifier = Modifier.padding(top = 6.dp),
                         )
                     }
                 }
@@ -219,8 +222,8 @@ private fun WeatherCard(state: WeatherState?, onAllowLocation: () -> Unit, onRef
 
 /** Fades and lifts slightly between states, so a tap visibly lands without anything jumping. */
 private fun <S> stateChange(): androidx.compose.animation.AnimatedContentTransitionScope<S>.() -> androidx.compose.animation.ContentTransform = {
-    (fadeIn(Motion.enter(280)) + slideInVertically(Motion.slide) { it / 6 }) togetherWith
-        (fadeOut(Motion.exit(120)) + slideOutVertically(Motion.slide) { -it / 8 })
+    (fadeIn(Motion.effects()) + slideInVertically(Motion.slide) { it / 6 }) togetherWith
+        (fadeOut(Motion.effectsFast()) + slideOutVertically(Motion.slide) { -it / 8 })
 }
 
 @Composable
@@ -257,22 +260,22 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
                 Text(t, style = MaterialTheme.typography.bodySmall, color = if (t.endsWith("today")) Palette.Done else Palette.Dim)
             }
         }
-        if (!running) LabelChip(s.settings.label, Modifier.padding(top = 10.dp), a.choose)
-        else if (s.settings.label.isNotBlank()) Text(s.settings.label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
+        if (!running) LabelChip(s.settings.label, Modifier.padding(top = 12.dp), a.choose)
+        else if (s.settings.label.isNotBlank()) Text(s.settings.label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 4.dp))
         val left = if (running) f.remaining(s.now) else s.settings.focusMinutes * 60_000L
         RollingText(
             FocusService.clock(left),
             style = MaterialTheme.typography.displayLarge,
             color = if (running) Palette.Ink else Palette.Faint,
-            modifier = Modifier.padding(top = 6.dp),
+            modifier = Modifier.padding(top = 10.dp),
         )
-        AnimatedVisibility(running, enter = fadeIn(Motion.enter()) + expandVertically(Motion.enter()), exit = fadeOut() + shrinkVertically()) {
+        AnimatedVisibility(running, enter = fadeIn(Motion.effects()) + expandVertically(Motion.size), exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size)) {
             val fraction = if (f.length > 0) 1f - left.toFloat() / f.length else 0f
-            Progress(fraction, if (f.phase == Phase.Break) Palette.Done else Palette.Accent, Modifier.padding(top = 10.dp))
+            Progress(fraction, if (f.phase == Phase.Break) Palette.Done else Palette.Accent, Modifier.padding(top = 12.dp))
         }
         if (web == null) {
             AnimatedContent(running to f.paused, transitionSpec = stateChange(), label = "focusButtons") { (on, paused) ->
-                Row(Modifier.fillMaxWidth().padding(top = 14.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
+                Row(Modifier.fillMaxWidth().padding(top = 18.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
                     if (!on) {
                         // Orange until the first pomodoro of the day: it's the next thing to do.
                         val next = finished == 0
@@ -290,12 +293,14 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
 /** What you're focusing on, as a chip that opens the start sheet. */
 @Composable
 fun LabelChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit) {
+    val source = remember { MutableInteractionSource() }
     Row(
         modifier
+            .then(pressScale(source, 0.97f))
             .clip(androidx.compose.foundation.shape.CircleShape)
             .background(Palette.CardHigh)
             .border(1.dp, Palette.Edge, androidx.compose.foundation.shape.CircleShape)
-            .clickable(onClick = onClick)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
             .heightIn(min = 36.dp)
             .padding(start = 14.dp, end = 10.dp),
         verticalAlignment = Alignment.CenterVertically,

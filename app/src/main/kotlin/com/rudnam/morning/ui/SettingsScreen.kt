@@ -62,9 +62,9 @@ private sealed interface Editing {
 fun SettingsScreen(s: Settings, a: SettingsActions, email: String? = null) {
     var editing by remember { mutableStateOf<Editing?>(null) }
     Column(Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp)) {
-        Text(words.settings, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 8.dp, bottom = 18.dp))
+        Text(words.settings, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 10.dp, bottom = 18.dp))
 
-        Panel {
+        Panel(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
             ListRow(words.focusOn, onClick = { editing = Editing.Label }) {
                 Value(s.label.ifBlank { words.set }, on = s.label.isBlank())
             }
@@ -73,14 +73,14 @@ fun SettingsScreen(s: Settings, a: SettingsActions, email: String? = null) {
             }
         }
 
-        SectionLabel(words.routine, Modifier.padding(top = 28.dp))
-        Panel(contentPadding = PaddingValues(horizontal = 16.dp, vertical = 0.dp)) {
+        SectionLabel(words.routine, Modifier.padding(top = 26.dp))
+        Panel(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
             RoutineList(s.routine, a.routine, onEdit = { editing = Editing.Item(it) }, onAdd = { editing = Editing.Item(null) })
         }
 
-        SectionLabel(words.sync, Modifier.padding(top = 28.dp))
-        Panel {
-            Row(Modifier.fillMaxWidth().padding(vertical = 4.dp), verticalAlignment = Alignment.CenterVertically) {
+        SectionLabel(words.sync, Modifier.padding(top = 26.dp))
+        Panel(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 16.dp)) {
+            Row(Modifier.fillMaxWidth().padding(vertical = 2.dp), verticalAlignment = Alignment.CenterVertically) {
                 if (email != null) {
                     Column(Modifier.weight(1f)) {
                         Text(words.signedIn, style = MaterialTheme.typography.bodyMedium)
@@ -130,6 +130,7 @@ private fun EditLabel(initial: String, onSave: (String) -> Unit, onDismiss: () -
     var label by remember { mutableStateOf(initial) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
         containerColor = Palette.CardHigh,
         title = { Text(words.focusOn) },
         text = {
@@ -154,6 +155,7 @@ private fun EditLabel(initial: String, onSave: (String) -> Unit, onDismiss: () -
 private fun EditPomodoro(s: Settings, a: SettingsActions, onDismiss: () -> Unit) {
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
         containerColor = Palette.CardHigh,
         title = { Text(words.pomodoroSetting) },
         text = {
@@ -174,8 +176,8 @@ private fun Choices(options: List<Int>, selected: Int, onPick: (Int) -> Unit) {
     Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
         for (o in options) {
             val on = o == selected
-            val bg by animateColorAsState(if (on) Palette.Ink else Palette.CardHigh, Motion.enter(), label = "choice")
-            val fg by animateColorAsState(if (on) Palette.Ground else Palette.Ink, Motion.enter(), label = "choiceText")
+            val bg by animateColorAsState(if (on) Palette.Ink else Palette.CardHigh, Motion.effects(), label = "choice")
+            val fg by animateColorAsState(if (on) Palette.Ground else Palette.Ink, Motion.effects(), label = "choiceText")
             Box(
                 Modifier.weight(1f).clip(CircleShape).background(bg)
                     .drawBehind { if (!on) drawRoundRect(Palette.Edge, cornerRadius = CornerRadius(size.height / 2), style = Stroke(1.dp.toPx())) }

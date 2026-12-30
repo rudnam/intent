@@ -24,37 +24,54 @@
             android:clipChildren="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp">
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp">
 
-            <!-- The name, in two: the new one rolls up as the old one goes. -->
-            <ViewFlipper
-                android:id="@+id/next_flip"
+            <!-- The subtle routine counter above the next item's rolling name. -->
+            <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
-                android:animateFirstView="false"
-                android:inAnimation="@anim/widget_next_in"
-                android:outAnimation="@anim/widget_next_out">
+                android:orientation="vertical">
                 <TextView
-                    android:id="@+id/next_name"
+                    android:id="@+id/next_meta"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
+                    android:layout_marginBottom="1dp"
                     android:ellipsize="end"
                     android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
-                    android:textColor="@color/widget_ink"
-                    android:textSize="16sp" />
-                <TextView
-                    android:id="@+id/next_name_alt"
+                    android:textColor="@color/widget_dim"
+                    android:textSize="11sp" />
+
+                <!-- The name, in two: the new one rolls up as the old one goes. -->
+                <ViewFlipper
+                    android:id="@+id/next_flip"
                     android:layout_width="match_parent"
                     android:layout_height="wrap_content"
-                    android:ellipsize="end"
-                    android:fontFamily="sans-serif-medium"
-                    android:maxLines="1"
-                    android:textColor="@color/widget_ink"
-                    android:textSize="16sp" />
-            </ViewFlipper>
+                    android:animateFirstView="false"
+                    android:inAnimation="@anim/widget_next_in"
+                    android:outAnimation="@anim/widget_next_out">
+                    <TextView
+                        android:id="@+id/next_name"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_ink"
+                        android:textSize="16sp" />
+                    <TextView
+                        android:id="@+id/next_name_alt"
+                        android:layout_width="match_parent"
+                        android:layout_height="wrap_content"
+                        android:ellipsize="end"
+                        android:fontFamily="sans-serif-medium"
+                        android:maxLines="1"
+                        android:textColor="@color/widget_ink"
+                        android:textSize="16sp" />
+                </ViewFlipper>
+            </LinearLayout>
 
             <!-- The tick: empty, then filled when tapped (it pops in), before the next item comes. -->
             <ViewFlipper
@@ -87,8 +104,8 @@
             android:background="?android:attr/selectableItemBackground"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="18dp"
-            android:paddingEnd="18dp">
+            android:paddingStart="20dp"
+            android:paddingEnd="20dp">
             <TextView
                 android:id="@+id/next_done_title"
                 android:layout_width="0dp"
@@ -97,7 +114,7 @@
                 android:fontFamily="sans-serif-medium"
                 android:text="@string/widget_routine"
                 android:textColor="@color/widget_ink"
-                android:textSize="15sp" />
+                android:textSize="16sp" />
             <TextView
                 android:id="@+id/next_done_tag"
                 android:layout_width="wrap_content"
