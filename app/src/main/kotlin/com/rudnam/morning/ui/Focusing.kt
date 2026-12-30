@@ -8,6 +8,7 @@ import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.safeDrawingPadding
@@ -41,7 +42,7 @@ fun FocusingScreen(f: FocusState, label: String, now: Long, a: TodayActions, onB
             color = Palette.Ink,
             modifier = Modifier.padding(top = 8.dp, bottom = 16.dp),
         )
-        Progress(if (f.length > 0) 1f - left.toFloat() / f.length else 0f, if (brk) Palette.Done else Palette.Accent)
+        Progress(if (f.length > 0) 1f - left.toFloat() / f.length else 0f, if (brk) Palette.Done else Palette.Accent, Modifier.height(6.dp))
         Row(Modifier.fillMaxWidth().padding(top = 8.dp)) {
             Text(words.started(Days.time(f.startedAt)), style = MaterialTheme.typography.labelSmall, color = Palette.Dim, modifier = Modifier.weight(1f))
             Text(if (f.paused) words.paused else words.ends(Days.time(f.endsAt)), style = MaterialTheme.typography.labelSmall, color = if (f.paused) Palette.Accent else Palette.Dim)

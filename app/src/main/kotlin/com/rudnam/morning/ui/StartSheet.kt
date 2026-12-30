@@ -2,9 +2,11 @@ package com.rudnam.morning.ui
 
 import com.rudnam.morning.model.words
 import androidx.compose.animation.animateColorAsState
+import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
@@ -15,8 +17,10 @@ import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
 import androidx.compose.material3.ExperimentalMaterial3Api
@@ -65,10 +69,15 @@ fun StartSheet(
     ModalBottomSheet(
         onDismissRequest = { save(); onDismiss() },
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Palette.CardHigh,
-        dragHandle = null,
+        dragHandle = {
+            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+                Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Palette.Edge))
+            }
+        },
     ) {
-        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 20.dp, vertical = 22.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
+        Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(words.focusOn, Modifier.padding(bottom = 0.dp))
                 OutlinedTextField(
@@ -122,19 +131,25 @@ fun StartSheet(
 
 @Composable
 private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (on) Palette.Accent.copy(alpha = 0.16f) else Palette.CardHigh, Motion.enter(), label = "pill")
-    val edge by animateColorAsState(if (on) Palette.Accent.copy(alpha = 0.5f) else Palette.Edge, Motion.enter(), label = "pillEdge")
+    val source = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(if (on) Palette.Accent.copy(alpha = 0.16f) else Palette.CardHigh, Motion.effects(), label = "pill")
+    val edge by animateColorAsState(if (on) Palette.Accent.copy(alpha = 0.5f) else Palette.Edge, Motion.effects(), label = "pillEdge")
     Box(
-        Modifier.clip(CircleShape).background(bg).border(1.dp, edge, CircleShape).clickable(onClick = onClick).heightIn(min = 36.dp).padding(horizontal = 14.dp),
+        Modifier.then(pressScale(source, 0.97f)).clip(CircleShape).background(bg).border(1.dp, edge, CircleShape)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
+            .heightIn(min = 36.dp).padding(horizontal = 14.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) Palette.Accent else Palette.Ink) }
 }
 
 @Composable
 fun Segment(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
-    val bg by animateColorAsState(if (on) Palette.Edge else Palette.Card, Motion.enter(), label = "seg")
+    val source = remember { MutableInteractionSource() }
+    val bg by animateColorAsState(if (on) Palette.Edge else Palette.Card, Motion.effects(), label = "seg")
     Box(
-        modifier.clip(MaterialTheme.shapes.extraSmall).background(bg).clickable(onClick = onClick).heightIn(min = 40.dp),
+        modifier.then(pressScale(source, 0.97f)).clip(MaterialTheme.shapes.extraSmall).background(bg)
+            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
+            .heightIn(min = 40.dp),
         contentAlignment = Alignment.Center,
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) Palette.Ink else Palette.Dim) }
 }

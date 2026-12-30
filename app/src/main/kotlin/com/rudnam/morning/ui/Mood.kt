@@ -23,6 +23,8 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.semantics.contentDescription
 import androidx.compose.ui.semantics.semantics
@@ -45,13 +47,15 @@ private val Looks = listOf(
 )
 private val Outline = Color(0xFF7C919B)
 
+fun moodColor(mood: Int): Color = Looks[(mood - 1).coerceIn(Looks.indices)].color
+
 /** One face, 1 (awful) to 5 (great): the same circle and eyes, only the mouth changes. */
 @Composable
 fun Face(mood: Int, on: Boolean, size: Dp, modifier: Modifier = Modifier) {
     val look = Looks[mood - 1]
-    val disc by animateColorAsState(if (on) look.color else look.color.copy(alpha = 0f), Motion.enter(200), label = "disc")
-    val rim by animateColorAsState(if (on) look.color else Outline, Motion.enter(200), label = "rim")
-    val ink by animateColorAsState(if (on) Palette.Ground else Outline, Motion.enter(200), label = "ink")
+    val disc by animateColorAsState(if (on) look.color else look.color.copy(alpha = 0f), Motion.effects(), label = "disc")
+    val rim by animateColorAsState(if (on) look.color else Outline, Motion.effects(), label = "rim")
+    val ink by animateColorAsState(if (on) Palette.Ground else Outline, Motion.effects(), label = "ink")
     Canvas(modifier.size(size)) {
         val u = this.size.width / 24
         val line = Stroke(1.35f * u, cap = StrokeCap.Round)
@@ -80,16 +84,20 @@ fun Face(mood: Int, on: Boolean, size: Dp, modifier: Modifier = Modifier) {
 /** The five faces; choosing the chosen one again takes it back (0). */
 @Composable
 fun MoodPicker(mood: Int, modifier: Modifier = Modifier, onChange: (Int) -> Unit) {
+    val haptics = LocalHapticFeedback.current
     Row(modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
         Text(words.mood, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.weight(1f))
         // The last touch target reaches past the edge, so its face lines up with the rest.
         Row(Modifier.offset(x = 10.dp)) {
             words.moods.forEachIndexed { i, name ->
                 val on = mood == i + 1
-                val scale by animateFloatAsState(if (on) 1.06f else 1f, Motion.soft(), label = "face")
+                val scale by animateFloatAsState(if (on) 1.10f else 1f, Motion.spatialSnappy(), label = "face")
                 Box(
                     Modifier.size(48.dp).clip(CircleShape)
-                        .selectable(on, role = Role.RadioButton) { onChange(if (on) 0 else i + 1) }
+                        .selectable(on, role = Role.RadioButton) {
+                            haptics.performHapticFeedback(HapticFeedbackType.TextHandleMove)
+                            onChange(if (on) 0 else i + 1)
+                        }
                         .semantics { contentDescription = name },
                     contentAlignment = Alignment.Center,
                 ) {

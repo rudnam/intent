@@ -85,7 +85,7 @@ fun RoutineList(items: List<RoutineItem>, onChange: (List<RoutineItem>) -> Unit,
         order.forEachIndexed { i, item ->
             key(item.id) {
                 val lifted = dragging == item.id
-                val lift by animateFloatAsState(if (lifted) 1f else 0f, Motion.soft(), label = "lift")
+                val lift by animateFloatAsState(if (lifted) 1f else 0f, Motion.spatialSnappy(), label = "lift")
                 Column(
                     Modifier
                         .then(if (lifted) Modifier else Modifier.slideIntoPlace())
@@ -101,7 +101,7 @@ fun RoutineList(items: List<RoutineItem>, onChange: (List<RoutineItem>) -> Unit,
                         }
                         .background(Palette.Card),
                 ) {
-                    if (i > 0) HorizontalDivider(color = if (lift > 0f) Palette.Card else Palette.Line)
+                    if (i > 0) HorizontalDivider(color = if (lift > 0f) Palette.Card else Palette.CardLine)
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
                         Text(
                             item.name,
@@ -156,7 +156,7 @@ fun RoutineList(items: List<RoutineItem>, onChange: (List<RoutineItem>) -> Unit,
                 }
             }
         }
-        if (order.isNotEmpty()) HorizontalDivider(color = Palette.Line)
+        if (order.isNotEmpty()) HorizontalDivider(color = Palette.CardLine)
         Row(
             Modifier.fillMaxWidth().heightIn(min = 48.dp).clickable(onClick = onAdd),
             verticalAlignment = Alignment.CenterVertically,
@@ -219,6 +219,7 @@ fun EditRoutineItem(item: RoutineItem?, onSave: (String) -> Unit, onRemove: () -
     val save = { if (name.text.isNotBlank()) onSave(name.text.trim()) }
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
         containerColor = Palette.CardHigh,
         title = { Text(if (item == null) words.newRoutineItem else words.routineItem) },
         text = {

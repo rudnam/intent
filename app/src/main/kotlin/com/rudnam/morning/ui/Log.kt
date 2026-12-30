@@ -46,7 +46,10 @@ import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.Span
 import com.rudnam.morning.model.TimelineWindow
 import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
@@ -89,7 +92,11 @@ fun LogScreen(rows: List<LogRow>, today: LocalDate, state: LazyListState = remem
             when (item) {
                 is LogItem.Month -> Column(Modifier.animateItem()) {
                     Row(verticalAlignment = Alignment.CenterVertically) {
-                        Text(item.name, style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f).padding(top = 8.dp, bottom = 10.dp))
+                        Text(
+                            item.name,
+                            style = MaterialTheme.typography.headlineSmall,
+                            modifier = Modifier.weight(1f).padding(top = if (item == list.first()) 10.dp else 24.dp, bottom = 10.dp),
+                        )
                         // Only beside the newest month: one way in is enough.
                         if (item == list.first()) Box(Modifier.offset(x = 8.dp)) { OpenLink(words.timeSpent, onTimeSpent) }
                     }
@@ -149,7 +156,7 @@ private fun OpenLink(text: String, onClick: () -> Unit) {
 @Composable
 private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClick: () -> Unit) {
     Column(modifier.fillMaxWidth().clickable(onClick = onClick)) {
-        Row(Modifier.padding(top = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(top = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(
                 words.logDay(r.date),
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(56.dp),
@@ -157,8 +164,11 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
             Timeline(r.spans, window, Modifier.weight(1f))
         }
         val text = r.focus.ifEmpty { "—" }
-        Row(Modifier.padding(start = 56.dp, top = 4.dp, bottom = 12.dp), verticalAlignment = Alignment.CenterVertically) {
+        Row(Modifier.padding(start = 56.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, color = if (text == "—") Palette.Faint else Palette.Dim, modifier = Modifier.weight(1f))
+            r.mood?.let { m ->
+                Box(Modifier.padding(start = 8.dp).size(7.dp).clip(CircleShape).background(moodColor(m)))
+            }
             r.label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Accent, modifier = Modifier.padding(start = 8.dp)) }
         }
         HorizontalDivider(color = Palette.Line)
@@ -182,6 +192,7 @@ fun EditDay(
     fun done(item: RoutineItem) = changed[item.id]?.done ?: (morning?.done(item) == true)
     AlertDialog(
         onDismissRequest = onDismiss,
+        shape = MaterialTheme.shapes.extraLarge,
         containerColor = Palette.CardHigh,
         title = {
             Column {

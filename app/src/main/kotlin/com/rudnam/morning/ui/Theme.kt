@@ -2,6 +2,7 @@ package com.rudnam.morning.ui
 
 import androidx.compose.animation.core.CubicBezierEasing
 import androidx.compose.animation.core.FiniteAnimationSpec
+import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -18,6 +19,7 @@ import androidx.compose.ui.text.font.Font
 import androidx.compose.ui.text.font.FontFamily
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.IntOffset
+import androidx.compose.ui.unit.IntSize
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.em
 import androidx.compose.ui.unit.sp
@@ -33,6 +35,10 @@ object Palette {
     val Card = Color(0xFF1A2429)
     /** Dialogs, which sit over cards. */
     val CardHigh = Color(0xFF212D33)
+    /** Subtle hairline around cards on OLED. */
+    val CardBorder = Color(0xFF25333A)
+    /** Hairlines and tracks inside cards. */
+    val CardLine = Color(0xFF25333A)
     /** Hairlines between rows and above the tabs. */
     val Line = Color(0xFF1D282D)
     /** Outlined buttons and tags. */
@@ -45,14 +51,26 @@ object Palette {
     val Done = Color(0xFF9CC9B4)
 }
 
-/** One motion vocabulary: quick, eased, never in the way. */
+/**
+ * One motion vocabulary: Spatial vs. Effects springs.
+ * Spatial springs (underdamped) move bounds, scale, and position with natural momentum.
+ * Effects springs (critically damped) animate opacity and color so they never overshoot.
+ */
 object Motion {
     /** Material's emphasized-decelerate curve: things arrive fast and settle. */
     val Settle = CubicBezierEasing(0.05f, 0.7f, 0.1f, 1f)
     fun <T> enter(ms: Int = 320): FiniteAnimationSpec<T> = tween(ms, easing = Settle)
     fun <T> exit(ms: Int = 160): FiniteAnimationSpec<T> = tween(ms)
-    val slide: FiniteAnimationSpec<IntOffset> = tween(320, easing = Settle)
-    fun <T> soft(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.9f, stiffness = 380f)
+
+    fun <T> spatial(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.86f, stiffness = 420f)
+    fun <T> spatialSnappy(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.78f, stiffness = 600f)
+    fun <T> spatialSlow(): FiniteAnimationSpec<T> = spring(dampingRatio = 0.90f, stiffness = 280f)
+    fun <T> effects(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 500f)
+    fun <T> effectsFast(): FiniteAnimationSpec<T> = spring(dampingRatio = Spring.DampingRatioNoBouncy, stiffness = 900f)
+
+    val slide: FiniteAnimationSpec<IntOffset> = spring(dampingRatio = 0.88f, stiffness = 440f)
+    val size: FiniteAnimationSpec<IntSize> = spring(dampingRatio = 0.86f, stiffness = 400f)
+    fun <T> soft(): FiniteAnimationSpec<T> = spatial()
 }
 
 /**
@@ -72,7 +90,7 @@ private val Type = Typography(
     // The timer.
     displayLarge = base.copy(fontSize = 64.sp, lineHeight = 68.sp, fontWeight = FontWeight.Medium, letterSpacing = (-0.035).em),
     // Screen titles: the date, "Settings", the month in the log.
-    headlineSmall = base.copy(fontSize = 20.sp, lineHeight = 26.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.02).em),
+    headlineSmall = base.copy(fontSize = 24.sp, lineHeight = 30.sp, fontWeight = FontWeight.SemiBold, letterSpacing = (-0.025).em),
     titleMedium = base.copy(fontSize = 16.sp, lineHeight = 22.sp, fontWeight = FontWeight.SemiBold),
     bodyLarge = base.copy(fontSize = 16.sp, lineHeight = 22.sp),
     bodyMedium = base.copy(fontSize = 15.sp, lineHeight = 21.sp),
@@ -111,13 +129,13 @@ private val Scheme = darkColorScheme(
     onSecondaryContainer = Palette.Ink,
 )
 
-/** The spec's radii: 20 for cards, 12 for day tiles. */
+/** Unified radii: 24 for cards (matching widgets), 14/10 concentric for segments, 28 for sheets. */
 private val Shape = Shapes(
-    extraSmall = RoundedCornerShape(9.dp),
-    small = RoundedCornerShape(12.dp),
-    medium = RoundedCornerShape(16.dp),
-    large = RoundedCornerShape(20.dp),
-    extraLarge = RoundedCornerShape(24.dp),
+    extraSmall = RoundedCornerShape(10.dp),
+    small = RoundedCornerShape(14.dp),
+    medium = RoundedCornerShape(18.dp),
+    large = RoundedCornerShape(24.dp),
+    extraLarge = RoundedCornerShape(28.dp),
 )
 
 @Composable

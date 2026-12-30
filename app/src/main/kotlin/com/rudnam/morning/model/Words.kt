@@ -87,6 +87,7 @@ interface Words {
     val editDetails: String
     val pomodoros: String
     val journal: String
+    val journalPrompt: String
     val write: String
     val edit: String
     val close: String
@@ -210,6 +211,7 @@ object En : Words {
     override val editDetails = "Edit details"
     override val pomodoros = "Pomodoros"
     override val journal = "Journal"
+    override val journalPrompt = "A few lines on how today went…"
     override val write = "Write"
     override val edit = "Edit"
     override val close = "Close"
@@ -337,6 +339,7 @@ object Ja : Words {
     override val editDetails = "詳細を編集"
     override val pomodoros = "ポモドーロ"
     override val journal = "日記"
+    override val journalPrompt = "今日を振り返ってひとこと…"
     override val write = "書く"
     override val edit = "編集"
     override val close = "閉じる"

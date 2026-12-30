@@ -219,8 +219,9 @@ object Widgets {
     internal fun listViews(context: Context, widgetId: Int, day: LocalDate, items: List<RoutineItem>, m: Morning?, folded: Boolean, drawn: Drawn): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_routine)
         val open = openApp(context)
+        val doneCount = items.count { m?.done(it) == true }
         v.setTextViewText(R.id.title, words.routine)
-        v.setTextViewText(R.id.date, words.dayLabel(day))
+        v.setTextViewText(R.id.date, if (items.isNotEmpty()) "$doneCount / ${items.size} · ${words.dayLabel(day)}" else words.dayLabel(day))
         v.setOnClickPendingIntent(R.id.header, open)
         v.setTextViewText(R.id.folded_title, words.routine)
         v.setTextViewText(R.id.folded_done, words.done)
@@ -292,8 +293,10 @@ object Widgets {
         v.setOnClickPendingIntent(R.id.next_done, openApp(context))
         val at = items.indexOfFirst { m?.done(it) != true }
         val next = items.getOrNull(at)
+        val doneCount = items.count { m?.done(it) == true }
         if (next == null) {
             if (items.isEmpty()) {
+                v.setViewVisibility(R.id.next_meta, View.GONE)
                 v.setTextViewText(R.id.next_name, words.widgetEmpty)
                 v.setTextColor(R.id.next_name, context.getColor(R.color.widget_dim))
                 v.setViewVisibility(R.id.tick_flip, View.GONE)
@@ -302,6 +305,8 @@ object Widgets {
             fold(v, drawn, folded)
             return v
         }
+        v.setViewVisibility(R.id.next_meta, View.VISIBLE)
+        v.setTextViewText(R.id.next_meta, "${words.routine} · $doneCount/${items.size}")
         val side = drawn.moved("next", at)
         if (side != null) {
             v.setTextViewText(if (side == 0) R.id.next_name else R.id.next_name_alt, next.name)
