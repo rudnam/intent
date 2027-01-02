@@ -164,6 +164,7 @@ export function App() {
           onOpenHabit={(h) => go('habit', h.id)}
           onSettings={store.setSettings}
           onTick={(id, done) => store.tick(today, id, done)}
+          onSkip={(day, skip) => store.fixDay(day, {}, [], skip)}
         />
       )}
     </div>

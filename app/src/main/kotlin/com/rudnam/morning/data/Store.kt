@@ -82,7 +82,7 @@ class Store(private val context: Context) {
         return Pending(
             morningsOf(p).filter { it.day in dirty },
             s.takeIf { it.updatedAt > (p[settingsSentKey] ?: 0) },
-            // A phone updated from before habits dropped what it didn't know of them: it asks for everything again, once.
+            // A phone updated from before habits or skipped days dropped what it didn't know of them: it asks for everything again, once.
             if (s.v < HABITS) 0 else p[revKey] ?: 0,
         )
     }
@@ -138,7 +138,7 @@ class Store(private val context: Context) {
         updateMorning(Days.of(millis).toString(), change)
 
     private companion object {
-        /** [Settings.v] of settings whose habits have their times, their pomodoros and their former names. */
-        const val HABITS = 2
+        /** [Settings.v] of a phone that has the habits whole (their times, pomodoros and former names: 2) and the skipped days (3). */
+        const val HABITS = 3
     }
 }

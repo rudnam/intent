@@ -12,7 +12,7 @@ data class Settings(
     val routine: List<Habit> = emptyList(),
     /** When any of the above last changed: these sync with the web, newest wins. */
     val updatedAt: Long = 0,
-    /** 2 once [routine] is known to hold all there is to a habit; see [com.rudnam.morning.data.Store]. */
+    /** Which of the server's fields this phone has asked for in full; see [com.rudnam.morning.data.Store]. */
     val v: Int = 0,
     /** The versionCode "Later" was chosen for: its update isn't offered again, a newer one is. */
     val updateLater: Int = 0,

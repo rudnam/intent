@@ -28,6 +28,8 @@ interface Words {
     val habits: String
     val settings: String
     val done: String
+    val skipDay: String
+    val skipped: String
     val cancel: String
     val save: String
     val start: String
@@ -56,6 +58,8 @@ interface Words {
     fun nOf(n: Int, of: Int): String
     fun nDays(n: Int): String
     fun ofLastDays(of: Int): String
+    /** When skipped days left the count. */
+    fun ofDays(of: Int): String
     fun ofSetDays(of: Int): String
     fun ofWeeksWith(of: Int, times: Int): String
     val last6Weeks: String
@@ -168,6 +172,8 @@ object En : Words {
     override val habits = "Habits"
     override val settings = "Settings"
     override val done = "Done"
+    override val skipDay = "Skip day"
+    override val skipped = "Skipped"
     override val cancel = "Cancel"
     override val save = "Save"
     override val start = "Start"
@@ -195,6 +201,7 @@ object En : Words {
     override fun nOf(n: Int, of: Int) = "$n of $of"
     override fun nDays(n: Int) = if (n == 1) "1 day" else "$n days"
     override fun ofLastDays(of: Int) = "of the last $of days"
+    override fun ofDays(of: Int) = "of $of days"
     override fun ofSetDays(of: Int) = "of the last $of set days"
     override fun ofWeeksWith(of: Int, times: Int) = "of $of weeks with $times or more"
     override val last6Weeks = "Last 6 weeks"
@@ -309,6 +316,8 @@ object Ja : Words {
     override val habits = "習慣"
     override val settings = "設定"
     override val done = "完了"
+    override val skipDay = "この日をスキップ"
+    override val skipped = "スキップ"
     override val cancel = "キャンセル"
     override val save = "保存"
     override val start = "開始"
@@ -336,6 +345,7 @@ object Ja : Words {
     override fun nOf(n: Int, of: Int) = "$n/$of"
     override fun nDays(n: Int) = "${n}日"
     override fun ofLastDays(of: Int) = "/ 直近${of}日"
+    override fun ofDays(of: Int) = "/ ${of}日"
     override fun ofSetDays(of: Int) = "/ 直近の対象${of}日"
     override fun ofWeeksWith(of: Int, times: Int) = "/ ${of}週（週${times}回以上）"
     override val last6Weeks = "直近6週間"

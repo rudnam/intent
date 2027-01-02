@@ -66,6 +66,7 @@ button.primary:active, .buttons button:active, .chip:active { transform: scale(.
   flex-direction: column;
 }
 .focus .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; }
+.focus h1 button { padding: 0; border: 0; background: none; font: inherit; letter-spacing: inherit; color: inherit; }
 .focus h1 { margin: 0; font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.025em; }
 .anchor { position: relative; }
 .chip { display: flex; align-items: center; gap: 8px; background: var(--card-high); border: 1px solid var(--edge); border-radius: 999px; min-height: 44px; padding: 0 14px 0 16px; font-size: 15px; font-weight: 500; transition: transform .2s var(--settle), border-color .2s; }
@@ -83,6 +84,7 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
    transitions, so a second tap turns either back from wherever it is. All under .3s: it's done daily. */
 .rhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 4px; }
 .rhead h2 { margin: 0; }
+.rhead .tag { color: var(--done); }
 .rhead-actions { display: flex; align-items: center; gap: 10px; }
 .rbtn { background: none; border: 0; padding: 2px 0; font-size: 13px; font-weight: 500; color: var(--dim); transition: color .18s; }
 .rbtn:hover { color: var(--ink); }
@@ -143,6 +145,8 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .gweek span { width: 0; white-space: nowrap; }
 .gweek i { aspect-ratio: 1; border-radius: 6px; background: var(--card); }
 .gweek i.done { background: var(--done); }
+.gweek i.skip { display: grid; place-items: center; background: none; }
+.gweek i.skip::after { content: ''; width: 5px; height: 5px; border-radius: 50%; background: var(--edge); }
 .gweek i.later { visibility: hidden; }
 .check { transition: transform .2s var(--settle); }
 .weekaxis { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 11px; color: var(--faint); margin-bottom: 4px; }
@@ -282,6 +286,11 @@ button.tr:hover { background: #10181C; }
 .sheet p { margin: 0; font-size: 14px; }
 .sheet h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .sheet .body { overflow-y: auto; }
+.sheet .skip { padding: 0; border: 0; background: none; display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 48px; font-size: 15px; font-weight: 500; text-align: left; }
+.switch { flex: none; width: 44px; height: 26px; border: 1.5px solid var(--edge); border-radius: 13px; background: var(--card); transition: background .2s, border-color .2s; }
+.switch::after { content: ''; display: block; width: 17px; height: 17px; margin: 3px; border-radius: 50%; background: var(--dim); transition: transform .2s var(--settle), background .2s; }
+[aria-checked=true] > .switch { background: var(--done); border-color: var(--done); }
+[aria-checked=true] > .switch::after { background: var(--ground); transform: translateX(18px); }
 .sheet .ritem { border-color: #2A373E; }
 .sheet .check .mark { stroke: var(--card-high); }
 .sheet ul { margin: 0; padding: 0; list-style: none; }

@@ -21,6 +21,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.systemBarsPadding
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.HorizontalDivider
@@ -67,7 +69,7 @@ fun HabitScreen(habit: Habit, mornings: List<Morning>, today: LocalDate, onEdit:
         Row(Modifier.padding(bottom = 20.dp), horizontalArrangement = Arrangement.spacedBy(8.dp)) {
             Text("${h.n}", style = MaterialTheme.typography.displaySmall, modifier = Modifier.alignByBaseline())
             Text(
-                if (habit.times > 0) words.ofWeeksWith(h.of, habit.times) else if (habit.days.isEmpty()) words.ofLastDays(h.of) else words.ofSetDays(h.of),
+                if (habit.times > 0) words.ofWeeksWith(h.of, habit.times) else if (habit.days.isNotEmpty()) words.ofSetDays(h.of) else if (h.of < 30) words.ofDays(h.of) else words.ofLastDays(h.of),
                 style = MaterialTheme.typography.bodyLarge, color = Palette.Dim, modifier = Modifier.alignByBaseline(),
             )
         }
@@ -123,8 +125,13 @@ private fun Weeks(h: History, today: LocalDate) {
             Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(4.dp)) {
                 Text(name, style = MaterialTheme.typography.labelSmall, color = Palette.Dim, softWrap = false, modifier = Modifier.width(DAY_NAME))
                 h.weeks.forEachIndexed { i, week ->
-                    val color = if (week.done[d]) Palette.Done else if (week.days[d] > today) Color.Transparent else Palette.Card
-                    Box(Modifier.weight(1f).column(i).aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(color))
+                    val later = week.days[d] > today
+                    // A skipped day is a speck, as in the habit's week.
+                    val skipped = week.skipped[d] && !week.done[d] && !later
+                    val color = if (week.done[d]) Palette.Done else if (later || skipped) Color.Transparent else Palette.Card
+                    Box(Modifier.weight(1f).column(i).aspectRatio(1f).clip(RoundedCornerShape(6.dp)).background(color), contentAlignment = Alignment.Center) {
+                        if (skipped) Box(Modifier.size(4.dp).background(Palette.Edge, CircleShape))
+                    }
                 }
             }
         }

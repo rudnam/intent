@@ -31,6 +31,7 @@ export function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
     out.routine = { ...out.routine };
     for (const [id, t] of Object.entries(w.routine)) if (t.at > (out.routine[id]?.at ?? 0)) out.routine[id] = t;
   }
+  if (w.skip && w.skip.at > (out.skip?.at ?? 0)) out.skip = w.skip;
   if (w.deleted?.length) out.deleted = [...new Set([...(out.deleted ?? []), ...w.deleted])];
   for (const p of w.pomodoros) {
     const i = out.pomodoros.findIndex((q) => q.start === p.start);
@@ -192,10 +193,10 @@ export function useStore() {
     [writeMornings],
   );
 
-  /** Changes ticks of day, and deletes its pomodoros that started at deleted, everywhere and for good. */
+  /** Changes ticks of day, skips it or not, and deletes its pomodoros that started at deleted, everywhere and for good. */
   const fixDay = useCallback(
-    (day: string, routine: Record<string, Tick>, deleted: number[]) => {
-      if (Object.keys(routine).length || deleted.length) writeMornings([{ day, pomodoros: [], routine, deleted }]);
+    (day: string, routine: Record<string, Tick>, deleted: number[], skip?: Tick) => {
+      if (Object.keys(routine).length || deleted.length || skip) writeMornings([{ day, pomodoros: [], routine, deleted, skip }]);
     },
     [writeMornings],
   );

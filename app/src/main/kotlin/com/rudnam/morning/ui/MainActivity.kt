@@ -45,6 +45,7 @@ import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.HabitDays
+import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.model.words
@@ -121,6 +122,8 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     var focusOpen by rememberSaveable { mutableStateOf(false) }
     // The day open in the log.
     var editing by remember { mutableStateOf<LocalDate?>(null) }
+    // The day opened by the date on Today, to skip it.
+    var skipping by remember { mutableStateOf<LocalDate?>(null) }
     val logList = rememberLazyListState()
     // The habit whose history is open, and the one being changed.
     var history by rememberSaveable { mutableStateOf<String?>(null) }
@@ -160,6 +163,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         allowLocation = onRequestLocation,
         openHabit = { history = it.id },
         addHabit = { adding = true },
+        openDay = { skipping = it },
         updateNow = { activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } } },
     )
 
@@ -271,12 +275,23 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         )
     }
 
+    skipping?.let { day ->
+        EditDay(
+            day, Morning(day.toString(), skip = days.firstOrNull { it.day == day.toString() }?.skip), emptyList(),
+            onSave = { _, _, skip ->
+                if (skip != null) app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(skip = skip) } }
+                skipping = null
+            },
+            onDismiss = { skipping = null },
+        )
+    }
+
     editing?.let { day ->
         EditDay(
             day, days.firstOrNull { it.day == day.toString() }, settings.routine,
-            onSave = { ticks, deleted ->
-                if (ticks.isNotEmpty() || deleted.isNotEmpty()) {
-                    app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks).delete(deleted) } }
+            onSave = { ticks, deleted, skip ->
+                if (ticks.isNotEmpty() || deleted.isNotEmpty() || skip != null) {
+                    app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks, skip = skip ?: it.skip).delete(deleted) } }
                 }
                 // Deleting the pomodoro that is running stops the timer too.
                 val running = FocusService.current.value
@@ -302,6 +317,7 @@ private fun todayActions(
     allowLocation: () -> Unit,
     openHabit: (Habit) -> Unit,
     addHabit: () -> Unit,
+    openDay: (LocalDate) -> Unit,
     updateNow: () -> Unit,
 ): TodayActions {
     val day = today.toString()
@@ -324,6 +340,7 @@ private fun todayActions(
         startHabit = { FocusService.start(app, it.name); started() },
         openHabit = openHabit,
         addHabit = addHabit,
+        openDay = openDay,
         refreshWeather = { app.weather.refresh(force = true) },
     )
 }

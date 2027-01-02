@@ -66,6 +66,9 @@ type Morning struct {
 	Deleted []int64 `json:"deleted,omitempty"`
 	// Routine is the day's ticks, by routine item id.
 	Routine map[string]Tick `json:"routine,omitempty"`
+	// Skip is whether the day is skipped: no habit is due on it. Nil from a
+	// device means no change; otherwise the later one wins, as with ticks.
+	Skip *Tick `json:"skip,omitempty"`
 	// Journal is the day's entry. Nil from a device means no change.
 	Journal *Journal `json:"journal,omitempty"`
 }
@@ -138,6 +141,9 @@ func Merge(have, in Morning) Morning {
 			}
 		}
 	}
+	if in.Skip != nil && (have.Skip == nil || in.Skip.At > have.Skip.At) {
+		out.Skip = in.Skip
+	}
 	if out.AlarmAt == nil {
 		out.AlarmAt = in.AlarmAt
 	}
@@ -197,6 +203,9 @@ type Store struct{ db *sql.DB }
 func NewStore(d *sql.DB) *Store { return &Store{db: d} }
 
 var dayPattern = regexp.MustCompile(`^\d{4}-\d{2}-\d{2}$`)
+
+// Skipped is whether the person skipped m's day, so nothing was due on it.
+func (m *Morning) Skipped() bool { return m != nil && m.Skip != nil && m.Skip.Done }
 
 // bump increments the user's rev inside tx and returns it.
 func bump(ctx context.Context, tx *sql.Tx, userID int64) (int64, error) {

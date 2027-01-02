@@ -37,7 +37,7 @@ export function HabitPage({ habit, mornings, today, onBack }: { habit: Habit; mo
       </a>
       <h1>{habit.name}</h1>
       <p className="hbig">
-        {h.n} <span className="dim">{habit.times ? w.ofWeeksWith(h.of, habit.times) : habit.days ? w.ofSetDays(h.of) : w.ofLastDays(h.of)}</span>
+        {h.n} <span className="dim">{habit.times ? w.ofWeeksWith(h.of, habit.times) : habit.days ? w.ofSetDays(h.of) : h.of < 30 ? w.ofDays(h.of) : w.ofLastDays(h.of)}</span>
       </p>
       <div className="grid12" role="img" aria-label={`${w.last6Weeks}: ${w.nDays(h.recent)}`}>
         <div className="gdays">
@@ -50,7 +50,7 @@ export function HabitPage({ habit, mornings, today, onBack }: { habit: Habit; mo
           <div className="gweek" key={wk.days[0]} style={{ animationDelay: `${i * 14}ms` }}>
             <span>{named[i] && w.monthShort(month(i))}</span>
             {wk.days.map((d, j) => (
-              <i key={d} className={d > today ? 'later' : wk.done[j] ? 'done' : ''} />
+              <i key={d} className={d > today ? 'later' : wk.done[j] ? 'done' : wk.skipped[j] ? 'skip' : ''} />
             ))}
           </div>
         ))}

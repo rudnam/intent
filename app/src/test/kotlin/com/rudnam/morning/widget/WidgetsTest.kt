@@ -85,6 +85,13 @@ class WidgetsTest {
         assertEquals(1, v.findViewById<ViewFlipper>(R.id.fold).displayedChild)
     }
 
+    @Test fun nextOnASkippedDay() {
+        val look = look(0)
+        val v = next("next-skipped", look.copy(days = HabitDays(day, listOf(Morning(day.toString(), skip = com.rudnam.morning.model.Tick(true, 1))))), 11)
+        assertEquals(1, v.findViewById<ViewFlipper>(R.id.fold).displayedChild)
+        assertEquals("Skipped", v.findViewById<TextView>(R.id.next_done_tag).text.toString())
+    }
+
     /** One that is a number of times a week is no longer next once it has had them. */
     @Test fun nextSkipsAHabitDoneOftenEnough() {
         val twice = listOf(Habit("gym", "Gym", times = 2), Habit("read", "Read"))

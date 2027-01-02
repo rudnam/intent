@@ -20,10 +20,13 @@ import androidx.compose.foundation.lazy.LazyListState
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
+import androidx.compose.foundation.selection.toggleable
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Switch
+import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
@@ -38,6 +41,9 @@ import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.hapticfeedback.HapticFeedbackType
+import androidx.compose.ui.platform.LocalHapticFeedback
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
@@ -161,7 +167,7 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
             )
             Timeline(r.spans, window, Modifier.weight(1f))
         }
-        val text = r.focus.ifEmpty { "—" }
+        val text = r.focus.ifEmpty { if (r.skipped) words.skipped else "—" }
         Row(Modifier.padding(start = 56.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, color = if (text == "—") Palette.Faint else Palette.Dim, modifier = Modifier.weight(1f))
             r.label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Accent, modifier = Modifier.padding(start = 8.dp)) }
@@ -171,17 +177,18 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
 }
 
 /**
- * A morning's details, opened by tapping its row in the log: pomodoros to delete, and the
+ * A day's details, opened by tapping its row in the log: whether it's skipped, pomodoros to delete, and the
  * habits to tick what was done but not recorded. Saving sends only what changed here, so
  * nothing else on that day is overwritten.
  */
 @Composable
 fun EditDay(
     day: LocalDate, morning: Morning?, items: List<Habit>,
-    onSave: (ticks: Map<String, Tick>, deleted: Set<Long>) -> Unit, onDismiss: () -> Unit,
+    onSave: (ticks: Map<String, Tick>, deleted: Set<Long>, skip: Tick?) -> Unit, onDismiss: () -> Unit,
 ) {
     var changed by remember { mutableStateOf(emptyMap<String, Tick>()) }
     var deleted by remember { mutableStateOf(emptySet<Long>()) }
+    var skip by remember { mutableStateOf(morning?.skipped == true) }
     val pomodoros = morning?.pomodoros.orEmpty().filter { it.counts }
     val left = morning?.delete(deleted)
     fun done(h: Habit) = changed[h.id]?.done ?: (morning?.routine?.get(h.id)?.done == true)
@@ -192,6 +199,7 @@ fun EditDay(
         title = { Text(Days.label(day)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
+                SkipSwitch(skip) { skip = it }
                 if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros, Modifier.padding(top = 4.dp))
                 for (p in pomodoros) {
                     PomodoroRow(p, p.start in deleted) { deleted = if (it) deleted + p.start else deleted - p.start }
@@ -204,9 +212,31 @@ fun EditDay(
                 }
             }
         },
-        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(changed, deleted) } },
+        confirmButton = { QuietButton(words.save, Palette.Accent) { onSave(changed, deleted, if (skip == (morning?.skipped == true)) null else Tick(skip, System.currentTimeMillis())) } },
         dismissButton = { QuietButton(words.cancel, onClick = onDismiss) },
     )
+}
+
+/** Skips the day, so that no habit is due on it. */
+@Composable
+private fun SkipSwitch(on: Boolean, onChange: (Boolean) -> Unit) {
+    val haptics = LocalHapticFeedback.current
+    Row(
+        Modifier.fillMaxWidth().heightIn(min = 48.dp).toggleable(on, role = Role.Switch) {
+            haptics.performHapticFeedback(if (it) HapticFeedbackType.ToggleOn else HapticFeedbackType.ToggleOff)
+            onChange(it)
+        },
+        verticalAlignment = Alignment.CenterVertically,
+    ) {
+        Text(words.skipDay, style = MaterialTheme.typography.bodyMedium, color = Palette.Ink, modifier = Modifier.weight(1f))
+        Switch(
+            on, onCheckedChange = null,
+            colors = SwitchDefaults.colors(
+                checkedThumbColor = Palette.Ground, checkedTrackColor = Palette.Done, checkedBorderColor = Palette.Done,
+                uncheckedThumbColor = Palette.Dim, uncheckedTrackColor = Palette.Card, uncheckedBorderColor = Palette.Edge,
+            ),
+        )
+    }
 }
 
 /** One pomodoro in [EditDay]: when it ran, for how long, and Delete, which Undo takes back until Save. */

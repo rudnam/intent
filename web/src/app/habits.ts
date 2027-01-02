@@ -25,6 +25,9 @@ export function finishedOn(habit: Habit, m?: Morning): boolean {
 /** Whether habit was done that day: ticked, or by a full pomodoro on it. */
 export const isDone = (habit: Habit, m?: Morning): boolean => !!m?.routine?.[habit.id]?.done || finishedOn(habit, m);
 
+/** Whether the day was skipped, so nothing was due on it. */
+export const isSkipped = (m?: Morning): boolean => !!m?.skip?.done;
+
 /** The seven days of day's week, Su to Sa. */
 export const weekOf = (day: string): string[] => Array.from({ length: 7 }, (_, i) => addDays(weekStart(day), i));
 
@@ -33,15 +36,18 @@ export type Mark = 'done' | 'open' | 'later' | 'off';
 
 export function markOn(habit: Habit, day: string, today: string, m?: Morning): Mark {
   if (isDone(habit, m)) return 'done';
-  if (!isOwedOn(habit, day)) return 'off';
+  if (!isOwedOn(habit, day) || isSkipped(m)) return 'off';
   return day > today ? 'later' : 'open';
 }
+
+/** Whether a day goes into the count: one that was due, or that was skipped and had it done anyway. */
+const isCounted = (habit: Habit, day: string, m?: Morning): boolean => isOwedOn(habit, day) && (!isSkipped(m) || isDone(habit, m));
 
 export const WEEKS = 12;
 
 export type History = {
   /** The last WEEKS weeks, oldest first, each Su to Sa. */
-  weeks: { days: string[]; done: boolean[] }[];
+  weeks: { days: string[]; done: boolean[]; skipped: boolean[] }[];
   /** The figure on top: n of `of` days that were due, or of weeks that reached the number of times. */
   n: number;
   of: number;
@@ -55,7 +61,7 @@ export function historyOf(habit: Habit, mornings: Record<string, Morning>, today
   const first = addDays(weekStart(today), -7 * (WEEKS - 1));
   const weeks = Array.from({ length: WEEKS }, (_, w) => {
     const days = weekOf(addDays(first, 7 * w));
-    return { days, done: days.map((d) => d <= today && isDone(habit, mornings[d])) };
+    return { days, done: days.map((d) => d <= today && isDone(habit, mornings[d])), skipped: days.map((d) => isSkipped(mornings[d])) };
   });
   const counts = weeks.map((w) => w.done.filter(Boolean).length);
   const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
@@ -65,7 +71,7 @@ export function historyOf(habit: Habit, mornings: Record<string, Morning>, today
     n = counts.filter((c) => c >= habit.times!).length;
     of = WEEKS;
   } else {
-    const due = Array.from({ length: 30 }, (_, i) => addDays(today, -i)).filter((d) => isOwedOn(habit, d));
+    const due = Array.from({ length: 30 }, (_, i) => addDays(today, -i)).filter((d) => isCounted(habit, d, mornings[d]));
     n = due.filter((d) => isDone(habit, mornings[d])).length;
     of = due.length;
   }
@@ -75,7 +81,7 @@ export function historyOf(habit: Habit, mornings: Record<string, Morning>, today
 /** Done and due from the first of days to the last, for Review. */
 export function tally(habit: Habit, mornings: Record<string, Morning>, days: string[]): { done: number; of: number } {
   const done = days.filter((d) => (habit.times || isOwedOn(habit, d)) && isDone(habit, mornings[d])).length;
-  return { done, of: habit.times ? Math.max(1, Math.round((days.length * habit.times) / 7)) : days.filter((d) => isOwedOn(habit, d)).length };
+  return { done, of: habit.times ? Math.max(1, Math.round((days.length * habit.times) / 7)) : days.filter((d) => isCounted(habit, d, mornings[d])).length };
 }
 
 const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

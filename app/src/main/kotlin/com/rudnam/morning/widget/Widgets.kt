@@ -196,7 +196,7 @@ object Widgets {
                 val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
                 val wide = width == 0 || width >= WIDE_ENOUGH
                 val marks = look.habits.map(look.days::marks)
-                val what = listOf(look.days.today, look.habits, marks, look.focus, look.none, ticking, wide).toString()
+                val what = listOf(look.days.today, look.habits, marks, look.days.skipped(look.days.today), look.focus, look.none, ticking, wide).toString()
                 if (!force && lastDrawn[id] == what) continue
                 lastDrawn[id] = what
                 manager.updateAppWidget(
@@ -333,9 +333,10 @@ object Widgets {
         val running = focus.phase != Phase.Idle
         val next = look.habits.firstOrNull { !look.days.settled(it) }
         v.setTextViewText(R.id.next_done_title, words.habits)
-        v.setTextViewText(R.id.next_done_tag, words.done)
+        val skipped = look.days.skipped(look.days.today)
+        v.setTextViewText(R.id.next_done_tag, if (skipped) words.skipped else words.done)
         v.setOnClickPendingIntent(R.id.next_done, openApp(context))
-        fold(v, drawn, folded = !running && next == null && look.habits.isNotEmpty())
+        fold(v, drawn, folded = !running && (next == null || skipped) && look.habits.isNotEmpty())
 
         val name = when {
             focus.phase == Phase.Break -> words.focusBreak

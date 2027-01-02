@@ -93,4 +93,9 @@ class LogRowsTest {
         val rows = LogRows.build(listOf(m), LocalDate.of(2026, 12, 29), zone)
         assertEquals("Intent app · Japanese study", rows[0].label)
     }
+
+    @Test fun aSkippedDaySaysSo() {
+        val rows = LogRows.build(listOf(Morning("2026-12-14", skip = Tick(true, 1))), LocalDate.of(2026, 12, 15))
+        assertEquals(listOf(false, true), rows.map { it.skipped })
+    }
 }
