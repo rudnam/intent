@@ -9,19 +9,29 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
-import android.text.SpannableString
+import android.os.Bundle
+import android.os.SystemClock
+import android.text.SpannableStringBuilder
 import android.text.Spanned
-import android.text.style.StrikethroughSpan
+import android.text.style.ForegroundColorSpan
+import android.text.style.RelativeSizeSpan
+import android.util.Log
 import android.view.View
 import android.widget.RemoteViews
 import androidx.core.widget.RemoteViewsCompat
 import com.rudnam.morning.IntentApp
 import com.rudnam.morning.R
+import com.rudnam.morning.focus.FocusService
+import com.rudnam.morning.focus.FocusState
+import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Days
-import com.rudnam.morning.model.Morning
-import com.rudnam.morning.model.RoutineItem
+import com.rudnam.morning.model.Habit
+import com.rudnam.morning.model.HabitDays
+import com.rudnam.morning.model.Mark
 import com.rudnam.morning.model.words
 import com.rudnam.morning.ui.MainActivity
+import java.time.LocalDate
+import java.time.ZonedDateTime
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
@@ -30,20 +40,18 @@ import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.launch
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
-import java.time.LocalDate
-import java.time.ZonedDateTime
+import kotlinx.coroutines.withTimeoutOrNull
 
 /*
- * The routine on the home screen, in two sizes: the whole list, or just the next item. Plain
- * RemoteViews, not Glance, for what makes a tick feel like one there:
+ * The habits on the home screen, in two sizes: all of today's with their week, or just the next
+ * one. Plain RemoteViews, not Glance, for what makes a tick feel like one there:
  *
- *  - The list's rows are checkboxes (Android 12 and later), so the launcher ticks a row the
+ *  - A list row you tick is a checkbox (Android 12 and later), so the launcher ticks it the
  *    moment it's touched and plays the tick drawing itself in, before the app hears of it.
  *  - The small widget's tick and name are in flippers: a tap fills the tick (it pops in), then
- *    the next item rolls up as the ticked one goes.
- *  - Both fold to Routine · Done when everything is ticked, fading across.
+ *    the next habit rolls up as the ticked one goes.
+ *  - A habit done by pomodoros has a start button instead, and shows until when it runs.
  *
- * Widgets can't animate text, so a ticked item's name is struck through and dimmed at once.
  * A tick writes the same store the app does, so it syncs like any other.
  */
 
@@ -56,12 +64,16 @@ abstract class IntentWidget : AppWidgetProvider() {
 
     override fun onEnabled(context: Context) = Widgets.scheduleDayStart(context)
 
+    /** Resized: the week shows only where there is room for it. */
+    override fun onAppWidgetOptionsChanged(context: Context, manager: AppWidgetManager, id: Int, options: Bundle) =
+        whileReceiving { Widgets.update(context) }
+
     override fun onDeleted(context: Context, ids: IntArray) = ids.forEach { Widgets.forget(context, it) }
 
     override fun onReceive(context: Context, intent: Intent) {
         when (intent.action) {
-            Widgets.ACTION_TICK -> {
-                val item = intent.getStringExtra(Widgets.EXTRA_ITEM) ?: return
+            Widgets.ACTION_TAP -> {
+                val habit = intent.getStringExtra(Widgets.EXTRA_HABIT) ?: return
                 // A checkbox row (Android 12 and later) says what it was toggled to; a tapped row, what it asks for.
                 val done = if (intent.hasExtra(RemoteViews.EXTRA_CHECKED)) {
                     intent.getBooleanExtra(RemoteViews.EXTRA_CHECKED, true)
@@ -69,11 +81,8 @@ abstract class IntentWidget : AppWidgetProvider() {
                     intent.getBooleanExtra(Widgets.EXTRA_DONE, true)
                 }
                 val fromNext = intent.getBooleanExtra(Widgets.EXTRA_FROM_NEXT, false)
-                whileReceiving { Widgets.tick(context, item, done, fromNext) }
-            }
-            Widgets.ACTION_OPEN -> {
-                val id = intent.getIntExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, AppWidgetManager.INVALID_APPWIDGET_ID)
-                whileReceiving { Widgets.openList(context, id) }
+                val play = intent.getBooleanExtra(Widgets.EXTRA_PLAY, false)
+                whileReceiving { if (play) Widgets.play(context, habit) else Widgets.tick(context, habit, done, fromNext) }
             }
             else -> super.onReceive(context, intent)
         }
@@ -92,32 +101,32 @@ abstract class IntentWidget : AppWidgetProvider() {
     }
 }
 
-/** The list size: Routine and the date, then every item. */
+/** The list size: today's habits, each with its week. */
 class RoutineWidgetReceiver : IntentWidget()
 
-/** The small size: only the first item not yet ticked. */
+/** The small size: the next habit, or the pomodoro that is running. */
 class NextWidgetReceiver : IntentWidget()
 
-private enum class Look(val provider: Class<out AppWidgetProvider>) {
+private enum class Size(val provider: Class<out AppWidgetProvider>) {
     LIST(RoutineWidgetReceiver::class.java),
     NEXT(NextWidgetReceiver::class.java),
 }
 
 object Widgets {
-    const val ACTION_TICK = "com.rudnam.morning.widget.TICK"
-    const val ACTION_OPEN = "com.rudnam.morning.widget.OPEN"
-    const val EXTRA_ITEM = "item"
+    const val ACTION_TAP = "com.rudnam.morning.widget.TAP"
+    const val EXTRA_HABIT = "habit"
     const val EXTRA_DONE = "done"
+    const val EXTRA_PLAY = "play"
     const val EXTRA_FROM_NEXT = "from_next"
 
-    /** How long the small widget shows its tick filled before the next item comes. */
+    private val DOTS = intArrayOf(R.id.dot_0, R.id.dot_1, R.id.dot_2, R.id.dot_3, R.id.dot_4, R.id.dot_5, R.id.dot_6)
+    private val DAYS = intArrayOf(R.id.day_0, R.id.day_1, R.id.day_2, R.id.day_3, R.id.day_4, R.id.day_5, R.id.day_6)
+
+    /** A list narrower than this (dp) shows the names alone. */
+    private const val WIDE_ENOUGH = 250
+
+    /** How long the small widget shows its tick filled before the next habit comes. */
     private const val TICKED_MS = 220L
-
-    /** How long a finished list stays open before it folds, so the last tick is seen landing (as in the app). */
-    private const val FOLD_AFTER_MS = 650L
-
-    /** Until when the list widget holds off folding: the last tick's animation is playing. */
-    @Volatile private var foldAfter = 0L
 
     private val lock = Mutex()
 
@@ -131,76 +140,78 @@ object Widgets {
     private fun app(context: Context) = context.applicationContext as IntentApp
     private fun today(): LocalDate = Days.of(System.currentTimeMillis())
 
-    /** A tick from a widget: the small one shows its tick filled first, then the store changes. */
-    suspend fun tick(context: Context, id: String, done: Boolean, fromNext: Boolean) {
+    /** What the widgets show. */
+    internal data class Look(
+        val days: HabitDays,
+        /** Today's, in order. */
+        val habits: List<Habit>,
+        val focus: FocusState,
+        /** No habit at all, rather than none today. */
+        val none: Boolean,
+    ) {
+        /** Whether a running pomodoro is on [h]. */
+        fun runsOn(h: Habit) = h.pomodoro && focus.phase == Phase.Focus && h.isNamed(focus.label)
+    }
+
+    private suspend fun look(context: Context): Look {
         val store = app(context).store
         val day = today()
+        val all = store.settingsNow().routine
+        return Look(HabitDays(day, store.mornings.first()), all.filter { it.isDueOn(day) }, FocusService.current.value, all.isEmpty())
+    }
+
+    /** A tick from a widget: the small one shows its tick filled first, then the store changes. */
+    suspend fun tick(context: Context, id: String, done: Boolean, fromNext: Boolean) {
         if (fromNext) {
             draw(context, force = false, ticking = true)
             delay(TICKED_MS)
         }
-        val allItems = store.settingsNow().routine
-        val items = allItems.filter { it.isDueOn(day) }
-        val morning = store.mornings.first().firstOrNull { it.day == day.toString() }
-        val finishing = done && items.isNotEmpty() && items.all { it.id == id || morning?.done(it) == true }
-        if (finishing) {
-            // Ticking the last item folds the list again, even if it was opened; after its tick has played.
-            if (!fromNext) foldAfter = System.currentTimeMillis() + FOLD_AFTER_MS
-            opened(context).edit().clear().apply()
-        }
-        store.tick(day.toString(), id, done)
-        update(context)
-        if (finishing && !fromNext) {
-            delay(FOLD_AFTER_MS)
-            update(context)
-        }
-    }
-
-    /** Opens the folded list widget's list again, for today, to untick something. */
-    suspend fun openList(context: Context, widgetId: Int) {
-        opened(context).edit().putString(widgetId.toString(), today().toString()).apply()
+        app(context).store.tick(today().toString(), id, done)
         update(context)
     }
 
-    /** Redraws both widgets: after any change to the routine or today's ticks, and at 04:00. */
+    /** Starts a pomodoro on the habit [id]; nothing when one is running, or when it's done today. */
+    suspend fun play(context: Context, id: String) {
+        val look = look(context)
+        val habit = look.habits.firstOrNull { it.id == id } ?: return
+        if (look.focus.phase != Phase.Idle || look.days.done(habit, look.days.today)) return
+        // The app may have just been woken for this: the timer reads its lengths from the settings, so those come first.
+        val app = app(context)
+        val stored = app.store.settingsNow()
+        withTimeoutOrNull(1_000) { app.settings.first { it == stored } }
+        // A tap on a widget may start the timer with the app closed.
+        runCatching { FocusService.start(context, habit.name) }.onFailure { Log.w("Widgets", "start: $it") }
+    }
+
+    /** Redraws both widgets: after any change to the habits, what's done or the timer, and at 04:00. */
     suspend fun update(context: Context, force: Boolean = false) = draw(context, force, ticking = false)
 
     private suspend fun draw(context: Context, force: Boolean, ticking: Boolean) = lock.withLock {
-        val store = app(context).store
-        val day = today()
-        val items = store.settingsNow().routine.filter { it.isDueOn(day) }
-        val morning = store.mornings.first().firstOrNull { it.day == day.toString() }
+        val look = look(context)
         val manager = AppWidgetManager.getInstance(context)
-        for (look in Look.entries) {
-            for (id in manager.getAppWidgetIds(ComponentName(context, look.provider))) {
-                if (ticking && look != Look.NEXT) continue
-                val folded = folded(context, look, id, day, items, morning)
-                val ticks = items.map { morning?.done(it) == true }
-                val what = listOf(look, day, items, ticks, folded, ticking).toString()
+        for (size in Size.entries) {
+            for (id in manager.getAppWidgetIds(ComponentName(context, size.provider))) {
+                if (ticking && size != Size.NEXT) continue
+                // Unknown to some launchers: then it's as wide as it was placed.
+                val width = manager.getAppWidgetOptions(id).getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH)
+                val wide = width == 0 || width >= WIDE_ENOUGH
+                val marks = look.habits.map(look.days::marks)
+                val what = listOf(look.days.today, look.habits, marks, look.focus, look.none, ticking, wide).toString()
                 if (!force && lastDrawn[id] == what) continue
                 lastDrawn[id] = what
-                val drawn = Drawn(context, id)
-                val views = when (look) {
-                    Look.LIST -> listViews(context, id, day, items, morning, folded, drawn)
-                    Look.NEXT -> nextViews(context, items, morning, folded, ticking, drawn)
-                }
-                manager.updateAppWidget(id, views)
+                manager.updateAppWidget(
+                    id,
+                    when (size) {
+                        Size.LIST -> listViews(context, id, look, wide)
+                        Size.NEXT -> nextViews(context, look, ticking, Drawn(context, id))
+                    },
+                )
             }
         }
     }
 
-    private fun folded(context: Context, look: Look, id: Int, day: LocalDate, items: List<RoutineItem>, m: Morning?): Boolean {
-        if (m?.allDone(items) != true) return false
-        if (look == Look.NEXT) return true
-        return System.currentTimeMillis() >= foldAfter && opened(context).getString(id.toString(), null) != day.toString()
-    }
-
-    /** Which list widgets were opened again after folding, and for which day. */
-    private fun opened(context: Context) = context.getSharedPreferences("widget_opened", Context.MODE_PRIVATE)
-
     fun forget(context: Context, widgetId: Int) {
         lastDrawn.remove(widgetId)
-        opened(context).edit().remove(widgetId.toString()).apply()
         Drawn(context, widgetId).forget()
     }
 
@@ -217,147 +228,177 @@ object Widgets {
         if (drawn.changed("fold", side) || folded) v.setDisplayedChild(R.id.fold, side)
     }
 
-    internal fun listViews(context: Context, widgetId: Int, day: LocalDate, items: List<RoutineItem>, m: Morning?, folded: Boolean, drawn: Drawn): RemoteViews {
+    private fun tap(context: Context, code: Int, receiver: Class<*>, mutable: Boolean, extras: Intent.() -> Unit = {}) = PendingIntent.getBroadcast(
+        context, code, Intent(context, receiver).setAction(ACTION_TAP).apply(extras),
+        // Mutable only so each row can fill in its habit: the intent goes only to this app's own receiver.
+        PendingIntent.FLAG_UPDATE_CURRENT or if (mutable) PendingIntent.FLAG_MUTABLE else PendingIntent.FLAG_IMMUTABLE,
+    )
+
+    internal fun listViews(context: Context, widgetId: Int, look: Look, wide: Boolean): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_routine)
         val open = openApp(context)
-        val doneCount = items.count { m?.done(it) == true }
-        v.setTextViewText(R.id.title, words.routine)
-        v.setTextViewText(R.id.date, words.dayLabel(day))
-        if (items.isNotEmpty() && doneCount > 0 && doneCount < items.size) {
-            v.setTextViewText(R.id.count, "$doneCount/${items.size}")
-            v.setViewVisibility(R.id.count, View.VISIBLE)
-        } else {
-            v.setViewVisibility(R.id.count, View.GONE)
-        }
+        v.setTextViewText(R.id.title, words.habits)
         v.setOnClickPendingIntent(R.id.header, open)
-        v.setTextViewText(R.id.folded_title, words.routine)
-        v.setTextViewText(R.id.folded_done, words.done)
-        v.setContentDescription(R.id.folded, words.routineDoneShowList)
-        v.setOnClickPendingIntent(
-            R.id.folded,
-            PendingIntent.getBroadcast(
-                context, 1000 + widgetId,
-                Intent(context, RoutineWidgetReceiver::class.java).setAction(ACTION_OPEN).putExtra(AppWidgetManager.EXTRA_APPWIDGET_ID, widgetId),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            ),
-        )
-        val empty = items.isEmpty()
+        v.setViewVisibility(R.id.week, if (wide && look.habits.isNotEmpty()) View.VISIBLE else View.GONE)
+        look.days.week.forEachIndexed { i, d ->
+            v.setTextViewText(DAYS[i], words.weekdays[i])
+            v.setTextColor(DAYS[i], context.getColor(if (d == look.days.today) R.color.widget_ink else R.color.widget_dim))
+        }
+        val empty = look.habits.isEmpty()
         v.setViewVisibility(R.id.items, if (empty) View.GONE else View.VISIBLE)
         v.setViewVisibility(R.id.empty, if (empty) View.VISIBLE else View.GONE)
-        v.setTextViewText(R.id.empty, words.widgetEmpty)
+        v.setTextViewText(R.id.empty, if (look.none) words.widgetEmpty else words.nothingToday)
         v.setOnClickPendingIntent(R.id.empty, open)
 
-        // One broadcast template for the list, each row filling in which item and what to.
-        val template = PendingIntent.getBroadcast(
-            context, 1,
-            Intent(context, RoutineWidgetReceiver::class.java).setAction(ACTION_TICK),
-            // Mutable, so each row can fill in its item: the intent goes only to this app's own receiver.
-            PendingIntent.FLAG_MUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-        )
-        v.setPendingIntentTemplate(R.id.items, template)
-        val rows = RemoteViewsCompat.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(1)
-        for (item in items) rows.addItem(item.id.hashCode().toLong(), row(context, item, m?.done(item) == true))
+        // One broadcast template for the list, each row filling in which habit and what to.
+        v.setPendingIntentTemplate(R.id.items, tap(context, 1, RoutineWidgetReceiver::class.java, mutable = true))
+        val rows = RemoteViewsCompat.RemoteCollectionItems.Builder().setHasStableIds(true).setViewTypeCount(2)
+        for (h in look.habits) rows.addItem(h.id.hashCode().toLong(), row(context, look, h, wide))
         RemoteViewsCompat.setRemoteAdapter(context, v, widgetId, R.id.items, rows.build())
-
-        fold(v, drawn, folded)
         return v
     }
 
-    internal fun row(context: Context, item: RoutineItem, done: Boolean): RemoteViews {
-        val row = RemoteViews(context.packageName, R.layout.widget_item)
-        val name: CharSequence = if (done) {
-            SpannableString(item.name).apply { setSpan(StrikethroughSpan(), 0, length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) }
-        } else {
-            item.name
+    /** One habit of the list: a checkbox, or a start button for one done by pomodoros, and its week. */
+    internal fun row(context: Context, look: Look, h: Habit, wide: Boolean): RemoteViews {
+        val done = look.days.done(h, look.days.today)
+        val dim = context.getColor(R.color.widget_dim)
+        // A habit's times this week, or until when its pomodoro runs, beside its name.
+        val note = when {
+            look.runsOn(h) -> if (look.focus.paused) words.paused else Days.time(look.focus.endsAt)
+            h.times > 0 -> "${look.days.thisWeek(h)}/${h.times}"
+            else -> null
         }
-        val color = context.getColor(if (done) R.color.widget_dim else R.color.widget_ink)
-        val fillIn = Intent().putExtra(EXTRA_ITEM, item.id).putExtra(EXTRA_DONE, !done)
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
-            // layout-v31: the row is a checkbox, its tick animated (drawable/widget_tick_check).
+        val name = SpannableStringBuilder(h.name)
+        if (note != null) {
+            name.append("  ").append(note)
+            name.setSpan(ForegroundColorSpan(if (look.runsOn(h)) context.getColor(R.color.widget_accent) else dim), h.name.length, name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+            name.setSpan(RelativeSizeSpan(0.86f), h.name.length, name.length, Spanned.SPAN_EXCLUSIVE_EXCLUSIVE)
+        }
+        val fillIn = Intent().putExtra(EXTRA_HABIT, h.id).putExtra(EXTRA_DONE, !done).putExtra(EXTRA_PLAY, h.pomodoro)
+        val row: RemoteViews
+        if (!h.pomodoro && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+            row = RemoteViews(context.packageName, R.layout.widget_item)
             row.setTextViewText(R.id.item, name)
-            row.setTextColor(R.id.item, color)
             row.setCompoundButtonChecked(R.id.item, done)
             row.setOnCheckedChangeResponse(R.id.item, RemoteViews.RemoteResponse.fromFillInIntent(fillIn))
         } else {
+            row = RemoteViews(context.packageName, R.layout.widget_item_tap)
             row.setTextViewText(R.id.item_name, name)
-            row.setTextColor(R.id.item_name, color)
-            row.setImageViewResource(R.id.item_tick, if (done) R.drawable.widget_tick_on else R.drawable.widget_tick_off)
-            row.setContentDescription(R.id.item, item.name + if (done) " ✓" else "")
+            row.setImageViewResource(R.id.item_tick, if (look.runsOn(h)) R.drawable.widget_running else icon(h, done))
+            row.setContentDescription(
+                R.id.item,
+                when {
+                    look.runsOn(h) -> "${h.name}: " + if (look.focus.paused) words.paused else words.until(Days.time(look.focus.endsAt))
+                    done -> "${h.name}: ${words.done}"
+                    h.pomodoro -> words.startOn(h.name)
+                    else -> name
+                },
+            )
             row.setOnClickFillInIntent(R.id.item, fillIn)
         }
+        row.setViewVisibility(R.id.week, if (wide) View.VISIBLE else View.GONE)
+        look.days.marks(h).forEachIndexed { i, mark ->
+            row.setImageViewResource(
+                DOTS[i],
+                when (mark) {
+                    Mark.Done -> R.drawable.widget_dot_done
+                    Mark.Open -> R.drawable.widget_dot_open
+                    Mark.Later -> R.drawable.widget_dot_later
+                    Mark.Off -> R.drawable.widget_dot_off
+                },
+            )
+        }
+        // The name ends where the week begins.
+        val dp = context.resources.displayMetrics.density
+        val end = if (wide) context.resources.getDimensionPixelSize(R.dimen.widget_week) + (12 * dp).toInt() else 0
+        row.setViewPadding(R.id.item, (18 * dp).toInt(), 0, (18 * dp).toInt() + end, 0)
         return row
     }
 
+    private fun icon(h: Habit, done: Boolean) = when {
+        done -> R.drawable.widget_tick_on
+        h.pomodoro -> R.drawable.widget_play
+        else -> R.drawable.widget_tick_off
+    }
+
     /**
-     * The small widget: the next item's name and its tick. The name is in one of two views: when
-     * the next item moves on, the other one shows it, so it rolls up as the old one goes.
-     * [ticking]: a tap was just taken, so the tick shows filled before the next item comes.
+     * The small widget: the next habit with its tick or start button, or what the timer is on and
+     * the time it has left. The name is in one of two views: when it changes, the other one shows
+     * the new one, so it rolls up as the old one goes. [ticking]: a tap was just taken, so the
+     * tick shows filled before the next habit comes.
      */
-    internal fun nextViews(context: Context, items: List<RoutineItem>, m: Morning?, folded: Boolean, ticking: Boolean, drawn: Drawn): RemoteViews {
+    internal fun nextViews(context: Context, look: Look, ticking: Boolean, drawn: Drawn): RemoteViews {
         val v = RemoteViews(context.packageName, R.layout.widget_next)
-        v.setTextViewText(R.id.next_done_title, words.routine)
+        val focus = look.focus
+        val running = focus.phase != Phase.Idle
+        val next = look.habits.firstOrNull { !look.days.settled(it) }
+        v.setTextViewText(R.id.next_done_title, words.habits)
         v.setTextViewText(R.id.next_done_tag, words.done)
         v.setOnClickPendingIntent(R.id.next_done, openApp(context))
-        val hour = ZonedDateTime.now().hour
-        val activePart = when {
-            hour < 12 -> "morning"
-            hour < 18 -> "day"
-            else -> "evening"
+        fold(v, drawn, folded = !running && next == null && look.habits.isNotEmpty())
+
+        val name = when {
+            focus.phase == Phase.Break -> words.focusBreak
+            running -> focus.label.ifBlank { words.focus }
+            next != null -> next.name
+            look.habits.isNotEmpty() -> return v
+            look.none -> words.widgetEmpty
+            else -> words.nothingToday
         }
-        val at = items.indexOfFirst { it.partOrMorning == activePart && m?.done(it) != true }
-            .takeIf { it >= 0 }
-            ?: items.indexOfFirst { m?.done(it) != true }
-        val next = items.getOrNull(at)
-        val doneCount = items.count { m?.done(it) == true }
-        if (next == null) {
-            if (items.isEmpty()) {
-                v.setViewVisibility(R.id.next_meta, View.GONE)
-                v.setTextViewText(R.id.next_name, words.widgetEmpty)
-                v.setTextColor(R.id.next_name, context.getColor(R.color.widget_dim))
-                v.setViewVisibility(R.id.tick_flip, View.GONE)
-                v.setOnClickPendingIntent(R.id.next_row, openApp(context))
-            }
-            fold(v, drawn, folded)
-            return v
+        val meta = when {
+            running && focus.paused -> words.paused
+            running -> words.until(Days.time(focus.endsAt))
+            else -> "${words.habits} · ${look.habits.count(look.days::settled)}/${look.habits.size}"
         }
-        v.setViewVisibility(R.id.next_meta, View.VISIBLE)
-        v.setTextViewText(R.id.next_meta, "${words.routine} · $doneCount/${items.size}")
-        val side = drawn.moved("next", at)
+        v.setViewVisibility(R.id.next_meta, if (running || next != null) View.VISIBLE else View.GONE)
+        v.setTextViewText(R.id.next_meta, meta)
+        val side = drawn.moved("next", name.hashCode())
         if (side != null) {
-            v.setTextViewText(if (side == 0) R.id.next_name else R.id.next_name_alt, next.name)
+            v.setTextViewText(if (side == 0) R.id.next_name else R.id.next_name_alt, name)
             v.setDisplayedChild(R.id.next_flip, side)
         } else {
             // Nothing moved on: both views get the name, and the flipper isn't told (it would roll again).
-            v.setTextViewText(R.id.next_name, next.name)
-            v.setTextViewText(R.id.next_name_alt, next.name)
+            v.setTextViewText(R.id.next_name, name)
+            v.setTextViewText(R.id.next_name_alt, name)
         }
+
+        // The launcher counts down by itself: nothing is redrawn until the phase ends.
+        v.setViewVisibility(R.id.next_time, if (running) View.VISIBLE else View.GONE)
+        if (running) {
+            val left = focus.remaining(System.currentTimeMillis())
+            v.setChronometerCountDown(R.id.next_time, true)
+            v.setChronometer(R.id.next_time, SystemClock.elapsedRealtime() + left, null, !focus.paused)
+            v.setTextColor(R.id.next_time, context.getColor(if (focus.phase == Phase.Break) R.color.widget_done else R.color.widget_ink))
+        }
+        v.setViewVisibility(R.id.tick_flip, if (!running && next != null) View.VISIBLE else View.GONE)
+        if (running || next == null) {
+            v.setContentDescription(R.id.next_row, if (running) "$name. $meta" else name)
+            v.setOnClickPendingIntent(R.id.next_row, openApp(context))
+            return v
+        }
+
         val ticked = if (ticking) 1 else 0
         if (drawn.changed("tick", ticked)) {
-            v.setImageViewResource(R.id.tick_off, R.drawable.widget_tick_off)
+            v.setImageViewResource(R.id.tick_off, icon(next, false))
             v.setImageViewResource(R.id.tick_on, R.drawable.widget_tick_on)
             v.setDisplayedChild(R.id.tick_flip, ticked)
         } else {
-            // Both views show the tick as it is, so a filled one left in front can't stay on an item not done.
-            val shown = if (ticking) R.drawable.widget_tick_on else R.drawable.widget_tick_off
-            v.setImageViewResource(R.id.tick_off, shown)
-            v.setImageViewResource(R.id.tick_on, shown)
+            // Both views show the tick as it is, so a filled one left in front can't stay on a habit not done.
+            v.setImageViewResource(R.id.tick_off, icon(next, ticking))
+            v.setImageViewResource(R.id.tick_on, icon(next, ticking))
         }
-        v.setContentDescription(R.id.next_row, next.name)
+        v.setContentDescription(R.id.next_row, if (next.pomodoro) words.startOn(name) else name)
         v.setOnClickPendingIntent(
             R.id.next_row,
-            PendingIntent.getBroadcast(
-                context, 2,
-                Intent(context, NextWidgetReceiver::class.java).setAction(ACTION_TICK)
-                    .putExtra(EXTRA_ITEM, next.id).putExtra(EXTRA_DONE, true).putExtra(EXTRA_FROM_NEXT, true),
-                PendingIntent.FLAG_IMMUTABLE or PendingIntent.FLAG_UPDATE_CURRENT,
-            ),
+            tap(context, 2, NextWidgetReceiver::class.java, mutable = false) {
+                putExtra(EXTRA_HABIT, next.id).putExtra(EXTRA_DONE, true).putExtra(EXTRA_PLAY, next.pomodoro).putExtra(EXTRA_FROM_NEXT, true)
+            },
         )
-        fold(v, drawn, folded)
         return v
     }
 
     /**
-     * Wakes the widgets at the next 04:00, when a new morning starts with nothing ticked.
+     * Wakes the widgets at the next 04:00, when a new day starts with nothing done.
      * Inexact is fine: a few minutes late at 4 a.m. is never seen.
      */
     fun scheduleDayStart(context: Context) {

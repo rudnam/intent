@@ -1,11 +1,15 @@
 package com.rudnam.morning.ui
 
+import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.AnimationVector2D
 import androidx.compose.animation.core.VectorConverter
 import androidx.compose.animation.core.animate
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.spring
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -16,30 +20,36 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.heightIn
+import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.offset
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
-import androidx.compose.foundation.shape.CircleShape
+import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.foundation.text.KeyboardActions
 import androidx.compose.foundation.text.KeyboardOptions
-import androidx.compose.material3.AlertDialog
+import androidx.compose.foundation.verticalScroll
+import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.ModalBottomSheet
 import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.OutlinedTextFieldDefaults
 import androidx.compose.material3.Text
+import androidx.compose.material3.rememberModalBottomSheetState
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.mutableIntStateOf
 import androidx.compose.runtime.mutableStateMapOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
-import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.toMutableStateList
 import androidx.compose.ui.Alignment
@@ -65,16 +75,16 @@ import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.round
 import androidx.compose.ui.zIndex
-import com.rudnam.morning.model.RoutineItem
+import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.words
 import kotlinx.coroutines.launch
 
 /**
- * The routine in Settings: one row per item, in order. Drag a row by its handle to move it
- * (the others slide out of its way), tap it to rename or remove it, and add new ones last.
+ * The habits in Settings: one row each, in order. Drag a row by its handle to move it
+ * (the others slide out of its way), tap it to change or remove it, and add new ones last.
  */
 @Composable
-fun RoutineList(items: List<RoutineItem>, onChange: (List<RoutineItem>) -> Unit, onEdit: (RoutineItem) -> Unit, onAdd: () -> Unit) {
+fun HabitList(items: List<Habit>, onChange: (List<Habit>) -> Unit, onEdit: (Habit) -> Unit, onAdd: () -> Unit) {
     val order = remember(items) { items.toMutableStateList() }
     val heights = remember { mutableStateMapOf<String, Int>() }
     var dragging by remember { mutableStateOf<String?>(null) }
@@ -106,11 +116,13 @@ fun RoutineList(items: List<RoutineItem>, onChange: (List<RoutineItem>) -> Unit,
                 ) {
                     if (i > 0) HorizontalDivider(color = if (lift > 0f) Palette.Card else Palette.CardLine)
                     Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
-                        Text(
-                            item.name,
-                            style = MaterialTheme.typography.bodyMedium,
-                            modifier = Modifier.weight(1f).clickable { onEdit(item) }.padding(vertical = 13.dp),
-                        )
+                        Row(
+                            Modifier.weight(1f).clickable { onEdit(item) }.padding(vertical = 13.dp),
+                            horizontalArrangement = Arrangement.spacedBy(12.dp),
+                        ) {
+                            Text(item.name, style = MaterialTheme.typography.bodyMedium, modifier = Modifier.weight(1f).alignByBaseline())
+                            Text(howOften(item), style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.alignByBaseline())
+                        }
                         Grip(
                             Modifier.semantics { contentDescription = words.dragToReorder }.pointerInput(item.id) {
                                 detectDragGestures(
@@ -166,7 +178,7 @@ fun RoutineList(items: List<RoutineItem>, onChange: (List<RoutineItem>) -> Unit,
         ) {
             Plus()
             Spacer(Modifier.width(10.dp))
-            Text(words.addItem, style = MaterialTheme.typography.labelLarge, color = Palette.Dim)
+            Text(words.addHabit, style = MaterialTheme.typography.labelLarge, color = Palette.Dim)
         }
     }
 }
@@ -201,7 +213,7 @@ private fun Grip(modifier: Modifier) {
 }
 
 @Composable
-private fun Plus() {
+fun Plus() {
     Canvas(Modifier.size(16.dp)) {
         val s = 1.6.dp.toPx()
         val c = size.width / 2
@@ -210,103 +222,109 @@ private fun Plus() {
     }
 }
 
+private fun howOften(h: Habit): String = when {
+    h.times > 0 -> words.timesAWeek(h.times)
+    h.days.isNotEmpty() -> h.days.joinToString(" ") { words.weekdays[it] }
+    else -> words.everyDay
+}
+
+private enum class Often { Daily, Days, Times }
+
 /**
- * Names a new routine item, or renames, schedules, or removes one ([item] not null).
- * Saving an empty name does nothing.
+ * A new habit ([habit] null), or an existing one to change or remove: its name, what does it,
+ * and how often. Only Save keeps the changes.
  */
+@OptIn(ExperimentalMaterial3Api::class)
 @Composable
-fun EditRoutineItem(
-    item: RoutineItem?,
-    onSave: (name: String, part: String?, days: List<Int>) -> Unit,
-    onRemove: () -> Unit,
-    onDismiss: () -> Unit,
-) {
-    val start = item?.name.orEmpty()
+fun HabitSheet(habit: Habit?, onSave: (Habit) -> Unit, onRemove: () -> Unit, onDismiss: () -> Unit) {
+    val start = habit?.name.orEmpty()
     var name by remember { mutableStateOf(TextFieldValue(start, TextRange(start.length))) }
-    var part by remember { mutableStateOf(item?.part) }
-    var days by remember { mutableStateOf(item?.days.orEmpty()) }
+    var pomodoro by remember { mutableStateOf(habit?.pomodoro == true) }
+    var often by remember { mutableStateOf(if (habit == null) Often.Daily else if (habit.times > 0) Often.Times else if (habit.days.isNotEmpty()) Often.Days else Often.Daily) }
+    var days by remember { mutableStateOf(habit?.days?.ifEmpty { null } ?: listOf(1, 2, 3, 4, 5)) }
+    var times by remember { mutableIntStateOf(habit?.times?.takeIf { it > 0 } ?: 3) }
     val focus = remember { FocusRequester() }
     val save = {
         if (name.text.isNotBlank()) {
-            val cleanDays = if (days.size in 1..6) days.distinct().sorted() else emptyList()
-            onSave(name.text.trim(), part, cleanDays)
+            onSave(
+                (habit ?: Habit.new(name.text)).edited(
+                    name.text, pomodoro, if (often == Often.Days) days else emptyList(), if (often == Often.Times) times else 0,
+                ),
+            )
         }
     }
-    AlertDialog(
+    ModalBottomSheet(
         onDismissRequest = onDismiss,
-        shape = MaterialTheme.shapes.extraLarge,
+        sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
+        shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Palette.CardHigh,
-        title = { Text(if (item == null) words.newRoutineItem else words.routineItem) },
-        text = {
-            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+        dragHandle = { SheetHandle() },
+    ) {
+        Column(
+            Modifier.fillMaxWidth().imePadding().verticalScroll(rememberScrollState()).padding(horizontal = 24.dp, vertical = 14.dp),
+            verticalArrangement = Arrangement.spacedBy(20.dp),
+        ) {
+            Row(verticalAlignment = Alignment.CenterVertically) {
+                Text(if (habit == null) words.newHabit else words.habit, style = MaterialTheme.typography.titleLarge, modifier = Modifier.weight(1f))
+                if (habit != null) Box(Modifier.offset(x = 12.dp)) { QuietButton(words.remove, onClick = onRemove) }
+            }
+            Group(words.name) {
                 OutlinedTextField(
                     value = name,
-                    onValueChange = { if (it.text.length <= 100) name = it },
-                    label = { Text(words.name) },
+                    onValueChange = { if (it.text.toByteArray().size <= MAX_NAME) name = it },
                     singleLine = true,
-                    modifier = Modifier.fillMaxWidth().focusRequester(focus),
+                    modifier = Modifier.fillMaxWidth().focusRequester(focus).semantics { contentDescription = words.name },
                     keyboardOptions = KeyboardOptions(capitalization = KeyboardCapitalization.Sentences, imeAction = ImeAction.Done),
-                    keyboardActions = KeyboardActions(onDone = { save() }),
-                    colors = OutlinedTextFieldDefaults.colors(
-                        focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, unfocusedBorderColor = Palette.Edge,
-                        focusedLabelColor = Palette.Dim,
-                    ),
+                    colors = OutlinedTextFieldDefaults.colors(focusedBorderColor = Palette.Accent, cursorColor = Palette.Accent, unfocusedBorderColor = Palette.Edge),
                     shape = MaterialTheme.shapes.small,
                 )
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(words.partOfDay, style = MaterialTheme.typography.labelSmall, color = Palette.Dim)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(6.dp)) {
-                        listOf("morning" to words.morning, "day" to words.day, "evening" to words.evening).forEach { (key, label) ->
-                            val selected = (part ?: "morning") == key && (part != null || key == "morning")
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .background(if (selected) Palette.Ink else Palette.Card, CircleShape)
-                                    .clickable { part = if (key == "morning" && part == null) "morning" else key }
-                                    .padding(vertical = 8.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(label, style = MaterialTheme.typography.labelSmall, color = if (selected) Palette.Ground else Palette.Dim)
-                            }
-                        }
-                    }
+            }
+            Group(words.doneWhen) {
+                Segments {
+                    Segment(words.iTickIt, !pomodoro, Modifier.weight(1f)) { pomodoro = false }
+                    Segment(words.aPomodoroEnds, pomodoro, Modifier.weight(1f)) { pomodoro = true }
                 }
-                Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-                    Text(words.repeatDays, style = MaterialTheme.typography.labelSmall, color = Palette.Dim)
-                    Row(Modifier.fillMaxWidth(), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
-                        listOf(1, 2, 3, 4, 5, 6, 0).forEach { wd ->
-                            val active = days.isEmpty() || wd in days
-                            val explicit = wd in days
-                            Box(
-                                Modifier
-                                    .weight(1f)
-                                    .background(if (explicit) Palette.Done.copy(alpha = 0.2f) else if (days.isEmpty()) Palette.Card else Palette.CardHigh, RoundedCornerShape(8.dp))
-                                    .clickable {
-                                        val base = if (days.isEmpty()) listOf(0, 1, 2, 3, 4, 5, 6) else days
-                                        val next = if (wd in base) base - wd else base + wd
-                                        if (next.isNotEmpty()) days = if (next.size == 7) emptyList() else next.sorted()
-                                    }
-                                    .padding(vertical = 7.dp),
-                                contentAlignment = Alignment.Center,
-                            ) {
-                                Text(
-                                    words.weekdays[wd],
-                                    style = MaterialTheme.typography.labelSmall,
-                                    color = if (explicit) Palette.Done else if (active) Palette.Dim else Palette.Faint,
-                                )
+            }
+            Group(words.howOften) {
+                Segments {
+                    Segment(words.everyDay, often == Often.Daily, Modifier.weight(1f)) { often = Often.Daily }
+                    Segment(words.setDays, often == Often.Days, Modifier.weight(1f)) { often = Often.Days }
+                    Segment(words.timesAWeek, often == Often.Times, Modifier.weight(1.15f)) { often = Often.Times }
+                }
+                // Always as high, so the sheet doesn't jump as you choose.
+                Box(Modifier.fillMaxWidth().height(48.dp), contentAlignment = Alignment.Center) {
+                    AnimatedContent(
+                        often, transitionSpec = { fadeIn(Motion.effects()) togetherWith fadeOut(Motion.effectsFast()) }, label = "often",
+                    ) { o ->
+                        when (o) {
+                            Often.Daily -> Spacer(Modifier.fillMaxWidth())
+                            Often.Days -> Segments {
+                                words.weekdays.forEachIndexed { d, label ->
+                                    val on = d in days
+                                    // The last one stays: a habit is due on some day.
+                                    Segment(label, on, Modifier.weight(1f)) { if (!on) days = days + d else if (days.size > 1) days = days - d }
+                                }
+                            }
+                            Often.Times -> Segments {
+                                for (n in 1..6) Segment("$n", times == n, Modifier.weight(1f)) { times = n }
                             }
                         }
                     }
                 }
             }
-            androidx.compose.runtime.LaunchedEffect(Unit) { focus.requestFocus() }
-        },
-        confirmButton = { QuietButton(words.save, Palette.Accent) { save() } },
-        dismissButton = {
-            Row {
-                if (item != null) QuietButton(words.remove, onClick = onRemove)
-                QuietButton(words.cancel, onClick = onDismiss)
-            }
-        },
-    )
+            MainButton(words.save, Modifier.fillMaxWidth(), onClick = { save() })
+        }
+        if (habit == null) LaunchedEffect(Unit) { focus.requestFocus() }
+    }
+}
+
+/** What the server takes, in bytes. */
+private const val MAX_NAME = 100
+
+@Composable
+private fun Group(title: String, content: @Composable () -> Unit) {
+    Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
+        SectionLabel(title, Modifier.padding(bottom = 0.dp))
+        content()
+    }
 }

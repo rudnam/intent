@@ -19,9 +19,7 @@ import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.unit.dp
 import androidx.compose.foundation.layout.Column
-import androidx.compose.material3.Surface
 import androidx.compose.runtime.Composable
-import androidx.compose.ui.test.assertTextContains
 import androidx.compose.ui.test.junit4.createComposeRule
 import androidx.compose.ui.test.onNodeWithContentDescription
 import androidx.compose.ui.test.onNodeWithText
@@ -32,11 +30,18 @@ import com.rudnam.morning.R
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.LogRows
-import com.rudnam.morning.model.Journal
+import com.rudnam.morning.model.HabitDays
+import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Pomodoro
-import com.rudnam.morning.model.RoutineItem
+import com.rudnam.morning.model.Habit
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.ui.test.assertIsEnabled
+import androidx.compose.ui.test.assertIsNotEnabled
+import androidx.compose.ui.test.assertIsOff
+import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.performScrollTo
 import androidx.compose.runtime.setValue
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.model.WeatherSnapshot
@@ -65,13 +70,12 @@ class ScreensTest {
     private val today = LocalDate.of(2026, 12, 15)
     private fun t(day: Int, h: Int, m: Int, s: Int = 0) = ZonedDateTime.of(2026, 12, day, h, m, s, 0, zone).toInstant().toEpochMilli()
     private val items = listOf(
-        RoutineItem("toilet", "Toilet"), RoutineItem("weigh", "Weigh in"), RoutineItem("stretch", "Stretch"),
-        RoutineItem("tidy", "Tidy up a bit"), RoutineItem("shower", "Shower"), RoutineItem("teeth", "Brush teeth"),
-        RoutineItem("bag", "Bring power bank, gym clothes"), RoutineItem("shake", "Protein shake"),
+        Habit("anki", "Anki"), Habit("fe", "FE exam", pomodoro = true), Habit("gym", "Gym", times = 3),
+        Habit("read", "Read before bed"), Habit("run", "Strength training at home", days = listOf(2, 4)),
     )
     private val settings = Settings(label = "Full Stack Open", routine = items)
 
-    /** A morning with the first [n] routine items ticked. */
+    /** A morning with the first [n] habits ticked. */
     private fun Morning.ticked(n: Int) = items.take(n).fold(this) { m, it -> m.tick(it.id, true, 1) }
 
     @Before fun tz() = TimeZone.setDefault(TimeZone.getTimeZone(zone))
@@ -91,6 +95,17 @@ class ScreensTest {
         captureScreenRoboImage("build/outputs/roborazzi/$name.png")
     }
 
+    /** Twelve weeks of days with something done, up to yesterday. */
+    private val past = (1L..90L).map { back ->
+        val day = today.minusDays(back)
+        var m = Morning(day.toString())
+        if (back % 7 != 3L) m = m.tick("anki", true, 1)
+        if (back % 3 == 1L) m = m.tick("gym", true, 1)
+        if (back % 5 < 2 && back < 60) m = m.tick("read", true, 1)
+        if (back % 4 != 2L) m = m.copy(pomodoros = listOf(Pomodoro(0, 25 * 60_000, true, "FE exam")))
+        m
+    }
+
     @Composable
     private fun today(
         morning: Morning?,
@@ -98,51 +113,15 @@ class ScreensTest {
         now: Long = t(15, 5, 2),
         issues: List<Issue> = emptyList(),
         update: String? = null,
-        weather: WeatherState? = null,
-    ) = TodayScreen(TodayState(today, morning, settings, focus, now, issues, update, weather = weather), TodayActions())
+        weather: WeatherState? = clear,
+        settings: Settings = this.settings,
+    ) = TodayScreen(TodayState(today, morning, settings, focus, now, issues, update, weather = weather, days = HabitDays(today, past + listOfNotNull(morning))), TodayActions())
+
+    private val clear = WeatherState.Ready(WeatherSnapshot(14.0, 14.0, 1, 0.0, 8.0, 10, t(15, 5, 0)))
 
     @Test fun todayFresh() = shot("1-today-fresh") { today(Morning("2026-12-15")) }
 
-    @Test fun todayJournalFilled() = shot("1d-today-journal-filled") {
-        today(Morning("2026-12-15", journal = entry).ticked(3))
-    }
-
-    private val entry = Journal(
-        "Got through the forms part and finally saw why the state kept resetting. Long walk after lunch, cold but clear.\n\nCalled in the evening. Should sleep earlier than yesterday.",
-        mood = 4,
-    )
-
-    @Test fun journal() = shot("16-journal") { JournalScreen(today, entry, { _, _ -> }, {}) }
-
-    @Test fun jaJournal() = shotJa("ja-5-journal") { JournalScreen(today, null, { _, _ -> }, {}) }
-
-    @Test fun journalSavesAsYouType() {
-        val written = mutableListOf<Pair<String, Int>>()
-        var stored by androidx.compose.runtime.mutableStateOf<Journal?>(null)
-        compose.setContent { MorningTheme { JournalScreen(today, stored, { t, f -> written += t to f; stored = Journal(t, mood = f) }, {}) } }
-        val page = compose.onNodeWithContentDescription("Journal")
-        page.performTextInput("Forms")
-        compose.waitUntil(5_000) { written.isNotEmpty() }
-        assertEquals(listOf("Forms" to 0), written)
-        // The web's text comes in under what is typed on here.
-        stored = Journal("From the web\n\nForms")
-        compose.waitForIdle()
-        page.assertTextContains("From the web\n\nForms")
-        compose.onNodeWithContentDescription("Good").performClick()
-        compose.waitUntil(5_000) { written.size == 2 }
-        assertEquals("From the web\n\nForms" to 4, written.last())
-        // The chosen face again takes it back.
-        compose.onNodeWithContentDescription("Good").performClick()
-        compose.waitUntil(5_000) { written.size == 3 }
-        assertEquals(0, written.last().second)
-    }
-
-    @Test fun todayWeatherWalk() = shot("1b-today-weather-walk") {
-        today(
-            Morning("2026-12-15"),
-            weather = WeatherState.Ready(WeatherSnapshot(14.0, 14.0, 1, 0.0, 8.0, 10, t(15, 5, 0))),
-        )
-    }
+    @Test fun todayNoHabits() = shot("1d-today-no-habits") { today(null, settings = Settings(), weather = WeatherState.NeedsPermission) }
 
     @Test fun todayWeatherIndoors() = shot("1c-today-weather-indoors") {
         today(
@@ -155,17 +134,22 @@ class ScreensTest {
 
     @Test fun jaSettings() = shotJa("ja-3-settings") { SettingsScreen(settings, a = SettingsActions(), email = "you@example.com") }
 
-    @Test fun todayRoutine() = shot("2-today-routine") { today(Morning("2026-12-15").ticked(3), now = t(15, 6, 16)) }
+    @Test fun todayHabits() = shot("2-today-habits") { today(Morning("2026-12-15").ticked(1), now = t(15, 6, 16)) }
 
-    @Test fun todayRoutineDone() = shot("2b-today-routine-done") {
-        today(Morning("2026-12-15", pomodoros = listOf(Pomodoro(t(15, 6, 37), t(15, 7, 2), true))).ticked(8), now = t(15, 7, 58))
+    @Test fun todayHabitsDone() = shot("2b-today-habits-done") {
+        today(Morning("2026-12-15", pomodoros = listOf(Pomodoro(t(15, 6, 37), t(15, 7, 2), true))).ticked(5), now = t(15, 7, 58))
     }
 
-    /** A tick landing, frame by frame: the check fills, the mark draws, the line strikes through. */
+    /** A tick landing, frame by frame: the check fills, the mark draws, today's dot fills just after. */
     @Test fun tickFrames() {
         compose.mainClock.autoAdvance = false
-        var done by androidx.compose.runtime.mutableStateOf(false)
-        compose.setContent { MorningTheme { Surface(color = Palette.Card) { RoutineRow("Bring power bank, gym clothes", done) {} } } }
+        var done by mutableStateOf(false)
+        compose.setContent {
+            MorningTheme {
+                val m = Morning(today.toString()).tick("anki", done, 1)
+                Box(Modifier.background(Palette.Ground)) { HabitsCard(items.take(3), HabitDays(today, past + m), { _, _ -> }, {}, {}, {}) }
+            }
+        }
         compose.mainClock.advanceTimeBy(500)
         done = true
         var at = 0L
@@ -181,7 +165,7 @@ class ScreensTest {
         today(
             Morning("2026-12-15", label = "Full Stack Open",
                 pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true), Pomodoro(start))).ticked(5),
-            focus = FocusState(Phase.Focus, startedAt = start, endsAt = start + 25 * 60_000, number = 2, length = 25 * 60_000),
+            focus = FocusState(Phase.Focus, startedAt = start, endsAt = start + 25 * 60_000, number = 2, length = 25 * 60_000, label = "Full Stack Open"),
             now = t(15, 6, 9, 18),
         )
     }
@@ -207,24 +191,68 @@ class ScreensTest {
 
     @Test fun editDetails() = shot("15-edit-details") {
         fun p(h: Int, m: Int) = Pomodoro(t(15, h, m), t(15, h, m) + 25 * 60_000, true)
-        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30)), journal = entry).ticked(2), items, { _, _ -> }, {}, {})
+        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30))).ticked(2), items, { _, _ -> }, {})
     }
 
-    @Test fun aDaysJournalOpensFromTheLog() {
-        var sent: Map<String, com.rudnam.morning.model.Tick>? = null
-        var saved = false
-        compose.setContent { MorningTheme { EditDay(editDay, null, items, { _, _ -> saved = true }, { sent = it }, {}) } }
-        // Nothing recorded that day: it can still be written, with the ticks made so far kept.
-        compose.onNodeWithText(items.first().name).performClick()
-        compose.onNodeWithText("Write").performClick()
-        assertEquals(mapOf(items.first().id to true), sent?.mapValues { it.value.done })
-        assertEquals(false, saved)
+    /** A habit done by a pomodoro is taken back by deleting that, not by its check. */
+    @Test fun aDaysHabitsFollowItsPomodoros() {
+        var saved: Pair<Map<String, Tick>, Set<Long>>? = null
+        val p = Pomodoro(t(15, 5, 30), t(15, 5, 55), true, "FE exam")
+        compose.setContent { MorningTheme { EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p)), items, { a, b -> saved = a to b }, {}) } }
+        compose.onNodeWithText("FE exam").assertIsOn().assertIsNotEnabled()
+        compose.onNodeWithText("Delete").performClick()
+        compose.onNodeWithText("FE exam").assertIsOff().assertIsEnabled()
+        compose.onNodeWithText("Anki").performClick()
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(mapOf("anki" to true) to setOf(p.start), saved?.let { (a, b) -> a.mapValues { it.value.done } to b })
     }
+
+    @Test fun todaysHabitsAreTickedStartedAndOpened() {
+        val did = mutableListOf<String>()
+        compose.setContent {
+            MorningTheme {
+                TodayScreen(
+                    TodayState(today, Morning("2026-12-15"), settings, FocusState(), t(15, 5, 2)),
+                    TodayActions(tick = { id, on -> did += "$id $on" }, startHabit = { did += "start ${it.id}" }, openHabit = { did += "open ${it.id}" }),
+                )
+            }
+        }
+        compose.onNodeWithContentDescription("Anki").performClick()
+        compose.onNodeWithContentDescription("Start FE exam").performClick()
+        compose.onNodeWithText("FE exam").performClick()
+        assertEquals(listOf("anki true", "start fe", "open fe"), did)
+    }
+
+    @Test fun aHabitIsAdded() {
+        var saved: Habit? = null
+        compose.setContent { MorningTheme { HabitSheet(null, { saved = it }, {}, {}) } }
+        compose.onNodeWithContentDescription("Name").performTextInput("Gym")
+        compose.onNodeWithText("A pomodoro ends").performClick()
+        compose.onNodeWithText("Times a week").performClick()
+        compose.waitForIdle()
+        compose.onNodeWithText("4").performClick()
+        compose.onNodeWithText("Save").performScrollTo().performClick()
+        assertEquals(Habit("", "Gym", times = 4, pomodoro = true), saved?.copy(id = ""))
+    }
+
+    @Test fun habitHistory() = shot("16-habit") { HabitScreen(items[1], past, today, {}, {}) }
+
+    @Test fun habitHistoryWeekly() = shot("16b-habit-weekly") { HabitScreen(items[2], past, today, {}, {}) }
+
+    @Test fun jaHabitHistory() = shotJa("ja-5-habit") { HabitScreen(items[2], past, today, {}, {}) }
+
+    @Test fun habitSheet() = shot("17-habit-sheet") { HabitSheet(items[2], {}, {}, {}) }
+
+    @Test fun habitSheetDays() = shot("17b-habit-sheet-days") { HabitSheet(items[4], {}, {}, {}) }
+
+    @Test fun jaHabitSheet() = shotJa("ja-6-habit-sheet") { HabitSheet(items[2], {}, {}, {}) }
+
+    @Test fun review() = shot("18-review") { ReviewScreen(past + Morning("2026-12-15").ticked(1), items, today) }
 
     @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
 
     @Test fun jaEditDetails() = shotJa("ja-4-edit-details") {
-        EditDay(editDay, Morning(editDay.toString()), items, { _, _ -> }, {}, {})
+        EditDay(editDay, Morning(editDay.toString()), items, { _, _ -> }, {})
     }
 
     @Composable
@@ -235,7 +263,7 @@ class ScreensTest {
             Morning("2026-11-30", label = "CS50 AI", pomodoros = listOf(p(30, 5, 30), p(30, 6, 0))),
             Morning("2026-12-10", label = "Full Stack Open", pomodoros = listOf(p(10, 5, 36), p(10, 6, 6), p(10, 6, 36))),
             Morning("2026-12-11", label = "Full Stack Open", pomodoros = listOf(p(11, 5, 12))),
-            Morning("2026-12-13").ticked(8),
+            Morning("2026-12-13").ticked(5),
             Morning("2026-12-14", label = "Full Stack Open", pomodoros = listOf(p(14, 5, 33), p(14, 6, 3, done = false))),
             Morning("2026-12-15", label = "Full Stack Open", pomodoros = listOf(p(15, 5, 31))),
         ) // the log shows times only (H:mm), so November rows can borrow December timestamps

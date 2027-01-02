@@ -1,12 +1,11 @@
 import { EditDay } from './EditDay.tsx';
-import { counts, pomodoroLabel, type Morning, type RoutineItem, type Tick } from './api.ts';
+import { counts, pomodoroLabel, type Morning, type Habit, type Tick } from './api.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
-import { Face } from './Mood.tsx';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf, type Window } from './timeline.ts';
 import { w } from './words.ts';
 
-type Row = { day: string; m?: Morning; label?: string; mood?: number };
+type Row = { day: string; m?: Morning; label?: string };
 
 /** One row per day from the first morning on record to today, newest first. */
 function rows(mornings: Record<string, Morning>, today: string): Row[] {
@@ -18,8 +17,7 @@ function rows(mornings: Record<string, Morning>, today: string): Row[] {
     const counted = (m?.pomodoros ?? []).filter(counts);
     const distinctLabels = [...new Set(counted.map((p) => pomodoroLabel(p, m)).filter((l): l is string => !!l))];
     const l = distinctLabels.length ? distinctLabels.join(' · ') : m?.pomodoros.length ? m.label : undefined;
-    const mood = m?.journal?.mood && m.journal.mood >= 1 && m.journal.mood <= 5 ? m.journal.mood : undefined;
-    out.push({ day: d, m, label: l || undefined, mood });
+    out.push({ day: d, m, label: l || undefined });
   }
   return out.reverse();
 }
@@ -34,13 +32,12 @@ function focus(m?: Morning): string {
 type Props = {
   mornings: Record<string, Morning>;
   today: string;
-  items: RoutineItem[];
+  items: Habit[];
   /** The day whose details are open. */
   open?: string;
   onOpen: (day?: string) => void;
   onTimeSpent: () => void;
   onSave: (day: string, ticks: Record<string, Tick>, deleted: number[]) => void;
-  onJournal: (day: string) => void;
 };
 
 /** The columns of a row, which opens the day. */
@@ -52,12 +49,11 @@ function Day({ r, win, onOpen }: { r: Row; win: Window; onOpen: () => void }) {
       <Timeline m={r.m} window={win} />
       <span className={text === '—' ? 'faint' : ''}>{text}</span>
       <span className="accent label-col">{r.label}</span>
-      <span className="mood-col">{r.mood ? <Face mood={r.mood} on size={18} /> : null}</span>
     </button>
   );
 }
 
-export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave, onJournal }: Props) {
+export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave }: Props) {
   const list = rows(mornings, today);
   if (list.length === 0) {
     return (
@@ -96,7 +92,6 @@ export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave,
                 <TimelineAxis window={win} />
                 <span>{w.pomodoros}</span>
                 <span>{w.focusOn}</span>
-                <span />
               </div>
               {g.rows.map((r) => (
                 <Day key={r.day} r={r} win={win} onOpen={() => onOpen(r.day)} />
@@ -111,7 +106,6 @@ export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave,
           m={mornings[open]}
           items={items}
           onSave={(ticks, deleted) => onSave(open, ticks, deleted)}
-          onJournal={() => onJournal(open)}
           onClose={() => onOpen(undefined)}
         />
       )}

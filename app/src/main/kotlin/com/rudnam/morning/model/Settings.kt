@@ -8,10 +8,12 @@ data class Settings(
     val label: String = "",
     val focusMinutes: Int = 25,
     val breakMinutes: Int = 5,
-    /** The morning checklist, in order. */
-    val routine: List<RoutineItem> = emptyList(),
+    /** The habits, in order. */
+    val routine: List<Habit> = emptyList(),
     /** When any of the above last changed: these sync with the web, newest wins. */
     val updatedAt: Long = 0,
+    /** 2 once [routine] is known to hold all there is to a habit; see [com.rudnam.morning.data.Store]. */
+    val v: Int = 0,
     /** The versionCode "Later" was chosen for: its update isn't offered again, a newer one is. */
     val updateLater: Int = 0,
 )

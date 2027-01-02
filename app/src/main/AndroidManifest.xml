@@ -51,11 +51,11 @@
                 android:value="A pomodoro timer the user starts: it counts down focus and break periods with the screen off and sounds when each starts and ends." />
         </service>
 
-        <!-- The routine on the home screen: the whole list, and the next item only. -->
+        <!-- The habits on the home screen: all of today's, and the next one only. -->
         <receiver
             android:name=".widget.RoutineWidgetReceiver"
             android:exported="true"
-            android:label="@string/widget_routine">
+            android:label="@string/widget_habits">
             <intent-filter>
                 <action android:name="android.appwidget.action.APPWIDGET_UPDATE" />
             </intent-filter>

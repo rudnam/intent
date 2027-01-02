@@ -5,7 +5,6 @@
 
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { api, DEFAULT_SETTINGS, IDLE, Unauthorized, type Focus, type Morning, type Settings, type Tick } from './api.ts';
-import { edit, onto } from './journal.ts';
 import { running, type MorningWrite } from './timer.ts';
 import * as outbox from './outbox.ts';
 
@@ -21,7 +20,10 @@ export type Status = 'loading' | 'signed-out' | 'ready';
 
 const POLL_MS = 15_000;
 
-/** Merges pomodoros by start time, less the deleted ones, and routine ticks by item, the way the server does. */
+/** See Settings.v. */
+const HABITS_VERSION = 2;
+
+/** Merges pomodoros by start time, less the deleted ones, and ticks by habit, the way the server does. */
 export function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
   const out: Morning = m ? { ...m, pomodoros: [...m.pomodoros] } : { day: w.day, pomodoros: [] };
   if (!out.label && w.label) out.label = w.label;
@@ -29,7 +31,6 @@ export function mergeLocal(m: Morning | undefined, w: MorningWrite): Morning {
     out.routine = { ...out.routine };
     for (const [id, t] of Object.entries(w.routine)) if (t.at > (out.routine[id]?.at ?? 0)) out.routine[id] = t;
   }
-  if (w.journal && w.journal.at > (out.journal?.at ?? 0)) out.journal = w.journal;
   if (w.deleted?.length) out.deleted = [...new Set([...(out.deleted ?? []), ...w.deleted])];
   for (const p of w.pomodoros) {
     const i = out.pomodoros.findIndex((q) => q.start === p.start);
@@ -53,8 +54,6 @@ export function useStore() {
   const owner = useRef('');
   const focus = useRef(data.focus);
   focus.current = data.focus;
-  const current = useRef(data);
-  current.current = data;
 
   const pull = useCallback(async () => {
     try {
@@ -63,11 +62,7 @@ export function useStore() {
       setOffline(false);
       setData((d) => {
         const mornings = { ...d.mornings };
-        for (const m of c.mornings) {
-          // An answer that left before a write landed has the older entry.
-          const mine = mornings[m.day]?.journal;
-          mornings[m.day] = mine && mine.at > (m.journal?.at ?? 0) ? { ...m, journal: mine } : m;
-        }
+        for (const m of c.mornings) mornings[m.day] = m;
         let settings = c.settings && c.settings.updatedAt >= d.settings.updatedAt ? c.settings : d.settings;
         let focus = c.focus && c.focus.updatedAt >= d.focus.updatedAt ? c.focus : d.focus;
         // What hasn't reached the server yet still shows.
@@ -110,19 +105,6 @@ export function useStore() {
     };
   }, [status, pull]);
 
-  /** Takes in the entry the server kept, under anything typed since it was sent. */
-  const journalSent = useCallback((sent: MorningWrite, kept: Morning) => {
-    const j = kept.journal;
-    if (!sent.journal || !j) return;
-    let mine = j;
-    pending.current = pending.current.map((i) => {
-      if (i.kind !== 'morning' || !i.body.journal || i.body.day !== sent.day || i.body === sent) return i;
-      mine = onto(j, sent.journal!, i.body.journal);
-      return { ...i, body: { ...i.body, journal: mine } };
-    });
-    setData((d) => ({ ...d, mornings: { ...d.mornings, [sent.day]: { ...(d.mornings[sent.day] ?? kept), journal: mine } } }));
-  }, []);
-
   /** Sends the outbox in order; stops at the first failure and tries again later. */
   const flush = useCallback(async () => {
     if (flushing.current) return;
@@ -131,7 +113,7 @@ export function useStore() {
       while (pending.current.length) {
         const item = pending.current[0];
         try {
-          if (item.kind === 'morning') journalSent(item.body, await api.putMorning(item.body));
+          if (item.kind === 'morning') await api.putMorning(item.body);
           else if (item.kind === 'focus') await api.putFocus(item.body);
           else await api.putSettings(item.body);
         } catch (e) {
@@ -147,7 +129,7 @@ export function useStore() {
     } finally {
       flushing.current = false;
     }
-  }, [journalSent]);
+  }, []);
 
   const send = useCallback(
     (item: outbox.Item) => {
@@ -193,6 +175,7 @@ export function useStore() {
         const s = {
           ...d.settings,
           ...change,
+          v: HABITS_VERSION,
           timeZone: Intl.DateTimeFormat().resolvedOptions().timeZone,
           updatedAt: Math.max(Date.now(), d.settings.updatedAt + 1),
         };
@@ -203,16 +186,9 @@ export function useStore() {
     [send],
   );
 
-  /** Ticks or unticks a routine item. */
+  /** Ticks or unticks a habit. */
   const tick = useCallback(
     (day: string, id: string, done: boolean) => writeMornings([{ day, pomodoros: [], routine: { [id]: { done, at: Date.now() } } }]),
-    [writeMornings],
-  );
-
-  /** Changes day's journal entry. */
-  const writeJournal = useCallback(
-    (day: string, change: { text: string; mood: number }) =>
-      writeMornings([{ day, pomodoros: [], journal: edit(current.current.mornings[day]?.journal, change, Date.now()) }]),
     [writeMornings],
   );
 
@@ -224,5 +200,5 @@ export function useStore() {
     [writeMornings],
   );
 
-  return { status, email, data, offline, writeMornings, setFocus, setSettings, tick, writeJournal, fixDay };
+  return { status, email, data, offline, writeMornings, setFocus, setSettings, tick, fixDay };
 }

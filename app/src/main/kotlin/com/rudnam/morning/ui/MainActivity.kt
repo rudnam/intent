@@ -1,6 +1,5 @@
 package com.rudnam.morning.ui
 
-import com.rudnam.morning.model.words
 import android.Manifest
 import android.app.Activity
 import android.content.Intent
@@ -44,12 +43,15 @@ import com.rudnam.morning.IntentApp
 import com.rudnam.morning.focus.FocusService
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Days
+import com.rudnam.morning.model.Habit
+import com.rudnam.morning.model.HabitDays
 import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Settings
+import com.rudnam.morning.model.words
 import com.rudnam.morning.update.Updates
+import java.time.LocalDate
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
-import java.time.LocalDate
 
 class MainActivity : ComponentActivity() {
     private val app get() = application as IntentApp
@@ -95,7 +97,7 @@ private enum class Tab {
 
 private sealed interface RootView {
     data object Tabs : RootView
-    data class Journal(val day: String) : RootView
+    data class History(val habit: String) : RootView
     data object Focusing : RootView
 }
 
@@ -117,11 +119,13 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     var timeSpent by rememberSaveable { mutableStateOf(false) }
     // The running pomodoro opens full screen; back (or "Today") goes to the tabs, the card opens it again.
     var focusOpen by rememberSaveable { mutableStateOf(false) }
-    // The day open in the log, still open on the way back from its journal page, with the log where it was.
+    // The day open in the log.
     var editing by remember { mutableStateOf<LocalDate?>(null) }
     val logList = rememberLazyListState()
-    // The day being written about: the one it was opened on, even when 04:00 passes meanwhile.
-    var writing by rememberSaveable { mutableStateOf<String?>(null) }
+    // The habit whose history is open, and the one being changed.
+    var history by rememberSaveable { mutableStateOf<String?>(null) }
+    var changing by remember { mutableStateOf<Habit?>(null) }
+    var adding by remember { mutableStateOf(false) }
 
     // A clock for the screen: every second while visible, which also moves the day on at 04:00.
     val lifecycle = LocalLifecycleOwner.current.lifecycle
@@ -154,13 +158,14 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         open = { focusOpen = true },
         started = { focusOpen = true },
         allowLocation = onRequestLocation,
-        journal = { writing = today.toString() },
+        openHabit = { history = it.id },
+        addHabit = { adding = true },
         updateNow = { activity?.let { a -> app.scope.launch { if (!app.updates.start(a)) a.openPlayPage() } } },
     )
 
     val rootView = when {
-        writing != null && mornings != null -> RootView.Journal(writing!!)
         focus.phase != Phase.Idle && focusOpen -> RootView.Focusing
+        history != null && settings.routine.any { it.id == history } -> RootView.History(history!!)
         else -> RootView.Tabs
     }
 
@@ -173,18 +178,10 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
         label = "root",
     ) { view ->
         when (view) {
-            is RootView.Journal -> {
-                val stored = mornings ?: emptyList()
-                val m = stored.firstOrNull { it.day == view.day }
-                JournalScreen(
-                    LocalDate.parse(view.day), m?.journal,
-                    onWrite = { text, mood -> app.scope.launch { app.store.write(view.day, text, mood) } },
-                    onClose = { writing = null },
-                    morning = m,
-                    routine = settings.routine,
-                )
+            is RootView.History -> settings.routine.firstOrNull { it.id == view.habit }?.let { h ->
+                HabitScreen(h, days, today, onEdit = { changing = h }, onBack = { history = null })
             }
-            RootView.Focusing -> FocusingScreen(focus, settings.label, now, actions) { focusOpen = false }
+            RootView.Focusing -> FocusingScreen(focus, focus.label, now, actions) { focusOpen = false }
             RootView.Tabs -> Scaffold(
                 containerColor = Palette.Ground,
                 bottomBar = { Tabs(Tab.entries.map { it.title }, tab) { tab = it } },
@@ -205,7 +202,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                                 TodayState(
                                     today = today,
                                     morning = days.firstOrNull { it.day == today.toString() },
-                                    yesterday = days.firstOrNull { it.day == today.minusDays(1).toString() },
+                                    days = remember(today, mornings) { HabitDays(today, days) },
                                     settings = settings,
                                     focus = focus,
                                     now = now,
@@ -234,7 +231,7 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                                     label = { l -> app.saveSettings { it.copy(label = l) } },
                                     focusMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
                                     breakMinutes = { m -> app.saveSettings { it.copy(breakMinutes = m) } },
-                                    routine = { items -> app.saveSettings { it.copy(routine = items) } },
+                                    habits = { items -> app.saveSettings { it.copy(routine = items) } },
                                     signIn = { activity?.let { app.sync.signIn(it) } },
                                     signOut = { app.sync.signOut() },
                                 ),
@@ -254,8 +251,23 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
             recent = recentLabels(days),
             onLabel = { l -> app.saveSettings { it.copy(label = l) } },
             onMinutes = { m -> app.saveSettings { it.copy(focusMinutes = m) } },
-            onStart = { choosing = false; actions.focusStart() },
+            onStart = { l -> choosing = false; FocusService.start(app, l); focusOpen = true },
             onDismiss = { choosing = false },
+        )
+    }
+
+    if (adding || changing != null) {
+        val habit = changing
+        val close = { adding = false; changing = null }
+        HabitSheet(
+            habit,
+            onSave = { h -> app.saveSettings { it.copy(routine = it.routine.saving(h)) }; close() },
+            onRemove = {
+                app.saveSettings { s -> s.copy(routine = s.routine.filterNot { it.id == habit?.id }) }
+                history = null
+                close()
+            },
+            onDismiss = close,
         )
     }
 
@@ -270,11 +282,6 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                 val running = FocusService.current.value
                 if (running.phase == Phase.Focus && running.startedAt in deleted) FocusService.stop(app)
                 editing = null
-            },
-            onJournal = { ticks ->
-                // Ticks made so far are kept; pomodoros are only ever deleted by Save.
-                if (ticks.isNotEmpty()) app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks) } }
-                writing = day.toString()
             },
             onDismiss = { editing = null },
         )
@@ -293,7 +300,8 @@ private fun todayActions(
     open: () -> Unit,
     started: () -> Unit,
     allowLocation: () -> Unit,
-    journal: () -> Unit,
+    openHabit: (Habit) -> Unit,
+    addHabit: () -> Unit,
     updateNow: () -> Unit,
 ): TodayActions {
     val day = today.toString()
@@ -312,7 +320,10 @@ private fun todayActions(
             app.scope.launch { app.store.updateSettings { it.copy(updateLater = version) } }
         },
         allowLocation = allowLocation,
-        journal = journal,
+        // Already running: what runs is opened, not switched.
+        startHabit = { FocusService.start(app, it.name); started() },
+        openHabit = openHabit,
+        addHabit = addHabit,
         refreshWeather = { app.weather.refresh(force = true) },
     )
 }

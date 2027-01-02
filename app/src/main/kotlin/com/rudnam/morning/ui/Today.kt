@@ -1,6 +1,5 @@
 package com.rudnam.morning.ui
 
-import com.rudnam.morning.model.words
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.AnimatedVisibility
 import androidx.compose.animation.expandVertically
@@ -13,20 +12,20 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.BorderStroke
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
-import androidx.compose.foundation.interaction.MutableInteractionSource
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.foundation.layout.size
-import androidx.compose.ui.draw.clip
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
 import androidx.compose.material3.MaterialTheme
@@ -38,16 +37,22 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.contentDescription
+import androidx.compose.ui.semantics.semantics
+import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.FocusService
+import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Days
-import com.rudnam.morning.model.IndoorsReason
+import com.rudnam.morning.model.Habit
+import com.rudnam.morning.model.HabitDays
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.model.WalkVerdict
 import com.rudnam.morning.model.WeatherRules
+import com.rudnam.morning.model.words
 import com.rudnam.morning.weather.WeatherState
 import java.time.LocalDate
 import kotlin.math.roundToInt
@@ -65,11 +70,12 @@ data class TodayState(
     /** A pomodoro running in the web app: shown here, controlled there. */
     val web: FocusState? = null,
     val weather: WeatherState? = null,
-    val yesterday: Morning? = null,
+    /** What was done on which day, for the habits. */
+    val days: HabitDays = HabitDays(today, listOfNotNull(morning)),
 )
 
 class TodayActions(
-    /** Ticks (true) or unticks a routine item, by id. */
+    /** Ticks (true) or unticks a habit, by id. */
     val tick: (String, Boolean) -> Unit = { _, _ -> },
     val focusStart: () -> Unit = {},
     val pause: () -> Unit = {},
@@ -84,8 +90,11 @@ class TodayActions(
     val updateLater: () -> Unit = {},
     val allowLocation: () -> Unit = {},
     val refreshWeather: () -> Unit = {},
-    /** Opens today's journal page. */
-    val journal: () -> Unit = {},
+    /** Starts a pomodoro on a habit that is done by one. */
+    val startHabit: (Habit) -> Unit = {},
+    /** Opens a habit's history. */
+    val openHabit: (Habit) -> Unit = {},
+    val addHabit: () -> Unit = {},
 )
 
 @Composable
@@ -94,22 +103,17 @@ fun TodayScreen(s: TodayState, a: TodayActions) {
         Modifier.fillMaxSize().verticalScroll(rememberScrollState()).padding(horizontal = 20.dp, vertical = 16.dp),
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Text(Days.label(s.today), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.padding(top = 10.dp, bottom = 6.dp))
+        Row(Modifier.fillMaxWidth().heightIn(min = 48.dp), verticalAlignment = Alignment.CenterVertically) {
+            Text(Days.label(s.today), style = MaterialTheme.typography.headlineSmall, modifier = Modifier.weight(1f))
+            WeatherLine(s.weather, a.allowLocation, a.refreshWeather)
+        }
         for (issue in Issue.entries) {
             AnimatedVisibility(issue in s.issues, enter = fadeIn(Motion.effects()) + expandVertically(Motion.size), exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size)) {
                 IssueCard(issue) { a.fix(issue) }
             }
         }
-        WeatherCard(s.weather, a.allowLocation, a.refreshWeather)
         FocusCard(s, a)
-        val yesterday = s.morning?.let { m -> s.yesterday } ?: s.yesterday
-        AnimatedVisibility(
-            s.settings.routine.isNotEmpty(),
-            enter = fadeIn(Motion.effects()) + expandVertically(Motion.size), exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size),
-        ) {
-            RoutineCard(s.settings.routine, s.morning, a.tick, today = s.today, yesterday = yesterday)
-        }
-        JournalCard(s.morning?.journal, a.journal)
+        HabitsCard(s.settings.routine, s.days, a.tick, a.startHabit, a.openHabit, a.addHabit)
         // Below the morning, not above it: an update can wait, the morning can't.
         // Remembers the last version while it leaves, so the card doesn't empty as it shrinks.
         var shown by remember { mutableStateOf(s.update) }
@@ -150,71 +154,26 @@ private fun IssueCard(issue: Issue, onFix: () -> Unit) {
     }
 }
 
+/** The weather in a line beside the date, green when it's good for a walk; a tap asks again, or asks to be allowed. */
 @Composable
-private fun WeatherCard(state: WeatherState?, onAllowLocation: () -> Unit, onRefresh: () -> Unit) {
-    val showable = state is WeatherState.Ready || state is WeatherState.NeedsPermission
-    var shown by remember { mutableStateOf(state.takeIf { showable }) }
-    if (showable) shown = state
-    AnimatedVisibility(
-        visible = showable,
-        enter = fadeIn(Motion.effects()) + expandVertically(Motion.size),
-        exit = fadeOut(Motion.effectsFast()) + shrinkVertically(Motion.size),
-    ) {
-        when (val w = shown) {
+private fun WeatherLine(state: WeatherState?, onAllowLocation: () -> Unit, onRefresh: () -> Unit) {
+    AnimatedContent(state, transitionSpec = { fadeIn(Motion.effects()) togetherWith fadeOut(Motion.effectsFast()) }, label = "weather") { w ->
+        val style = MaterialTheme.typography.bodyMedium
+        when (w) {
             is WeatherState.Ready -> {
-                val snapshot = w.snapshot
-                val condition = words.weatherCondition(WeatherRules.condition(snapshot.weatherCode))
-                val advice = WeatherRules.advice(snapshot)
-                val source = remember { MutableInteractionSource() }
-                Panel(Modifier.then(pressScale(source, 0.985f)).clickable(interactionSource = source, indication = LocalIndication.current, onClick = onRefresh)) {
-                    Row(Modifier.fillMaxWidth(), verticalAlignment = Alignment.CenterVertically) {
-                        Text(words.weather, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
-                        Text(
-                            "${snapshot.tempC.roundToInt()}° · $condition",
-                            style = MaterialTheme.typography.bodySmall,
-                            color = Palette.Dim,
-                        )
-                    }
-                    if (advice.verdict == WalkVerdict.Good) {
-                        Text(
-                            words.goodForWalk,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.Done,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    } else {
-                        val reason = advice.reason
-                        val note = if (reason != null && reason != IndoorsReason.Precipitation) {
-                            "${words.stayIndoors} · ${words.indoorsReason(reason)}"
-                        } else {
-                            words.stayIndoors
-                        }
-                        Text(
-                            note,
-                            style = MaterialTheme.typography.bodyMedium,
-                            color = Palette.Dim,
-                            modifier = Modifier.padding(top = 6.dp),
-                        )
-                    }
-                }
+                val advice = WeatherRules.advice(w.snapshot)
+                val good = advice.verdict == WalkVerdict.Good
+                val line = "${w.snapshot.tempC.roundToInt()}° · ${words.weatherCondition(WeatherRules.condition(w.snapshot.weatherCode))}"
+                val note = if (good) words.goodForWalk else listOfNotNull(words.stayIndoors, advice.reason?.let(words::indoorsReason)).joinToString(" · ")
+                Text(
+                    line, style = style, color = if (good) Palette.Done else Palette.Dim,
+                    modifier = Modifier.clickable(onClick = onRefresh).padding(vertical = 14.dp).semantics { contentDescription = "$line. $note" },
+                )
             }
-            WeatherState.NeedsPermission -> {
-                Panel {
-                    Text(words.weather, style = MaterialTheme.typography.titleMedium)
-                    Text(
-                        words.weatherPermissionHint,
-                        style = MaterialTheme.typography.bodySmall,
-                        color = Palette.Dim,
-                        modifier = Modifier.padding(top = 2.dp),
-                    )
-                    Text(
-                        words.allowLocation,
-                        style = MaterialTheme.typography.labelLarge,
-                        color = Palette.Accent,
-                        modifier = Modifier.padding(top = 10.dp).clickable(onClick = onAllowLocation).padding(vertical = 4.dp),
-                    )
-                }
-            }
+            WeatherState.NeedsPermission -> Text(
+                words.weather, style = style, color = Palette.Dim,
+                modifier = Modifier.clickable(onClickLabel = words.allowLocation, onClick = onAllowLocation).padding(vertical = 14.dp),
+            )
             else -> {}
         }
     }
@@ -248,7 +207,11 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
             .padding(horizontal = 16.dp, vertical = 14.dp),
     ) {
         Row(verticalAlignment = Alignment.CenterVertically) {
-            Text(words.focus, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Box(Modifier.weight(1f).padding(end = 12.dp)) {
+                // What it's on: to change before it starts, fixed while it runs.
+                if (running) Text(f.label.ifBlank { s.settings.label.ifBlank { words.focus } }, style = MaterialTheme.typography.titleMedium, maxLines = 1, overflow = TextOverflow.Ellipsis)
+                else LabelChip(s.settings.label, onClick = a.choose)
+            }
             val tag = when {
                 web != null -> words.onTheWeb
                 f.phase == Phase.Break -> words.focusBreak
@@ -260,8 +223,6 @@ private fun FocusCard(s: TodayState, a: TodayActions) {
                 Text(t, style = MaterialTheme.typography.bodySmall, color = if (t.endsWith("today")) Palette.Done else Palette.Dim)
             }
         }
-        if (!running) LabelChip(s.settings.label, Modifier.padding(top = 12.dp), a.choose)
-        else if (s.settings.label.isNotBlank()) Text(s.settings.label, style = MaterialTheme.typography.bodySmall, color = Palette.Dim, modifier = Modifier.padding(top = 4.dp))
         val left = if (running) f.remaining(s.now) else s.settings.focusMinutes * 60_000L
         RollingText(
             FocusService.clock(left),
@@ -310,7 +271,7 @@ fun LabelChip(label: String, modifier: Modifier = Modifier, onClick: () -> Unit)
             label.ifBlank { words.whatAreYouOn },
             style = MaterialTheme.typography.labelLarge,
             color = if (label.isBlank()) Palette.Dim else Palette.Ink,
-            maxLines = 1, overflow = androidx.compose.ui.text.style.TextOverflow.Ellipsis,
+            maxLines = 1, overflow = TextOverflow.Ellipsis,
             modifier = Modifier.weight(1f, fill = false),
         )
         Chevron()

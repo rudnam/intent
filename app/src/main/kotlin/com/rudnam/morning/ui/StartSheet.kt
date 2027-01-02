@@ -1,6 +1,5 @@
 package com.rudnam.morning.ui
 
-import com.rudnam.morning.model.words
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.background
@@ -13,12 +12,14 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.ExperimentalLayoutApi
 import androidx.compose.foundation.layout.FlowRow
 import androidx.compose.foundation.layout.Row
+import androidx.compose.foundation.layout.RowScope
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.imePadding
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.selection.selectable
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.foundation.text.KeyboardActions
@@ -38,11 +39,13 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.semantics.Role
 import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Morning
+import com.rudnam.morning.model.words
 
 /** Labels used lately, newest first, for one-tap picking. */
 fun recentLabels(mornings: List<Morning>): List<String> =
@@ -59,7 +62,8 @@ fun StartSheet(
     recent: List<String>,
     onLabel: (String) -> Unit,
     onMinutes: (Int) -> Unit,
-    onStart: () -> Unit,
+    /** Starts on this label. */
+    onStart: (String) -> Unit,
     onDismiss: () -> Unit,
 ) {
     var text by remember { mutableStateOf(label) }
@@ -71,11 +75,7 @@ fun StartSheet(
         sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true),
         shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
         containerColor = Palette.CardHigh,
-        dragHandle = {
-            Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
-                Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Palette.Edge))
-            }
-        },
+        dragHandle = { SheetHandle() },
     ) {
         Column(Modifier.fillMaxWidth().imePadding().padding(horizontal = 24.dp, vertical = 18.dp), verticalArrangement = Arrangement.spacedBy(18.dp)) {
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -102,7 +102,7 @@ fun StartSheet(
             }
             Column(verticalArrangement = Arrangement.spacedBy(8.dp)) {
                 SectionLabel(words.length, Modifier.padding(bottom = 0.dp))
-                Row(Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(Palette.Card).padding(4.dp), horizontalArrangement = Arrangement.spacedBy(4.dp)) {
+                Segments {
                     for (n in LENGTHS) Segment(words.minutesShort(n.toLong()), !other && minutes == n, Modifier.weight(1f)) { other = false; onMinutes(n) }
                     Segment(words.other, other, Modifier.weight(1f)) { other = true }
                 }
@@ -124,7 +124,7 @@ fun StartSheet(
                     }
                 }
             }
-            MainButton(words.startMinutes(minutes), Modifier.fillMaxWidth().padding(top = 4.dp), onClick = { save(); onStart() })
+            MainButton(words.startMinutes(minutes), Modifier.fillMaxWidth().padding(top = 4.dp), onClick = { save(); onStart(text.trim()) })
         }
     }
 }
@@ -142,14 +142,31 @@ private fun Pill(text: String, on: Boolean, onClick: () -> Unit) {
     ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) Palette.Accent else Palette.Ink) }
 }
 
+/** The bar a bottom sheet is dragged by. */
+@Composable
+fun SheetHandle() {
+    Box(Modifier.fillMaxWidth().padding(top = 10.dp, bottom = 2.dp), contentAlignment = Alignment.Center) {
+        Box(Modifier.size(36.dp, 4.dp).clip(CircleShape).background(Palette.Edge))
+    }
+}
+
+/** A few choices side by side, each a [Segment]. */
+@Composable
+fun Segments(content: @Composable RowScope.() -> Unit) {
+    Row(
+        Modifier.fillMaxWidth().clip(MaterialTheme.shapes.small).background(Palette.Card).padding(4.dp),
+        horizontalArrangement = Arrangement.spacedBy(4.dp), content = content,
+    )
+}
+
 @Composable
 fun Segment(text: String, on: Boolean, modifier: Modifier, onClick: () -> Unit) {
     val source = remember { MutableInteractionSource() }
     val bg by animateColorAsState(if (on) Palette.Edge else Palette.Card, Motion.effects(), label = "seg")
     Box(
         modifier.then(pressScale(source, 0.97f)).clip(MaterialTheme.shapes.extraSmall).background(bg)
-            .clickable(interactionSource = source, indication = LocalIndication.current, onClick = onClick)
+            .selectable(on, source, LocalIndication.current, role = Role.Button, onClick = onClick)
             .heightIn(min = 40.dp),
         contentAlignment = Alignment.Center,
-    ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) Palette.Ink else Palette.Dim) }
+    ) { Text(text, style = MaterialTheme.typography.labelLarge, color = if (on) Palette.Ink else Palette.Dim, maxLines = 1) }
 }

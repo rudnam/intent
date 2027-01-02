@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- A habit's week in a list widget: seven days of 17dp. -->
+    <dimen name="widget_day">17dp</dimen>
+    <dimen name="widget_week">119dp</dimen>
+</resources>

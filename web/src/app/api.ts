@@ -19,42 +19,36 @@ export type Morning = {
   deleted?: number[];
   /** Routine ticks by item id; the later change to an item wins. */
   routine?: Record<string, Tick>;
-  journal?: Journal;
-};
-
-/** What was written about a day: the entry, and how the day felt. */
-export type Journal = {
-  text: string;
-  /** What to do first the next morning; no longer asked for, shown where it was written. */
-  tomorrow?: string;
-  /** 1 (awful) to 5 (great), 0 once taken back. */
-  mood?: number;
-  /** The entry's version: when it last changed. */
-  at: number;
-  /** Who wrote this version. */
-  by?: string;
-  /** The version this was edited from (0: none), while the server doesn't have it. */
-  base?: number;
 };
 
 export type Tick = { done: boolean; at: number };
 
-export type RoutinePart = 'morning' | 'day' | 'evening';
-
-/** An item of the routine checklist. */
-export type RoutineItem = { id: string; name: string; part?: RoutinePart; days?: number[] };
+/**
+ * A habit (an item of the routine, in the API): due every day, on days (0 is
+ * Sunday) or times a week. One with pomodoro is done by finishing a pomodoro on it.
+ */
+export type Habit = {
+  id: string;
+  name: string;
+  days?: number[];
+  times?: number;
+  pomodoro?: boolean;
+  /** Former names, which older pomodoros carry. */
+  was?: string[];
+  /** From before habits: kept, not shown. */
+  part?: string;
+};
 
 /** The label a pomodoro belongs to, falling back to the day's legacy label. */
 export const pomodoroLabel = (p: Pomodoro, m?: Morning): string | undefined => p.label?.trim() || m?.label?.trim() || undefined;
-
-/** Whether every item of the routine is ticked (never, when there are none). */
-export const allDone = (items: RoutineItem[], m?: Morning): boolean => items.length > 0 && items.every((i) => m?.routine?.[i.id]?.done);
 
 export type Settings = {
   label: string;
   focusMinutes: number;
   breakMinutes: number;
-  routine?: RoutineItem[];
+  routine?: Habit[];
+  /** What this app knows of a habit, so the server keeps what an older one leaves out. */
+  v?: number;
   timeZone?: string;
   updatedAt: number;
 };

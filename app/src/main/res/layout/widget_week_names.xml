@@ -1,0 +1,72 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- The days over the habits' weeks. In dp: they have a dot's width each. -->
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:id="@+id/week"
+    android:layout_width="@dimen/widget_week"
+    android:layout_height="wrap_content"
+    android:importantForAccessibility="noHideDescendants"
+    android:orientation="horizontal">
+    <TextView
+        android:id="@+id/day_0"
+        android:layout_width="@dimen/widget_day"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_day_0"
+        android:textColor="@color/widget_dim"
+        android:textSize="10dp" />
+    <TextView
+        android:id="@+id/day_1"
+        android:layout_width="@dimen/widget_day"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_day_1"
+        android:textColor="@color/widget_dim"
+        android:textSize="10dp" />
+    <TextView
+        android:id="@+id/day_2"
+        android:layout_width="@dimen/widget_day"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_day_2"
+        android:textColor="@color/widget_dim"
+        android:textSize="10dp" />
+    <TextView
+        android:id="@+id/day_3"
+        android:layout_width="@dimen/widget_day"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_day_3"
+        android:textColor="@color/widget_dim"
+        android:textSize="10dp" />
+    <TextView
+        android:id="@+id/day_4"
+        android:layout_width="@dimen/widget_day"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_day_4"
+        android:textColor="@color/widget_dim"
+        android:textSize="10dp" />
+    <TextView
+        android:id="@+id/day_5"
+        android:layout_width="@dimen/widget_day"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_day_5"
+        android:textColor="@color/widget_dim"
+        android:textSize="10dp" />
+    <TextView
+        android:id="@+id/day_6"
+        android:layout_width="@dimen/widget_day"
+        android:layout_height="wrap_content"
+        android:gravity="center"
+        android:maxLines="1"
+        android:text="@string/widget_day_6"
+        android:textColor="@color/widget_dim"
+        android:textSize="10dp" />
+</LinearLayout>

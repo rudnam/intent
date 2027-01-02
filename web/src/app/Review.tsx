@@ -1,33 +1,30 @@
 import { useState } from 'react';
-import { counts, type Morning, type RoutineItem } from './api.ts';
+import { counts, type Morning, type Habit } from './api.ts';
 import { addDays, parseDay } from './days.ts';
-import { Face } from './Mood.tsx';
-import { isDueOn } from './routine.ts';
+import { markOn, tally } from './habits.ts';
 import { format, totals } from './timeSpent.ts';
 import { w } from './words.ts';
 
 type Range = 'week' | 'month';
-type Tab = 'focus' | 'habits' | 'mood';
+type Tab = 'focus' | 'habits';
 
 const LABEL_COLORS = ['#FF9473', '#E3B08E', '#9CC9B4', '#8DA7B8', '#5E727C'];
-const MOOD_COLORS = ['#7B8A96', '#8EA2AD', '#B6B9A6', '#9CC9B4', '#FF9473'];
 
 type Props = {
   mornings: Record<string, Morning>;
-  items: RoutineItem[];
+  items: Habit[];
   today: string;
   initialTab?: Tab;
   onBack?: () => void;
 };
 
 /**
- * Unmixed Review: one timeframe (This week | This month) and one concept at a time (Focus | Habits | Mood).
+ * Unmixed Review: one timeframe (This week | This month) and one concept at a time (Focus | Habits).
  */
 export function Review({ mornings, items, today, initialTab = 'habits', onBack }: Props) {
   const [range, setRange] = useState<Range>('week');
   const [tab, setTab] = useState<Tab>(initialTab);
   const [selectedLabel, setSelectedLabel] = useState<string | null>(null);
-  const [selectedMoodDay, setSelectedMoodDay] = useState<string>(today);
 
   const isMonth = range === 'month';
   const from = isMonth ? today.slice(0, 8) + '01' : addDays(today, -6);
@@ -39,12 +36,6 @@ export function Review({ mornings, items, today, initialTab = 'habits', onBack }
   const spent = totals(list, from);
   const totalMinutes = spent.reduce((s, t) => s + t.minutes, 0);
   const activeDays = rangeDays.filter((d) => (mornings[d]?.pomodoros ?? []).some((p) => p.end && counts(p))).length;
-
-  // Month grid offset (Mon = 0 .. Sun = 6)
-  const firstDow = (parseDay(from).getDay() + 6) % 7;
-  const monthGridNames = ['M', 'T', 'W', 'T', 'F', 'S', 'S'];
-  const effectiveMoodDay = selectedMoodDay >= from && selectedMoodDay <= today ? selectedMoodDay : today;
-  const effectiveMood = mornings[effectiveMoodDay]?.journal?.mood ?? 0;
 
   return (
     <main className="wrap review enter">
@@ -70,9 +61,9 @@ export function Review({ mornings, items, today, initialTab = 'habits', onBack }
       </div>
 
       <div className="rev-tabs" role="tablist">
-        {(['focus', 'habits', 'mood'] as Tab[]).map((t) => (
+        {(['focus', 'habits'] as Tab[]).map((t) => (
           <button key={t} type="button" role="tab" aria-selected={tab === t} onClick={() => setTab(t)}>
-            {t === 'focus' ? w.focus : t === 'habits' ? w.habits : w.mood}
+            {t === 'focus' ? w.focus : w.habits}
           </button>
         ))}
       </div>
@@ -147,28 +138,24 @@ export function Review({ mornings, items, today, initialTab = 'habits', onBack }
                 <div className="habit-dots">
                   {rangeDays.map((d, i) => (
                     <span key={d} className={i === rangeDays.length - 1 ? 'today-col' : ''}>
-                      {w.weekdays[parseDay(d).getDay()].slice(0, 1)}
+                      {w.weekdays[parseDay(d).getDay()]}
                     </span>
                   ))}
                 </div>
                 <span />
               </div>
               {items.map((it) => {
-                const dueDays = rangeDays.filter((d) => isDueOn(it, d));
-                const doneCount = dueDays.filter((d) => mornings[d]?.routine?.[it.id]?.done).length;
+                const { done, of } = tally(it, mornings, rangeDays);
                 return (
                   <div className="habit-week-row" key={it.id}>
                     <span className="habit-name">{it.name}</span>
                     <div className="habit-dots">
-                      {rangeDays.map((d) => {
-                        const due = isDueOn(it, d);
-                        const done = !!mornings[d]?.routine?.[it.id]?.done;
-                        if (!due) return <span key={d} className="hdot off" />;
-                        return <span key={d} className={`hdot${done ? ' done' : ''}`} />;
-                      })}
+                      {rangeDays.map((d) => (
+                        <i key={d} className={`hdot ${markOn(it, d, today, mornings[d])}`} />
+                      ))}
                     </div>
                     <span className="habit-frac dim">
-                      {doneCount}/{dueDays.length}
+                      {done}/{of}
                     </span>
                   </div>
                 );
@@ -177,15 +164,14 @@ export function Review({ mornings, items, today, initialTab = 'habits', onBack }
           ) : (
             <div>
               {items.map((it) => {
-                const dueDays = rangeDays.filter((d) => isDueOn(it, d));
-                const doneCount = dueDays.filter((d) => mornings[d]?.routine?.[it.id]?.done).length;
-                const pct = dueDays.length > 0 ? Math.round((doneCount / dueDays.length) * 100) : 0;
+                const { done, of } = tally(it, mornings, rangeDays);
+                const pct = of > 0 ? Math.min(100, Math.round((done / of) * 100)) : 0;
                 return (
                   <div className="habit-month-row" key={it.id}>
                     <div>
                       <span>{it.name}</span>
                       <span className="dim">
-                        {doneCount}/{dueDays.length}
+                        {done}/{of}
                       </span>
                     </div>
                     <div className="bar">
@@ -199,62 +185,6 @@ export function Review({ mornings, items, today, initialTab = 'habits', onBack }
         </section>
       )}
 
-      {tab === 'mood' && (
-        <section className="rev-section">
-          {!isMonth ? (
-            <div className="mood-week">
-              {rangeDays.map((d, i) => {
-                const m = mornings[d]?.journal?.mood ?? 0;
-                const wd = w.weekdays[parseDay(d).getDay()];
-                return (
-                  <div className="mood-col" key={d}>
-                    <span className={i === rangeDays.length - 1 ? 'today-col' : 'faint'}>{wd}</span>
-                    {m >= 1 && m <= 5 ? <Face mood={m} on size={24} /> : <span className="mood-empty" />}
-                    <span className="dim mood-word">{m >= 1 && m <= 5 ? w.moods[m - 1] : '—'}</span>
-                  </div>
-                );
-              })}
-            </div>
-          ) : (
-            <div className="mood-month">
-              <div className="mood-grid-head">
-                {monthGridNames.map((n, i) => (
-                  <span key={i}>{n}</span>
-                ))}
-              </div>
-              <div className="mood-grid">
-                {Array.from({ length: firstDow }, (_, i) => (
-                  <span key={`e${i}`} />
-                ))}
-                {rangeDays.map((d) => {
-                  const m = mornings[d]?.journal?.mood ?? 0;
-                  const active = d === effectiveMoodDay;
-                  const dayNum = Number(d.slice(8, 10));
-                  return (
-                    <button
-                      key={d}
-                      type="button"
-                      className={`mood-cell${active ? ' active' : ''}`}
-                      onClick={() => setSelectedMoodDay(d)}
-                    >
-                      <span>{dayNum}</span>
-                      {m >= 1 && m <= 5 ? (
-                        <i className="rev-dot" style={{ background: MOOD_COLORS[m - 1] }} />
-                      ) : (
-                        <i className="rev-dot empty" />
-                      )}
-                    </button>
-                  );
-                })}
-              </div>
-              <div className="mood-caption dim">
-                <strong>{`${w.weekdays[parseDay(effectiveMoodDay).getDay()]} ${Number(effectiveMoodDay.slice(8, 10))}`}</strong>
-                {effectiveMood >= 1 && effectiveMood <= 5 ? ` · ${w.moods[effectiveMood - 1]}` : ' · —'}
-              </div>
-            </div>
-          )}
-        </section>
-      )}
     </main>
   );
 }

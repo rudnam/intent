@@ -43,20 +43,20 @@ var todayProp = map[string]any{"type": "string", "description": "The user's loca
 
 func init() {
 	add("get_today", "Today's morning",
-		"Today's pomodoros, the routine checklist with what's ticked, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
+		"Today's pomodoros, the user's habits (routine) with what's done, and how often this week for habits that are a number of times a week, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
 		true, map[string]any{"today": todayProp}, []string{"today"}, getToday)
 	add("get_history", "Recent mornings",
-		"One entry per day for the last days, newest first: pomodoros, their label and the routine items left unticked. A day with nothing recorded says so. Also the routine items missed most on past days.",
+		"One entry per day for the last days, newest first: pomodoros, their label and the habits due that day and not done (routine_left). A day with nothing recorded says so. Also the habits missed most on past days, and week by week (Sunday to Saturday) how often each habit that is a number of times a week was done.",
 		true, map[string]any{"today": todayProp, "days": map[string]any{"type": "integer", "minimum": 1, "maximum": 90, "description": "How many days back, today included (default 14)."}},
 		[]string{"today"}, getHistory)
 	add("set_focus_label", "Set what to focus on",
 		`Changes what the user's pomodoros are on, e.g. "Full Stack Open". The phone and web pick it up on their next sync.`,
 		false, map[string]any{"label": map[string]any{"type": "string", "maxLength": 200}}, []string{"label"}, setLabel)
-	add("set_routine_done", "Tick routine items",
-		"Ticks routine items as done (or not done, with done false) for a day, by name as get_today lists them. Use it only when the user says they did them.",
+	add("set_routine_done", "Tick habits",
+		"Ticks habits (routine items) as done (or not done, with done false) for a day, by name as get_today lists them. Use it only when the user says they did them. A habit with by_pomodoro ticks itself when a full pomodoro on it ends, and only deleting that pomodoro takes it back.",
 		false, map[string]any{
 			"today": todayProp,
-			"items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Routine item names."},
+			"items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Habit names."},
 			"done":  map[string]any{"type": "boolean", "description": "true to tick (the default), false to untick."},
 		}, []string{"today", "items"}, setRoutineDone)
 	add("stop_pomodoro", "Stop the timer",
@@ -107,6 +107,10 @@ type routineOut struct {
 	Name string `json:"name"`
 	Done bool   `json:"done"`
 	At   string `json:"at,omitempty"`
+	// For a habit that is a number of times a week: how many, and how many so far this week.
+	TimesAWeek int  `json:"times_a_week,omitempty"`
+	ThisWeek   *int `json:"this_week,omitempty"`
+	ByPomodoro bool `json:"by_pomodoro,omitempty"`
 }
 
 type dayOut struct {
@@ -132,8 +136,12 @@ func routine(s sync.Settings) []sync.RoutineItem {
 	return *s.Routine
 }
 
-// isDue reports whether it is scheduled on day (YYYY-MM-DD).
+// isDue reports whether it is scheduled on day (YYYY-MM-DD). A habit that is a
+// number of times a week is never due on one day.
 func isDue(it sync.RoutineItem, day string) bool {
+	if it.Times > 0 {
+		return false
+	}
 	if len(it.Days) == 0 {
 		return true
 	}
@@ -157,7 +165,7 @@ func left(items []sync.RoutineItem, m *sync.Morning) []string {
 		if !isDue(it, m.Day) {
 			continue
 		}
-		if !m.Routine[it.ID].Done {
+		if !it.DoneOn(m) {
 			out = append(out, it.Name)
 		}
 	}
@@ -204,22 +212,32 @@ func getToday(ctx context.Context, h *Handler, userID int64, args json.RawMessag
 	if err != nil {
 		return nil, err
 	}
-	list, err := h.sync.Recent(ctx, userID, in.Today)
+	today, _ := parseDay(in.Today)
+	list, err := h.sync.Recent(ctx, userID, weekStart(today).Format(dayLayout))
 	if err != nil {
 		return nil, err
 	}
 	var m *sync.Morning
-	if len(list) > 0 && list[0].Day == in.Today {
-		m = &list[0]
+	for i := range list {
+		if list[i].Day == in.Today {
+			m = &list[i]
+		}
 	}
 	items := routine(settings)
 	routineList := make([]routineOut, 0, len(items))
 	for _, it := range items {
-		r := routineOut{Name: it.Name}
-		if m != nil {
-			if t := m.Routine[it.ID]; t.Done {
-				r.Done, r.At = true, time.UnixMilli(t.At).In(loc).Format("15:04")
+		r := routineOut{Name: it.Name, TimesAWeek: it.Times, ByPomodoro: it.Pomodoro}
+		if at := it.DoneAt(m); at != 0 {
+			r.Done, r.At = true, time.UnixMilli(at).In(loc).Format("15:04")
+		}
+		if it.Times > 0 {
+			n := 0
+			for i := range list {
+				if list[i].Day <= in.Today && it.DoneOn(&list[i]) {
+					n++
+				}
 			}
+			r.ThisWeek = &n
 		}
 		routineList = append(routineList, r)
 	}
@@ -261,8 +279,8 @@ func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMess
 		return nil, err
 	}
 	items := routine(settings)
-	from := today.AddDate(0, 0, 1-in.Days).Format("2006-01-02")
-	list, err := h.sync.Recent(ctx, userID, from)
+	first := weekStart(today.AddDate(0, 0, 1-in.Days))
+	list, err := h.sync.Recent(ctx, userID, first.Format(dayLayout))
 	if err != nil {
 		return nil, err
 	}
@@ -271,8 +289,7 @@ func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMess
 		byDay[list[i].Day] = &list[i]
 	}
 	days := make([]dayOut, 0, in.Days)
-	missed := map[string]int{}
-	past := 0
+	missed, due := map[string]int{}, map[string]int{}
 	for i := 0; i < in.Days; i++ {
 		d := today.AddDate(0, 0, -i)
 		day := d.Format("2006-01-02")
@@ -281,13 +298,60 @@ func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMess
 		days = append(days, out)
 		// Today isn't over, so only past mornings count as missed.
 		if i > 0 && out.Recorded {
-			past++
+			for _, it := range items {
+				if isDue(it, day) {
+					due[it.Name]++
+				}
+			}
 			for _, name := range out.RoutineLeft {
 				missed[name]++
 			}
 		}
 	}
-	return map[string]any{"days": days, "most_missed": mostMissed(items, missed, past)}, nil
+	res := map[string]any{"days": days, "most_missed": mostMissed(items, missed, due)}
+	if weeks := weekly(items, byDay, first, today); len(weeks) > 0 {
+		res["weekly_habits"] = weeks
+	}
+	return res, nil
+}
+
+const dayLayout = "2006-01-02"
+
+// weekStart is the Sunday that starts d's week, as in the apps.
+func weekStart(d time.Time) time.Time { return d.AddDate(0, 0, -int(d.Weekday())) }
+
+type weekOut struct {
+	Of   string `json:"week_of"`
+	Done int    `json:"done"`
+}
+
+type weeklyOut struct {
+	Name       string    `json:"name"`
+	TimesAWeek int       `json:"times_a_week"`
+	Weeks      []weekOut `json:"weeks"`
+}
+
+// weekly is how often each habit that is a number of times a week was done, by
+// week from the one starting on first to today's, newest first.
+func weekly(items []sync.RoutineItem, byDay map[string]*sync.Morning, first, today time.Time) []weeklyOut {
+	var out []weeklyOut
+	for _, it := range items {
+		if it.Times == 0 {
+			continue
+		}
+		w := weeklyOut{Name: it.Name, TimesAWeek: it.Times}
+		for start := weekStart(today); !start.Before(first); start = start.AddDate(0, 0, -7) {
+			n := 0
+			for d := start; d.Before(start.AddDate(0, 0, 7)) && !d.After(today); d = d.AddDate(0, 0, 1) {
+				if it.DoneOn(byDay[d.Format(dayLayout)]) {
+					n++
+				}
+			}
+			w.Weeks = append(w.Weeks, weekOut{start.Format(dayLayout), n})
+		}
+		out = append(out, w)
+	}
+	return out
 }
 
 type missedOut struct {
@@ -296,12 +360,12 @@ type missedOut struct {
 	Of     int    `json:"of"`
 }
 
-// mostMissed is up to three items missed most on the past recorded mornings.
-func mostMissed(items []sync.RoutineItem, missed map[string]int, of int) []missedOut {
+// mostMissed is up to three habits missed most, of the past recorded days each was due on.
+func mostMissed(items []sync.RoutineItem, missed, due map[string]int) []missedOut {
 	out := []missedOut{}
 	for _, it := range items {
 		if n := missed[it.Name]; n > 0 {
-			out = append(out, missedOut{it.Name, n, of})
+			out = append(out, missedOut{it.Name, n, due[it.Name]})
 		}
 	}
 	sort.SliceStable(out, func(i, j int) bool { return out[i].Missed > out[j].Missed })
@@ -344,7 +408,7 @@ func setRoutineDone(ctx context.Context, h *Handler, userID int64, args json.Raw
 		id, ok := byName[strings.ToLower(strings.TrimSpace(name))]
 		if !ok {
 			if len(names) == 0 {
-				return nil, fail("the user has no routine items yet; they add them in the phone app's settings")
+				return nil, fail("the user has no routine items yet; they add them in the app")
 			}
 			return nil, fail("no routine item %q; the items are: %s", name, strings.Join(names, ", "))
 		}

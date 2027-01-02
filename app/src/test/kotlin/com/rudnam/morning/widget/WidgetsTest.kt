@@ -11,7 +11,17 @@ import androidx.test.core.app.ApplicationProvider
 import com.github.takahirom.roborazzi.captureRoboImage
 import com.rudnam.morning.R
 import com.rudnam.morning.model.Morning
-import com.rudnam.morning.model.RoutineItem
+import com.rudnam.morning.model.Habit
+import com.rudnam.morning.model.HabitDays
+import com.rudnam.morning.focus.FocusState
+import com.rudnam.morning.focus.Phase
+import org.junit.Assert.assertEquals
+import android.widget.Chronometer
+import android.widget.CompoundButton
+import android.widget.LinearLayout
+import android.widget.RemoteViews
+import android.widget.TextView
+import android.widget.ViewFlipper
 import org.junit.Test
 import org.junit.runner.RunWith
 import org.robolectric.RobolectricTestRunner
@@ -38,12 +48,19 @@ class WidgetsTest {
         activity.setContentView(root)
         shadowOf(Looper.getMainLooper()).idle()
     }
-    private val items = listOf(
-        RoutineItem("toilet", "Toilet"), RoutineItem("weigh", "Weigh in"), RoutineItem("stretch", "Stretch"),
-        RoutineItem("tidy", "Tidy up a bit"), RoutineItem("shower", "Shower"),
+    private val day = LocalDate.of(2026, 12, 17) // a Thursday
+    private val habits = listOf(
+        Habit("anki", "Anki"), Habit("fe", "FE exam", pomodoro = true), Habit("gym", "Gym", times = 3),
+        Habit("read", "Read before bed"), Habit("run", "Strength", days = listOf(2, 4)),
     )
-    private val day = LocalDate.of(2026, 12, 17)
-    private fun ticked(n: Int) = items.take(n).fold(Morning(day.toString())) { m, it -> m.tick(it.id, true, 1) }
+
+    /** A week with the first [n] habits done today. */
+    private fun look(n: Int, focus: FocusState = FocusState(), habits: List<Habit> = this.habits): Widgets.Look {
+        val past = (1L..4L).map { Morning(day.minusDays(it).toString()).tick("anki", true, 1).tick(if (it % 2 == 0L) "gym" else "fe", true, 1) }
+        return Widgets.Look(HabitDays(day, past + habits.take(n).fold(Morning(day.toString())) { m, h -> m.tick(h.id, true, 1) }), habits, focus, habits.isEmpty())
+    }
+
+    private val running = System.currentTimeMillis().let { FocusState(Phase.Focus, it, it + 25 * 60_000, number = 1, length = 25 * 60_000, label = "FE exam") }
 
     private fun show(name: String, v: android.widget.RemoteViews, w: Int, h: Int): View {
         val host = FrameLayout(context)
@@ -54,31 +71,71 @@ class WidgetsTest {
         return host
     }
 
-    @Test fun next() {
-        show("next", Widgets.nextViews(context, items, ticked(2), folded = false, ticking = false, drawn = Drawn(context, 1)), 320, 64)
-    }
+    private fun next(name: String, look: Widgets.Look, id: Int, w: Int = 320) =
+        show(name, Widgets.nextViews(context, look, ticking = false, drawn = Drawn(context, id)), w, 72)
+
+    @Test fun nextToTick() { next("next", look(0), 1) }
+
+    @Test fun nextToStart() { next("next-start", look(1), 2) }
+
+    @Test fun nextNarrow() { next("next-narrow", look(1), 3, w = 150) }
 
     @Test fun nextDone() {
-        show("next-done", Widgets.nextViews(context, items, ticked(5), folded = true, ticking = false, drawn = Drawn(context, 2)), 320, 64)
+        val v = next("next-done", look(5), 4)
+        assertEquals(1, v.findViewById<ViewFlipper>(R.id.fold).displayedChild)
     }
 
-    @Test fun listFolded() {
-        show("list-folded", Widgets.listViews(context, 3, day, items, ticked(5), folded = true, drawn = Drawn(context, 3)), 320, 240)
+    /** One that is a number of times a week is no longer next once it has had them. */
+    @Test fun nextSkipsAHabitDoneOftenEnough() {
+        val twice = listOf(Habit("gym", "Gym", times = 2), Habit("read", "Read"))
+        val v = next("next-skips", look(0, habits = twice), 5)
+        assertEquals("Read", v.findViewById<TextView>(R.id.next_name).text.toString())
+        assertEquals("Habits · 1/2", v.findViewById<TextView>(R.id.next_meta).text.toString())
     }
 
-    @Test fun list() {
-        show("list", Widgets.listViews(context, 4, day, items, ticked(2), folded = false, drawn = Drawn(context, 4)), 320, 240)
+    @Test fun nextWhileRunning() {
+        val v = next("next-running", look(1, running), 6)
+        assertEquals("FE exam", v.findViewById<TextView>(R.id.next_name).text.toString())
+        assertEquals(View.VISIBLE, v.findViewById<Chronometer>(R.id.next_time).visibility)
+        assertEquals(View.GONE, v.findViewById<View>(R.id.tick_flip).visibility)
     }
 
-    /** The list's rows (Robolectric doesn't fill a widget's list, so they're drawn on their own). */
+    @Test fun nextWithoutHabits() { next("next-empty", look(0, habits = emptyList()), 7) }
+
+    @Test fun list() { show("list-header", Widgets.listViews(context, 8, look(2), wide = true), 320, 240) }
+
+    @Test fun listWithoutHabits() { show("list-empty", Widgets.listViews(context, 9, look(0, habits = emptyList()), wide = true), 320, 160) }
+
+    @Test fun previews() {
+        for ((name, layout, h) in listOf(Triple("preview-list", R.layout.widget_routine_preview, 200), Triple("preview-next", R.layout.widget_next_preview, 72))) {
+            show(name, RemoteViews(context.packageName, layout), 320, h)
+        }
+    }
+
     @Test fun rows() {
-        val host = FrameLayout(context).apply { setBackgroundResource(R.drawable.widget_card); setPadding(48, 24, 48, 24) }
-        val column = android.widget.LinearLayout(context).apply { orientation = android.widget.LinearLayout.VERTICAL }
-        val m = ticked(2)
-        for (item in items) column.addView(Widgets.row(context, item, m.done(item)).apply(context, column))
-        host.addView(column)
-        attach(host, 320, 260)
-        host.captureRoboImage("build/outputs/roborazzi/widget-rows.png")
+        val v = rows("rows", look(1), 320, wide = true)
+        assertEquals(true, v.getChildAt(0).findViewById<CompoundButton>(R.id.item).isChecked)
+        assertEquals(false, v.getChildAt(2).findViewById<CompoundButton>(R.id.item).isChecked)
+        for (i in habits.indices) assertEquals(48, (v.getChildAt(i).height / context.resources.displayMetrics.density).toInt())
+    }
+
+    @Test fun rowsWhileRunning() { rows("rows-running", look(1, running), 320, wide = true) }
+
+    @Test fun rowsNarrow() {
+        val v = rows("rows-narrow", look(1), 180, wide = false)
+        assertEquals(View.GONE, v.getChildAt(0).findViewById<View>(R.id.week).visibility)
+    }
+
+    /** The list's rows under its header (Robolectric doesn't fill a widget's list, so they're drawn on their own). */
+    private fun rows(name: String, look: Widgets.Look, w: Int, wide: Boolean): LinearLayout {
+        val host = FrameLayout(context)
+        host.addView(Widgets.listViews(context, 10, look, wide).apply(context, host))
+        val column = LinearLayout(context).apply { orientation = LinearLayout.VERTICAL }
+        for (h in habits) column.addView(Widgets.row(context, look, h, wide).apply(context, column))
+        host.addView(column, FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT).apply { topMargin = (48 * context.resources.displayMetrics.density).toInt() })
+        attach(host, w, 48 * habits.size + 54)
+        host.captureRoboImage("build/outputs/roborazzi/widget-$name.png")
+        return column
     }
 
     /** The list's tick landing, frame by frame (the launcher plays it on touch). */

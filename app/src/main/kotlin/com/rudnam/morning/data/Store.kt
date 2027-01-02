@@ -4,12 +4,12 @@ import android.content.Context
 import androidx.datastore.preferences.core.Preferences
 import androidx.datastore.preferences.core.edit
 import androidx.datastore.preferences.core.longPreferencesKey
-import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
+import androidx.datastore.preferences.core.stringSetPreferencesKey
 import androidx.datastore.preferences.preferencesDataStore
 import com.rudnam.morning.model.Days
+import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.Morning
-import com.rudnam.morning.model.RoutineItem
 import com.rudnam.morning.model.Settings
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.first
@@ -50,6 +50,7 @@ class Store(private val context: Context) {
             next = change(before)
             val synced = next.label != before.label || next.focusMinutes != before.focusMinutes ||
                 next.breakMinutes != before.breakMinutes || next.routine != before.routine
+            if (next.routine != before.routine) next = next.copy(v = HABITS)
             if (synced && next.updatedAt == before.updatedAt) next = next.copy(updatedAt = System.currentTimeMillis())
             p[settingsKey] = json.encodeToString(next)
         }
@@ -81,7 +82,8 @@ class Store(private val context: Context) {
         return Pending(
             morningsOf(p).filter { it.day in dirty },
             s.takeIf { it.updatedAt > (p[settingsSentKey] ?: 0) },
-            p[revKey] ?: 0,
+            // A phone updated from before habits dropped what it didn't know of them: it asks for everything again, once.
+            if (s.v < HABITS) 0 else p[revKey] ?: 0,
         )
     }
 
@@ -89,7 +91,7 @@ class Store(private val context: Context) {
     suspend fun sent(sent: Morning, merged: Morning) = context.store.edit { p ->
         val list = morningsOf(p)
         val mine = list.firstOrNull { it.day == sent.day } ?: return@edit
-        val next = if (mine == sent) merged else mine.since(sent, merged)
+        val next = if (mine == sent) merged else mine.since(merged)
         p[morningsKey] = json.encodeToString((list - mine + next).sortedBy { it.day })
         if (mine == sent) p[dirtyKey] = p[dirtyKey].orEmpty() - sent.day
     }
@@ -100,7 +102,7 @@ class Store(private val context: Context) {
      * Takes in what the server has, except days changed here that are still to send. The
      * settings' routine is null when the server has none yet: the phone's then stays.
      */
-    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?, routine: List<RoutineItem>?) = context.store.edit { p ->
+    suspend fun received(rev: Long, mornings: List<Morning>, settings: Settings?, routine: List<Habit>?) = context.store.edit { p ->
         val dirty = p[dirtyKey].orEmpty()
         val theirs = mornings.filter { it.day !in dirty }.associateBy { it.day }
         if (theirs.isNotEmpty()) {
@@ -108,11 +110,11 @@ class Store(private val context: Context) {
             p[morningsKey] = json.encodeToString(list.sortedBy { it.day })
         }
         val mine = settingsOf(p)
-        if (settings != null && settings.updatedAt > mine.updatedAt) {
+        if (settings != null && (settings.updatedAt > mine.updatedAt || (mine.v < HABITS && settings.updatedAt == mine.updatedAt))) {
             p[settingsKey] = json.encodeToString(
                 mine.copy(
                     label = settings.label, focusMinutes = settings.focusMinutes, breakMinutes = settings.breakMinutes,
-                    routine = routine ?: mine.routine, updatedAt = settings.updatedAt,
+                    routine = routine ?: mine.routine, v = HABITS, updatedAt = settings.updatedAt,
                 ),
             )
             p[settingsSentKey] = settings.updatedAt
@@ -127,15 +129,16 @@ class Store(private val context: Context) {
         p[settingsSentKey] = 0
     }
 
-    /** Ticks or unticks routine item [id] on [day], now. */
+    /** Ticks or unticks habit [id] on [day], now. */
     suspend fun tick(day: String, id: String, done: Boolean) =
         updateMorning(day) { it.tick(id, done, System.currentTimeMillis()) }
-
-    /** Changes the journal entry of [day], now. */
-    suspend fun write(day: String, text: String, mood: Int) =
-        updateMorning(day) { it.write(text, mood, System.currentTimeMillis()) }
 
     /** Changes the morning that [millis] falls in. */
     suspend fun updateMorningAt(millis: Long, change: (Morning) -> Morning) =
         updateMorning(Days.of(millis).toString(), change)
+
+    private companion object {
+        /** [Settings.v] of settings whose habits have their times, their pomodoros and their former names. */
+        const val HABITS = 2
+    }
 }

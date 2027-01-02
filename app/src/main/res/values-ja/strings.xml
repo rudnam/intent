@@ -1,7 +1,18 @@
 <?xml version="1.0" encoding="utf-8"?>
 <resources>
-    <string name="widget_routine">ルーティン</string>
-    <string name="widget_routine_description">朝のルーティン。アプリを開かずにチェックできます。</string>
-    <string name="widget_next">次のルーティン</string>
-    <string name="widget_next_description">ルーティンの次の項目。タップでチェックします。</string>
+    <string name="widget_habits">習慣</string>
+    <string name="widget_habits_description">今日の習慣と今週の様子。アプリを開かずにチェックしたり、ポモドーロを始めたりできます。</string>
+    <string name="widget_next">次の習慣</string>
+    <string name="widget_next_description">次の習慣をタップで完了。ポモドーロ中は残り時間を表示します。</string>
+    <string name="widget_sample_read">読書</string>
+    <string name="widget_sample_study">勉強</string>
+    <string name="widget_sample_run">ランニング</string>
+    <string name="widget_sample_count">習慣 · 1/3</string>
+    <string name="widget_day_0">日</string>
+    <string name="widget_day_1">月</string>
+    <string name="widget_day_2">火</string>
+    <string name="widget_day_3">水</string>
+    <string name="widget_day_4">木</string>
+    <string name="widget_day_5">金</string>
+    <string name="widget_day_6">土</string>
 </resources>

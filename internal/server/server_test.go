@@ -253,6 +253,21 @@ func TestMCPConnectAndTools(t *testing.T) {
 		t.Errorf("after stop_pomodoro: %+v", s)
 	}
 
+	// Habits: one done by a full pomodoro on it, one a number of times a week.
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"Exam","focusMinutes":25,"breakMinutes":5,"v":2,"routine":[{"id":"e","name":"Exam","pomodoro":true,"was":["FE"]},{"id":"g","name":"Gym","times":3}],"updatedAt":3900000000000}`, nil)
+	call(t, c, srv, "PUT", "/api/mornings/2027-01-05", `{"pomodoros":[{"start":1767571200000,"end":1767572700000,"done":true,"label":"fe"}],"routine":{"g":{"done":true,"at":1767571200000}}}`, nil)
+	call(t, c, srv, "PUT", "/api/mornings/2027-01-06", `{"pomodoros":[{"start":1767657600000,"end":1767658000000,"label":"Exam"}],"routine":{"g":{"done":true,"at":1767657600000}}}`, nil)
+	if got := tool("get_today", `{"today":"2027-01-05"}`); !strings.Contains(got, `{\"name\":\"Exam\",\"done\":true`) || !strings.Contains(got, `\"times_a_week\":3,\"this_week\":1`) {
+		t.Errorf("habits done on a day: %s", got)
+	}
+	if got := tool("get_today", `{"today":"2027-01-06"}`); !strings.Contains(got, `{\"name\":\"Exam\",\"done\":false`) || !strings.Contains(got, `\"this_week\":2`) {
+		t.Errorf("a pomodoro stopped early did the habit: %s", got)
+	}
+	if got := tool("get_history", `{"today":"2027-01-07","days":7}`); !strings.Contains(got, `{\"name\":\"Exam\",\"missed\":1,\"of\":2}`) ||
+		!strings.Contains(got, `{\"week_of\":\"2027-01-03\",\"done\":2}`) || strings.Contains(got, `\"routine_left\":[\"Exam\",\"Gym\"]`) {
+		t.Errorf("habits in the history: %s", got)
+	}
+
 	// The journal: kept by a device that doesn't know it, and never shown to Claude,
 	// even when a phone not yet updated still sends the switch that allowed it.
 	entry := `{"pomodoros":[],"journal":{"text":"Forms finally work.","tomorrow":"Exercise 2.6","at":5,"base":0,"by":"phone"}}`
@@ -294,7 +309,28 @@ func TestSettingsKeepRoutine(t *testing.T) {
 	if len(s.Routine) != 0 {
 		t.Fatalf("routine after clearing = %+v", s.Routine)
 	}
-	if code := call(t, c, srv, "PUT", "/api/settings", `{"label":"b","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"x","name":"A"},{"id":"x","name":"B"}],"updatedAt":4}`, nil); code != 400 {
+	// A phone from before habits renames one and changes the label: how the habits are done stays.
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"b","focusMinutes":25,"breakMinutes":5,"v":2,"routine":[{"id":"r1","name":"FE exam","pomodoro":true},{"id":"r2","name":"Gym","times":3,"days":[1]}],"updatedAt":4}`, nil)
+	var h struct {
+		Routine []struct {
+			Name     string
+			Times    int
+			Days     []int
+			Pomodoro bool
+			Was      []string
+		}
+	}
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"c","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"r1","name":"Exam"},{"id":"r2","name":"Gym"}],"updatedAt":5}`, &h)
+	if len(h.Routine) != 2 || !h.Routine[0].Pomodoro || len(h.Routine[0].Was) != 1 || h.Routine[0].Was[0] != "FE exam" || h.Routine[1].Times != 3 || h.Routine[1].Days != nil {
+		t.Errorf("habits after an old client's settings = %+v", h.Routine)
+	}
+	// One that knows them can change them.
+	h.Routine = nil
+	call(t, c, srv, "PUT", "/api/settings", `{"label":"c","focusMinutes":25,"breakMinutes":5,"v":2,"routine":[{"id":"r2","name":"Gym"}],"updatedAt":6}`, &h)
+	if len(h.Routine) != 1 || h.Routine[0].Times != 0 {
+		t.Errorf("habits after a new client's settings = %+v", h.Routine)
+	}
+	if code := call(t, c, srv, "PUT", "/api/settings", `{"label":"b","focusMinutes":25,"breakMinutes":5,"routine":[{"id":"x","name":"A"},{"id":"x","name":"B"}],"updatedAt":7}`, nil); code != 400 {
 		t.Errorf("duplicate ids: status %d", code)
 	}
 }

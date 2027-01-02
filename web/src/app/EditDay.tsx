@@ -1,27 +1,23 @@
 import { useEffect, useRef, useState } from 'react';
-import { counts, type Morning, type RoutineItem, type Tick } from './api.ts';
+import { counts, type Morning, type Habit, type Tick } from './api.ts';
 import { clock, label } from './days.ts';
-import { written } from './journal.ts';
-import { Face } from './Mood.tsx';
-import { RoutineTick } from './Routine.tsx';
+import { HabitTick } from './Habits.tsx';
+import { finishedOn } from './habits.ts';
 import { w } from './words.ts';
 
 type Props = {
   day: string;
   m?: Morning;
-  items: RoutineItem[];
+  items: Habit[];
   onSave: (ticks: Record<string, Tick>, deleted: number[]) => void;
-  /** Opens the day's journal page. */
-  onJournal: () => void;
   onClose: () => void;
 };
 
-/** A day's details, as on the phone: its journal entry, pomodoros to delete, and the routine to fix. Nothing changes until Save. */
-export function EditDay({ day, m, items, onSave, onJournal, onClose }: Props) {
+/** A day's details, as on the phone: pomodoros to delete and the habits to fix. Nothing changes until Save. */
+export function EditDay({ day, m, items, onSave, onClose }: Props) {
   const [gone, setGone] = useState<number[]>([]);
   const [ticks, setTicks] = useState<Record<string, Tick>>({});
   const pomodoros = (m?.pomodoros ?? []).filter(counts);
-  const j = m?.journal;
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
   return (
@@ -35,35 +31,6 @@ export function EditDay({ day, m, items, onSave, onJournal, onClose }: Props) {
       <div className="sheet">
         <h2 id="edit-title">{label(day)}</h2>
         <div className="body">
-          <div className="sh">
-            <h3>{w.journal}</h3>
-            <button
-              className="quiet"
-              onClick={() => {
-                // Ticks made so far are kept; pomodoros are only ever deleted by Save.
-                onSave(ticks, []);
-                onJournal();
-              }}
-            >
-              {written(j) ? w.edit : w.write}
-            </button>
-          </div>
-          {written(j) && (
-            <>
-              {j?.text.trim() && <p className="entry">{j.text.trim()}</p>}
-              {j?.tomorrow?.trim() && (
-                <p className="entry dim">
-                  {w.firstTomorrow}: {j.tomorrow.trim()}
-                </p>
-              )}
-              {!!j?.mood && (
-                <p className="felt">
-                  <Face mood={j.mood} on size={24} />
-                  {w.moods[j.mood - 1]}
-                </p>
-              )}
-            </>
-          )}
           {pomodoros.length > 0 && <h3>{w.pomodoros}</h3>}
           <ul>
             {pomodoros.map((p) => {
@@ -84,12 +51,14 @@ export function EditDay({ day, m, items, onSave, onJournal, onClose }: Props) {
               );
             })}
           </ul>
-          {items.length > 0 && <h3>{w.routine}</h3>}
-          <div className="routine">
+          {items.length > 0 && <h3>{w.habits}</h3>}
+          <div className="habits">
             {items.map((i) => (
-              <RoutineTick
+              <HabitTick
                 key={i.id}
                 name={i.name}
+                // A finished pomodoro did it: deleting that is how to take it back.
+                fixed={finishedOn(i, m && { ...m, pomodoros: m.pomodoros.filter((p) => !gone.includes(p.start)) })}
                 on={!!(ticks[i.id] ?? m?.routine?.[i.id])?.done}
                 onTick={(done) => setTicks({ ...ticks, [i.id]: { done, at: Date.now() } })}
               />

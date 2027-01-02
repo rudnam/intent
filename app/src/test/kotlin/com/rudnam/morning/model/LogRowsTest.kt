@@ -78,39 +78,8 @@ class LogRowsTest {
     }
 
     @Test fun noMorningsNoRows() = assertEquals(0, LogRows.build(emptyList(), LocalDate.of(2026, 12, 15), zone).size)
-}
 
-class RoutineTest {
-    private val items = listOf(RoutineItem("a", "Stretch"), RoutineItem("b", "Shower"))
-
-    @Test fun allDoneOnlyWhenEveryItemIsTicked() {
-        val m = Morning("2026-12-15").tick("a", true, 1)
-        assertEquals(false, m.allDone(items))
-        assertEquals(true, m.tick("b", true, 2).allDone(items))
-        assertEquals(false, m.tick("b", true, 2).tick("a", false, 3).allDone(items))
-        assertEquals(false, Morning("2026-12-15").allDone(emptyList()))
-    }
-
-    @Test fun newItemsGetDistinctIdsAndTrimmedNames() {
-        val a = RoutineItem.new("  Stretch ")
-        val b = RoutineItem.new("Stretch")
-        assertEquals("Stretch", a.name)
-        assertEquals(10, a.id.length)
-        assertEquals(false, a.id == b.id)
-    }
-
-    @Test fun isDueOnRespectsWeekdayCadence() {
-        val tuesday = LocalDate.of(2026, 12, 29) // Tue = 2
-        val monday = LocalDate.of(2026, 12, 28) // Mon = 1
-        val item = RoutineItem("s", "Strength", part = "day", days = listOf(2, 4, 6))
-        assertEquals(true, item.isDueOn(tuesday))
-        assertEquals(false, item.isDueOn(monday))
-        assertEquals("day", item.partOrMorning)
-        assertEquals(true, RoutineItem("m", "Stretch").isDueOn(monday))
-    }
-
-    @Test fun logRowsIncludeDistinctLabelsAndMood() {
-        val zone = ZoneId.of("Asia/Tokyo")
+    @Test fun rowsIncludeDistinctLabels() {
         val s1 = ZonedDateTime.of(2026, 12, 29, 7, 0, 0, 0, zone).toInstant().toEpochMilli()
         val s2 = ZonedDateTime.of(2026, 12, 29, 14, 0, 0, 0, zone).toInstant().toEpochMilli()
         val m = Morning(
@@ -120,10 +89,8 @@ class RoutineTest {
                 Pomodoro(s1, s1 + 25 * 60_000, done = true, label = "Intent app"),
                 Pomodoro(s2, s2 + 25 * 60_000, done = true, label = "Japanese study"),
             ),
-            journal = Journal(text = "Good day", mood = 4, at = s2),
         )
         val rows = LogRows.build(listOf(m), LocalDate.of(2026, 12, 29), zone)
         assertEquals("Intent app · Japanese study", rows[0].label)
-        assertEquals(4, rows[0].mood)
     }
 }

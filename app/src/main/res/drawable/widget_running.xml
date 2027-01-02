@@ -1,0 +1,6 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A habit whose pomodoro is running. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="22dp" android:height="22dp" android:viewportWidth="22" android:viewportHeight="22">
+    <path android:pathData="M11,0a11,11 0,1 0,0.01 0z" android:fillColor="@color/widget_accent" />
+    <path android:pathData="M8.8,7.2v7.6l6,-3.8z" android:fillColor="@color/widget_ground" />
+</vector>
