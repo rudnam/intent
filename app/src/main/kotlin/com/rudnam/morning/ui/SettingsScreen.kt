@@ -1,6 +1,5 @@
 package com.rudnam.morning.ui
 
-import com.rudnam.morning.model.words
 import androidx.compose.animation.animateColorAsState
 import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
@@ -38,14 +37,15 @@ import androidx.compose.ui.text.input.ImeAction
 import androidx.compose.ui.text.input.KeyboardCapitalization
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import com.rudnam.morning.model.RoutineItem
+import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.Settings
+import com.rudnam.morning.model.words
 
 class SettingsActions(
     val label: (String) -> Unit = {},
     val focusMinutes: (Int) -> Unit = {},
     val breakMinutes: (Int) -> Unit = {},
-    val routine: (List<RoutineItem>) -> Unit = {},
+    val habits: (List<Habit>) -> Unit = {},
     val signIn: () -> Unit = {},
     val signOut: () -> Unit = {},
 )
@@ -53,9 +53,12 @@ class SettingsActions(
 private sealed interface Editing {
     data object Label : Editing
     data object Pomodoro : Editing
-    /** A routine item; null [item] for a new one. */
-    data class Item(val item: RoutineItem?) : Editing
+    /** A habit; null [item] for a new one. */
+    data class Item(val item: Habit?) : Editing
 }
+
+/** These habits with [h] changed, or added last. */
+fun List<Habit>.saving(h: Habit): List<Habit> = if (any { it.id == h.id }) map { if (it.id == h.id) h else it } else this + h
 
 /** One row per setting: what it is, and what it's set to. A tap opens the one thing to change. */
 @Composable
@@ -73,9 +76,9 @@ fun SettingsScreen(s: Settings, a: SettingsActions, email: String? = null) {
             }
         }
 
-        SectionLabel(words.routine, Modifier.padding(top = 26.dp))
+        SectionLabel(words.habits, Modifier.padding(top = 26.dp))
         Panel(contentPadding = PaddingValues(horizontal = 20.dp, vertical = 4.dp)) {
-            RoutineList(s.routine, a.routine, onEdit = { editing = Editing.Item(it) }, onAdd = { editing = Editing.Item(null) })
+            HabitList(s.routine, a.habits, onEdit = { editing = Editing.Item(it) }, onAdd = { editing = Editing.Item(null) })
         }
 
         SectionLabel(words.sync, Modifier.padding(top = 26.dp))
@@ -99,17 +102,11 @@ fun SettingsScreen(s: Settings, a: SettingsActions, email: String? = null) {
         Editing.Label -> EditLabel(s.label, onSave = { a.label(it); editing = null }, onDismiss = { editing = null })
         Editing.Pomodoro -> EditPomodoro(s, a) { editing = null }
         is Editing.Item -> {
-            val item = e.item
-            EditRoutineItem(
-                item,
-                onSave = { name, part, days ->
-                    a.routine(
-                        if (item == null) s.routine + RoutineItem.new(name).copy(part = part, days = days)
-                        else s.routine.map { if (it.id == item.id) it.copy(name = name, part = part, days = days) else it },
-                    )
-                    editing = null
-                },
-                onRemove = { a.routine(s.routine.filterNot { it.id == item?.id }); editing = null },
+            val habit = e.item
+            HabitSheet(
+                habit,
+                onSave = { h -> a.habits(s.routine.saving(h)); editing = null },
+                onRemove = { a.habits(s.routine.filterNot { it.id == habit?.id }); editing = null },
                 onDismiss = { editing = null },
             )
         }

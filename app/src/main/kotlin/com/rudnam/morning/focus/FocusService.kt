@@ -39,6 +39,8 @@ data class FocusState(
     val length: Long = 0,
     /** When the session's first pomodoro started: the same until Stop. */
     val run: Long = 0,
+    /** What the current pomodoro is on. */
+    val label: String = "",
 ) {
     /** Never more than the length: a screen clock a moment behind would otherwise show 25:01. */
     fun remaining(now: Long): Long = (if (paused) left else endsAt - now).coerceIn(0, length)
@@ -60,7 +62,7 @@ class FocusService : Service() {
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
         when (intent?.action) {
-            START -> begin()
+            START -> begin(intent.getStringExtra(LABEL))
             PAUSE -> pause()
             RESUME -> resume()
             STOP -> finish(intent.getLongExtra(ENDED, 0))
@@ -69,20 +71,22 @@ class FocusService : Service() {
         return START_NOT_STICKY
     }
 
-    private fun begin() {
+    /** Starts a session, on [label] when given, which the next ones are on too. */
+    private fun begin(label: String?) {
         if (state.value.phase != Phase.Idle) return
-        startFocus(1)
+        if (label != null) app.scope.launch { app.store.updateSettings { it.copy(label = label) } }
+        startFocus(1, label ?: app.settings.value.label)
         chime(IntentApp.START_CHANNEL, words.pomodoro(1), words.until(Days.time(state.value.endsAt)))
     }
 
-    private fun startFocus(number: Int) {
+    private fun startFocus(number: Int, label: String = app.settings.value.label) {
         val now = System.currentTimeMillis()
         val s = app.settings.value
         val length = s.focusMinutes * MINUTE
-        state.value = FocusState(Phase.Focus, startedAt = now, endsAt = now + length, number = number, length = length, run = if (number == 1) now else state.value.run)
+        state.value = FocusState(Phase.Focus, startedAt = now, endsAt = now + length, number = number, length = length, run = if (number == 1) now else state.value.run, label = label.trim())
         show()
         app.scope.launch {
-            val lbl = s.label.trim().takeIf { it.isNotBlank() }
+            val lbl = label.trim().ifBlank { null }
             app.store.updateMorningAt(now) { m ->
                 m.copy(label = m.label ?: lbl, pomodoros = m.pomodoros + Pomodoro(now, label = lbl))
             }
@@ -173,12 +177,12 @@ class FocusService : Service() {
 
     private fun show() {
         val s = state.value
-        app.sync.focus(s, app.settings.value.label)
+        app.sync.focus(s, s.label)
         val open = PendingIntent.getActivity(
             this, 20, Intent(this, MainActivity::class.java).addFlags(Intent.FLAG_ACTIVITY_SINGLE_TOP),
             PendingIntent.FLAG_IMMUTABLE,
         )
-        val label = app.settings.value.label.ifBlank { null }
+        val label = s.label.ifBlank { null }
         val title = if (s.phase == Phase.Break) words.focusBreak else listOfNotNull(words.focus, label).joinToString(" · ")
         val text = when {
             s.paused -> words.pausedLeft(clock(s.left))
@@ -238,11 +242,14 @@ class FocusService : Service() {
         private const val RESUME = "com.rudnam.morning.FOCUS_RESUME"
         private const val STOP = "com.rudnam.morning.FOCUS_STOP"
         private const val ENDED = "ended"
+        private const val LABEL = "label"
 
         private val state = MutableStateFlow(FocusState())
         val current: StateFlow<FocusState> = state.asStateFlow()
 
-        fun start(c: Context) = ContextCompat.startForegroundService(c, Intent(c, FocusService::class.java).setAction(START))
+        /** Starts a pomodoro, on [label] or else on what the settings say; nothing when one is running. */
+        fun start(c: Context, label: String? = null) =
+            ContextCompat.startForegroundService(c, Intent(c, FocusService::class.java).setAction(START).putExtra(LABEL, label))
         fun pause(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(PAUSE))
         fun resume(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(RESUME))
         fun stop(c: Context) = c.startService(Intent(c, FocusService::class.java).setAction(STOP))

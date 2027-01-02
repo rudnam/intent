@@ -11,6 +11,7 @@ import android.content.Intent
 import android.media.AudioAttributes
 import android.net.Uri
 import com.rudnam.morning.data.Store
+import com.rudnam.morning.focus.FocusService
 import com.rudnam.morning.model.Settings
 import com.rudnam.morning.sync.Sync
 import com.rudnam.morning.update.Updates
@@ -45,10 +46,10 @@ class IntentApp : Application() {
         settings
         sync.start()
         cancelOldAlarm()
-        // The widgets show the routine and today's ticks: redraw them whenever either changes,
+        // The widgets show the habits, the week and the timer: redraw them whenever any changes,
         // from the app, a widget, or a sync that brought in the web's.
         scope.launch {
-            combine(store.settings.map { it.routine }, store.mornings) { routine, mornings -> routine to mornings }
+            combine(store.settings.map { it.routine }, store.mornings, FocusService.current) { habits, mornings, focus -> Triple(habits, mornings, focus) }
                 .distinctUntilChanged().drop(1).collect { Widgets.update(this@IntentApp) }
         }
         Widgets.scheduleDayStart(this)

@@ -1,12 +1,14 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- The small widget (widget/Widgets.kt): the next item and, at the right edge, its tick. A tap
-     fills the tick (it pops in), then the next item rolls up as the ticked one goes. Folded to
-     Routine · Done when all are ticked. -->
+<!-- The small widget (widget/Widgets.kt): the next habit and, at the right edge, its tick or
+     start button. A tap fills the tick (it pops in), then the next habit rolls up as the ticked
+     one goes. While the timer runs, what it's on and the time left. Folded to Habits · Done when
+     nothing is left today. -->
 <FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
-    android:id="@+id/widget_root"
+    android:id="@android:id/background"
     android:layout_width="match_parent"
     android:layout_height="match_parent"
-    android:background="@drawable/widget_card">
+    android:background="@drawable/widget_card"
+    android:clipToOutline="true">
 
     <ViewFlipper
         android:id="@+id/fold"
@@ -24,10 +26,10 @@
             android:clipChildren="false"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp">
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
 
-            <!-- The subtle routine counter above the next item's rolling name. -->
+            <!-- The count, or until when the timer runs, above the rolling name. -->
             <LinearLayout
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
@@ -42,7 +44,7 @@
                     android:fontFamily="sans-serif-medium"
                     android:maxLines="1"
                     android:textColor="@color/widget_dim"
-                    android:textSize="11sp" />
+                    android:textSize="12sp" />
 
                 <!-- The name, in two: the new one rolls up as the old one goes. -->
                 <ViewFlipper
@@ -73,7 +75,20 @@
                 </ViewFlipper>
             </LinearLayout>
 
-            <!-- The tick: empty, then filled when tapped (it pops in), before the next item comes. -->
+            <!-- The time left, which the launcher counts down by itself. -->
+            <Chronometer
+                android:id="@+id/next_time"
+                android:layout_width="wrap_content"
+                android:layout_height="wrap_content"
+                android:layout_marginStart="14dp"
+                android:fontFamily="sans-serif-medium"
+                android:fontFeatureSettings="tnum"
+                android:maxLines="1"
+                android:textColor="@color/widget_ink"
+                android:textSize="24sp"
+                android:visibility="gone" />
+
+            <!-- The tick: empty, then filled when tapped (it pops in), before the next habit comes. -->
             <ViewFlipper
                 android:id="@+id/tick_flip"
                 android:layout_width="24dp"
@@ -104,15 +119,15 @@
             android:background="?android:attr/selectableItemBackground"
             android:gravity="center_vertical"
             android:orientation="horizontal"
-            android:paddingStart="20dp"
-            android:paddingEnd="20dp">
+            android:paddingStart="18dp"
+            android:paddingEnd="18dp">
             <TextView
                 android:id="@+id/next_done_title"
                 android:layout_width="0dp"
                 android:layout_height="wrap_content"
                 android:layout_weight="1"
                 android:fontFamily="sans-serif-medium"
-                android:text="@string/widget_routine"
+                android:text="@string/widget_habits"
                 android:textColor="@color/widget_ink"
                 android:textSize="16sp" />
             <TextView

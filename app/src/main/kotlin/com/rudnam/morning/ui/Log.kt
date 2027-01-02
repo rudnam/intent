@@ -1,26 +1,26 @@
 package com.rudnam.morning.ui
 
-import com.rudnam.morning.model.words
+import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.heightIn
-import androidx.compose.ui.draw.clip
-import androidx.compose.ui.draw.rotate
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.width
+import androidx.compose.foundation.layout.height
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.offset
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.size
+import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.LazyListState
+import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.HorizontalDivider
 import androidx.compose.material3.MaterialTheme
@@ -32,27 +32,25 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
+import androidx.compose.ui.draw.clip
+import androidx.compose.ui.draw.rotate
+import androidx.compose.ui.geometry.CornerRadius
+import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.style.TextAlign
 import androidx.compose.ui.text.style.TextDecoration
 import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Days
+import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.LogRow
 import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Morning
 import com.rudnam.morning.model.Pomodoro
-import com.rudnam.morning.model.RoutineItem
-import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.Span
+import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.TimelineWindow
-import androidx.compose.foundation.Canvas
-import androidx.compose.foundation.background
-import androidx.compose.foundation.layout.height
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.shape.CircleShape
-import androidx.compose.ui.geometry.CornerRadius
-import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Size
+import com.rudnam.morning.model.words
 import java.time.LocalDate
 
 private sealed interface LogItem {
@@ -162,16 +160,10 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
                 style = MaterialTheme.typography.titleSmall, modifier = Modifier.width(56.dp),
             )
             Timeline(r.spans, window, Modifier.weight(1f))
-            if (r.mood != null) {
-                Box(Modifier.padding(start = 10.dp)) { Face(r.mood, on = true, 18.dp) }
-            }
         }
         val text = r.focus.ifEmpty { "—" }
         Row(Modifier.padding(start = 56.dp, top = 6.dp, bottom = 14.dp), verticalAlignment = Alignment.CenterVertically) {
             Text(text, style = MaterialTheme.typography.bodySmall, color = if (text == "—") Palette.Faint else Palette.Dim, modifier = Modifier.weight(1f))
-            r.mood?.let { m ->
-                Box(Modifier.padding(start = 8.dp).size(7.dp).clip(CircleShape).background(moodColor(m)))
-            }
             r.label?.let { Text(it, style = MaterialTheme.typography.labelSmall, color = Palette.Accent, modifier = Modifier.padding(start = 8.dp)) }
         }
         HorizontalDivider(color = Palette.Line)
@@ -179,58 +171,34 @@ private fun DayRow(r: LogRow, window: TimelineWindow, modifier: Modifier, onClic
 }
 
 /**
- * A morning's details, opened by tapping its row in the log: its journal entry, pomodoros to delete, and the
- * routine to tick what was done but not recorded. Saving sends only what changed here, so
- * nothing else on that morning is overwritten. [onJournal] opens the day's journal page.
+ * A morning's details, opened by tapping its row in the log: pomodoros to delete, and the
+ * habits to tick what was done but not recorded. Saving sends only what changed here, so
+ * nothing else on that day is overwritten.
  */
 @Composable
 fun EditDay(
-    day: LocalDate, morning: Morning?, items: List<RoutineItem>,
-    onSave: (ticks: Map<String, Tick>, deleted: Set<Long>) -> Unit, onJournal: (ticks: Map<String, Tick>) -> Unit, onDismiss: () -> Unit,
+    day: LocalDate, morning: Morning?, items: List<Habit>,
+    onSave: (ticks: Map<String, Tick>, deleted: Set<Long>) -> Unit, onDismiss: () -> Unit,
 ) {
     var changed by remember { mutableStateOf(emptyMap<String, Tick>()) }
     var deleted by remember { mutableStateOf(emptySet<Long>()) }
     val pomodoros = morning?.pomodoros.orEmpty().filter { it.counts }
-    val journal = morning?.journal?.takeUnless { it.isBlank }
-    fun done(item: RoutineItem) = changed[item.id]?.done ?: (morning?.done(item) == true)
+    val left = morning?.delete(deleted)
+    fun done(h: Habit) = changed[h.id]?.done ?: (morning?.routine?.get(h.id)?.done == true)
     AlertDialog(
         onDismissRequest = onDismiss,
         shape = MaterialTheme.shapes.extraLarge,
         containerColor = Palette.CardHigh,
-        title = {
-            Column {
-                Text(words.editDetails)
-                Text(Days.label(day), style = MaterialTheme.typography.bodyMedium, color = Palette.Dim, modifier = Modifier.padding(top = 2.dp))
-            }
-        },
+        title = { Text(Days.label(day)) },
         text = {
             Column(Modifier.verticalScroll(rememberScrollState())) {
-                Row(verticalAlignment = Alignment.CenterVertically) {
-                    DetailSection(words.journal, Modifier.weight(1f))
-                    QuietButton(if (journal == null) words.write else words.edit) { onJournal(changed) }
-                }
-                journal?.let {
-                    if (it.text.isNotBlank()) Text(it.text.trim(), style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
-                    if (it.tomorrow.isNotBlank()) {
-                        Text(
-                            "${words.firstTomorrow}: ${it.tomorrow.trim()}", style = MaterialTheme.typography.bodySmall, color = Palette.Dim,
-                            modifier = Modifier.padding(top = if (it.text.isBlank()) 0.dp else 8.dp),
-                        )
-                    }
-                    it.mood?.takeIf { m -> m in 1..5 }?.let { m ->
-                        Row(Modifier.padding(top = 10.dp), verticalAlignment = Alignment.CenterVertically, horizontalArrangement = Arrangement.spacedBy(9.dp)) {
-                            Face(m, on = true, 24.dp)
-                            Text(words.moods[m - 1], style = MaterialTheme.typography.bodyMedium, color = Palette.Ink)
-                        }
-                    }
-                }
-                if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros, Modifier.padding(top = if (journal == null) 4.dp else 16.dp))
+                if (pomodoros.isNotEmpty()) DetailSection(words.pomodoros, Modifier.padding(top = 4.dp))
                 for (p in pomodoros) {
                     PomodoroRow(p, p.start in deleted) { deleted = if (it) deleted + p.start else deleted - p.start }
                 }
-                if (items.isNotEmpty()) DetailSection(words.routine, Modifier.padding(top = if (pomodoros.isEmpty() && journal == null) 4.dp else 16.dp))
+                if (items.isNotEmpty()) DetailSection(words.habits, Modifier.padding(top = if (pomodoros.isEmpty()) 4.dp else 16.dp))
                 for (item in items) {
-                    RoutineRow(item.name, done(item), Modifier.heightIn(min = 44.dp)) {
+                    HabitTick(item.name, done(item), Modifier.heightIn(min = 44.dp), fixed = left?.finished(item) == true) {
                         changed = changed + (item.id to Tick(it, System.currentTimeMillis()))
                     }
                 }
@@ -256,7 +224,7 @@ private fun PomodoroRow(p: Pomodoro, deleted: Boolean, onDelete: (Boolean) -> Un
     }
 }
 
-/** The heading of one detail in [EditDay], e.g. "Routine". */
+/** The heading of one detail in [EditDay], e.g. "Habits". */
 @Composable
 private fun DetailSection(name: String, modifier: Modifier = Modifier) {
     Text(name, style = MaterialTheme.typography.labelMedium, color = Palette.Dim, modifier = modifier.padding(bottom = 2.dp))

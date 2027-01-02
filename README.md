@@ -1,21 +1,26 @@
 # Intent
 
-Start each morning with intent: a short routine of your own, then
-pomodoros on one thing, with a plain log of what happened. No streaks. An Android app (the Play
+A few habits of your own and pomodoros on one thing at a time, with a plain
+log of what happened. No streaks. An Android app (the Play
 package stays `com.rudnam.morning`) and a web app at https://intent.rudnam.com
 for pomodoros at the laptop, kept in step when you sign in with Google. The
 phone works without signing in.
 
-- **Routine:** a short checklist of your own (Stretch, Shower…), set up in
-  Settings (tap to rename, drag to reorder). Today shows it under Focus; a tick
-  fills the circle, draws the mark and strikes the name through, and once all is
-  ticked the card folds to Routine · Done (tap to open it again). It never takes
-  the orange. Two home-screen widgets (`widget/Widgets.kt`, plain RemoteViews):
-  the whole list (4×3), whose rows are checkboxes so the launcher plays the tick
-  the moment one is touched, and the next item only (4×1), whose tick pops in
-  before the next item rolls up. Both fold to Done, fading across. Names there are
-  struck through at once (widgets can't animate text). They redraw on any change
-  and at 04:00.
+- **Habits:** each is due every day, on set days, or a number of times a week, and is
+  ticked or done by a pomodoro: one that runs its full length, labelled with the
+  habit's name (`model/Habit.kt`, `habits.ts` and `sync/habit.go` work this out from
+  the log, so deleting the pomodoro takes it back; a renamed habit keeps its former
+  names for its older ones). Today lists them, each with its week, Su to Sa: filled
+  when done, a ring when it was due, a speck when it wasn't asked for. A name opens the
+  last twelve weeks; the play button starts a pomodoro on that habit. Add, change and
+  reorder them in Settings (on the web, under Edit).
+- **Widgets** (`widget/Widgets.kt`, plain RemoteViews): today's habits with their week
+  (4×3; the names alone when made narrow), and the next one only (4×1), which counts down
+  while a pomodoro runs. Rows to tick are checkboxes, so the launcher plays the tick the
+  moment one is touched (Android 12 and later). They redraw on any change and at 04:00.
+- **Motion:** a tick fills and draws its mark, then today's dot fills: all within 300 ms,
+  springs on the phone and transitions on the web, so a second tap turns either back
+  from where it is. The system's setting for less motion is respected.
 - **Focus:** 25/5 pomodoros that repeat until Stop (held, so a stray tap can't end
   one). The label chip opens a sheet to pick what you're working on (recent
   labels a tap away) and the length. A running pomodoro opens full screen. One
@@ -23,13 +28,9 @@ phone works without signing in.
   lock-screen notice (`sounds/make.py` makes both; the channels "Pomodoro
   starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
   a Live Update: a chip in the status bar.
-- **Journal:** one plain-text entry a day, on a blank page that opens from Today
-  and saves as you type, with an optional mood: one of five faces, tapped again to
-  take it back. Opening a day in the Log shows its entry, to edit there too; Today never shows it. There is no reminder
-  and a day without one is not marked.
 - **Log:** one row per morning, newest first, with an adaptive timeline of its
-  pomodoros. A day with nothing shows a dash. Tap a row, on the phone or the web, to read or edit its
-  journal entry, fix its routine ticks or delete pomodoros (a timer left running, say).
+  pomodoros. A day with nothing shows a dash. Tap a row, on the phone or the web, to fix its
+  habits or delete pomodoros (a timer left running, say).
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It
   stays away during a pomodoro, which an update would end. `update/Updates.kt`.
@@ -46,7 +47,7 @@ The server (`cmd/server`, `internal/`) is Go with SQLite (`/data/app.db` on the
 on the host also streams it to S3). Releases before it kept `intent.db` in the
 `intent_data` volume, which the app copies across on its first start; the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
-length, Start, the routine, the journal, this morning and this week), a bare full-screen timer while a
+length, Start, the habits, today's pomodoros and this week), a bare full-screen timer while a
 pomodoro runs (the tab title counts down; Space pauses) and the Log.
 
 - **Sign-in:** Google. The web gets a cookie; the phone opens the browser and
@@ -56,18 +57,18 @@ pomodoro runs (the tab title counts down; Space pauses) and the Log.
   /api/mornings/{day}`) and asks for what changed since its last revision (`GET
   /api/sync?after=N`). The server merges: pomodoros are a union by start time
   (less those deleted, whose start times it keeps so no device brings them back),
-  routine ticks go item by item to the newest change (each tick carries its
-  time). A journal entry goes to the newest edit; when two devices edited it
-  unseen by each other, both texts are kept, with the mood last chosen (`internal/sync/journal.go`). The
-  server stores entries as plain text, in its backups too. The label, lengths and routine items (`PUT /api/settings`; a client
-  that sends no routine keeps the stored one) and the running pomodoro (`PUT
+  ticks go habit by habit to the newest change (each tick carries its
+  time). Journal entries from before the journal was
+  removed are kept, as plain text, and merged for phones not yet updated
+  (`internal/sync/journal.go`). The label, lengths and habits (`PUT /api/settings`, as
+  `routine`; what a client from before habits leaves out is kept) and the running pomodoro (`PUT
   /api/focus`) go to the newest write. The server still takes in the alarm that
   phones not yet updated send (`internal/sync/alarm.go`). A pomodoro running on one device
   shows on the other, which can't stop it; Claude can stop either (each session
   carries the start of its `run`, and the server refuses more from a stopped one).
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
-  client registration), for Claude: `get_today`, `get_history` (with the routine
-  items missed most), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label` and `set_routine_done`.
+  client registration), for Claude: `get_today`, `get_history` (with the habits
+  missed most, and week by week those that are a number of times a week), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label` and `set_routine_done`.
   Journal entries are never included.
 
 ```sh

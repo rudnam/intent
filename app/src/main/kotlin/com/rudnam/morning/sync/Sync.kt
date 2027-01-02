@@ -10,7 +10,7 @@ import com.rudnam.morning.focus.FocusService
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
 import com.rudnam.morning.model.Morning
-import com.rudnam.morning.model.RoutineItem
+import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.Settings
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.FlowPreview
@@ -32,7 +32,7 @@ import java.security.SecureRandom
 import java.time.ZoneId
 
 /**
- * The focus settings and routine the web shares. [routine] is null only in what the server
+ * The focus settings and habits the web shares. [routine] is null only in what the server
  * sends, when no device has sent it yet.
  */
 @Serializable
@@ -40,7 +40,9 @@ data class SharedSettings(
     val label: String,
     val focusMinutes: Int,
     val breakMinutes: Int,
-    val routine: List<RoutineItem>? = null,
+    val routine: List<Habit>? = null,
+    /** What this phone knows of a habit, so the server keeps what one from before doesn't send. */
+    val v: Int = 0,
     val timeZone: String? = null,
     val updatedAt: Long,
 )
@@ -65,7 +67,7 @@ data class RemoteFocus(
 ) {
     fun toState() = FocusState(
         phase = when (phase) { "focus" -> Phase.Focus; "break" -> Phase.Break; else -> Phase.Idle },
-        startedAt = startedAt, endsAt = endsAt, paused = paused, left = left, number = number, length = length,
+        startedAt = startedAt, endsAt = endsAt, paused = paused, left = left, number = number, length = length, label = label.orEmpty(),
     )
 }
 
@@ -152,7 +154,7 @@ class Sync(private val app: IntentApp) {
         return true
     }
 
-    private fun shared(s: Settings) = SharedSettings(s.label, s.focusMinutes, s.breakMinutes, s.routine, ZoneId.systemDefault().id, s.updatedAt)
+    private fun shared(s: Settings) = SharedSettings(s.label, s.focusMinutes, s.breakMinutes, s.routine, s.v, ZoneId.systemDefault().id, s.updatedAt)
 
     /** The phone's own pomodoro, so the web shows it too. */
     fun focus(f: FocusState, label: String) {

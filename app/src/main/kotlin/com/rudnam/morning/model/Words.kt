@@ -40,24 +40,33 @@ interface Words {
     val undo: String
     val delete: String
 
-    // Routine
-    val routine: String
-    val morning: String
-    val day: String
-    val evening: String
-    val partOfDay: String
-    val repeatDays: String
+    // Habits
     val everyDay: String
-    val missedYesterday: String
-    fun routineDoneCount(done: Int, total: Int): String
-    val routineDoneShowList: String
-    val addItem: String
-    val routineItem: String
-    val newRoutineItem: String
+    val addHabit: String
+    val habit: String
+    val newHabit: String
+    fun startOn(name: String): String
+    val doneWhen: String
+    val iTickIt: String
+    val aPomodoroEnds: String
+    val howOften: String
+    val setDays: String
+    val timesAWeek: String
+    fun timesAWeek(n: Int): String
+    fun nOf(n: Int, of: Int): String
+    fun nDays(n: Int): String
+    fun ofLastDays(of: Int): String
+    fun ofSetDays(of: Int): String
+    fun ofWeeksWith(of: Int, times: Int): String
+    val last6Weeks: String
+    val the6Before: String
+    val focusTime: String
+    fun monthShort(date: LocalDate): String
     val name: String
     val remove: String
     val dragToReorder: String
     val widgetEmpty: String
+    val nothingToday: String
 
     // Focus
     val focus: String
@@ -97,17 +106,8 @@ interface Words {
     val noHabitsYet: String
     val noLabel: String
     val noPomodorosYet: String
-    val editDetails: String
     val pomodoros: String
-    val journal: String
-    val journalPrompt: String
-    val write: String
     val edit: String
-    val close: String
-    val mood: String
-    /** From awful to great. */
-    val moods: List<String>
-    val firstTomorrow: String
     val logEmpty: String
 
     // Settings
@@ -132,7 +132,6 @@ interface Words {
     val stayIndoors: String
     fun weatherCondition(condition: WeatherCondition): String
     fun indoorsReason(reason: IndoorsReason): String
-    val weatherPermissionHint: String
     val allowLocation: String
 
     // Problems
@@ -181,23 +180,32 @@ object En : Words {
     override val undo = "Undo"
     override val delete = "Delete"
 
-    override val routine = "Routine"
-    override val morning = "Morning"
-    override val day = "Day"
-    override val evening = "Evening"
-    override val partOfDay = "Time of day"
-    override val repeatDays = "Days"
     override val everyDay = "Every day"
-    override val missedYesterday = "Missed yesterday"
-    override fun routineDoneCount(done: Int, total: Int) = "$done/$total routine"
-    override val routineDoneShowList = "Routine, all done. Show the list"
-    override val addItem = "Add item"
-    override val routineItem = "Routine item"
-    override val newRoutineItem = "New routine item"
+    override val addHabit = "Add habit"
+    override val habit = "Habit"
+    override val newHabit = "New habit"
+    override fun startOn(name: String) = "Start $name"
+    override val doneWhen = "Done when"
+    override val iTickIt = "I tick it"
+    override val aPomodoroEnds = "A pomodoro ends"
+    override val howOften = "How often"
+    override val setDays = "Set days"
+    override val timesAWeek = "Times a week"
+    override fun timesAWeek(n: Int) = "$n× a week"
+    override fun nOf(n: Int, of: Int) = "$n of $of"
+    override fun nDays(n: Int) = if (n == 1) "1 day" else "$n days"
+    override fun ofLastDays(of: Int) = "of the last $of days"
+    override fun ofSetDays(of: Int) = "of the last $of set days"
+    override fun ofWeeksWith(of: Int, times: Int) = "of $of weeks with $times or more"
+    override val last6Weeks = "Last 6 weeks"
+    override val the6Before = "6 weeks before"
+    override val focusTime = "Focus time"
+    override fun monthShort(date: LocalDate) = months[date.monthValue - 1]
     override val name = "Name"
     override val remove = "Remove"
     override val dragToReorder = "Drag to reorder"
-    override val widgetEmpty = "Add your routine in Intent's settings."
+    override val widgetEmpty = "Add a habit in Intent."
+    override val nothingToday = "Nothing today."
 
     override val focus = "Focus"
     override val focusBreak = "Break"
@@ -234,17 +242,9 @@ object En : Words {
     override val noHabitsYet = "No habits yet."
     override val noLabel = "No label"
     override val noPomodorosYet = "No pomodoros yet."
-    override val editDetails = "Edit details"
     override val pomodoros = "Pomodoros"
-    override val journal = "Journal"
-    override val journalPrompt = "A few lines on how today went…"
-    override val write = "Write"
     override val edit = "Edit"
-    override val close = "Close"
-    override val mood = "Mood"
-    override val moods = listOf("Awful", "Bad", "Okay", "Good", "Great")
-    override val firstTomorrow = "First tomorrow"
-    override val logEmpty = "Each morning gets one row here, starting with your first pomodoro or tick."
+    override val logEmpty = "Each day gets one row here, starting with your first pomodoro or tick."
 
     override val pomodoroSetting = "Pomodoro"
     override val focusOnExample = "e.g. Full Stack Open"
@@ -282,7 +282,6 @@ object En : Words {
         IndoorsReason.Cold -> "Freezing"
         IndoorsReason.Hot -> "Too hot"
     }
-    override val weatherPermissionHint = "Allow location to see morning weather and whether it's good for a walk."
     override val allowLocation = "Allow location"
 
     override val notificationsOff = "Notifications are off"
@@ -322,23 +321,32 @@ object Ja : Words {
     override val undo = "取り消す"
     override val delete = "削除"
 
-    override val routine = "ルーティン"
-    override val morning = "朝"
-    override val day = "昼"
-    override val evening = "夜"
-    override val partOfDay = "時間帯"
-    override val repeatDays = "曜日"
     override val everyDay = "毎日"
-    override val missedYesterday = "昨日は未完了"
-    override fun routineDoneCount(done: Int, total: Int) = "ルーティン $done/$total"
-    override val routineDoneShowList = "ルーティン完了。一覧を表示"
-    override val addItem = "項目を追加"
-    override val routineItem = "ルーティンの項目"
-    override val newRoutineItem = "新しい項目"
+    override val addHabit = "習慣を追加"
+    override val habit = "習慣"
+    override val newHabit = "新しい習慣"
+    override fun startOn(name: String) = "${name}を始める"
+    override val doneWhen = "完了の条件"
+    override val iTickIt = "自分でチェック"
+    override val aPomodoroEnds = "ポモドーロ完了"
+    override val howOften = "頻度"
+    override val setDays = "曜日を指定"
+    override val timesAWeek = "週に数回"
+    override fun timesAWeek(n: Int) = "週${n}回"
+    override fun nOf(n: Int, of: Int) = "$n/$of"
+    override fun nDays(n: Int) = "${n}日"
+    override fun ofLastDays(of: Int) = "/ 直近${of}日"
+    override fun ofSetDays(of: Int) = "/ 直近の対象${of}日"
+    override fun ofWeeksWith(of: Int, times: Int) = "/ ${of}週（週${times}回以上）"
+    override val last6Weeks = "直近6週間"
+    override val the6Before = "その前の6週間"
+    override val focusTime = "集中した時間"
+    override fun monthShort(date: LocalDate) = "${date.monthValue}月"
     override val name = "名前"
     override val remove = "削除"
     override val dragToReorder = "ドラッグで並べ替え"
-    override val widgetEmpty = "Intentの設定でルーティンを追加してください。"
+    override val widgetEmpty = "Intentで習慣を追加してください。"
+    override val nothingToday = "今日の習慣はありません。"
 
     override val focus = "集中"
     override val focusBreak = "休憩"
@@ -375,17 +383,9 @@ object Ja : Words {
     override val noHabitsYet = "まだ習慣はありません。"
     override val noLabel = "ラベルなし"
     override val noPomodorosYet = "まだポモドーロはありません。"
-    override val editDetails = "詳細を編集"
     override val pomodoros = "ポモドーロ"
-    override val journal = "日記"
-    override val journalPrompt = "今日を振り返ってひとこと…"
-    override val write = "書く"
     override val edit = "編集"
-    override val close = "閉じる"
-    override val mood = "気分"
-    override val moods = listOf("最悪", "悪い", "ふつう", "良い", "最高")
-    override val firstTomorrow = "明日はまず"
-    override val logEmpty = "最初のポモドーロかチェックから、朝ごとに一行ずつ記録されます。"
+    override val logEmpty = "最初のポモドーロかチェックから、一日一行ずつ記録されます。"
 
     override val pomodoroSetting = "ポモドーロ"
     override val focusOnExample = "例: Full Stack Open"
@@ -423,7 +423,6 @@ object Ja : Words {
         IndoorsReason.Cold -> "氷点下"
         IndoorsReason.Hot -> "暑すぎ"
     }
-    override val weatherPermissionHint = "位置情報を許可すると、朝の天気と散歩できるかを表示します。"
     override val allowLocation = "位置情報を許可"
 
     override val notificationsOff = "通知がオフです"

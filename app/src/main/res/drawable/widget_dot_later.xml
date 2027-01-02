@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<!-- A day it is due, still to come. -->
+<vector xmlns:android="http://schemas.android.com/apk/res/android" android:width="11dp" android:height="11dp" android:viewportWidth="11" android:viewportHeight="11" android:alpha="0.45">
+    <path android:pathData="M5.5,0.75a4.75,4.75 0,1 0,0.01 0z" android:strokeColor="@color/widget_edge" android:strokeWidth="1.5" android:fillColor="#00000000" />
+</vector>
