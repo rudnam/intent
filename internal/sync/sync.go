@@ -17,7 +17,8 @@
 //     alarm rang.
 //   - Settings and the running pomodoro (and an older phone's alarm, alarm.go)
 //     are each one value with updatedAt; the later one wins. Settings from a
-//     device that doesn't know the routine keep what the server has.
+//     device that doesn't know the habits, or all about them, keep what the
+//     server has (habit.go).
 //   - A pomodoro stopped from elsewhere (stop.go) stays stopped, even if the
 //     device running it moves on to the next phase before it hears.
 package sync
@@ -69,15 +70,20 @@ type Morning struct {
 	Journal *Journal `json:"journal,omitempty"`
 }
 
-// RoutineItem is one thing on the checklist. The id is made on the
-// device that added it and never changes, so renaming keeps its ticks.
-// Part is optional ("morning", "day", "evening"); Days is optional weekdays
-// (0=Sun..6=Sat), empty meaning every day.
+// RoutineItem is one habit. The id is made on the device that added it and
+// never changes, so renaming keeps its ticks. It is due every day, on Days
+// (weekdays, 0=Sun..6=Sat), or Times a week (1 to 6) on any days.
 type RoutineItem struct {
 	ID   string `json:"id"`
 	Name string `json:"name"`
-	Part string `json:"part,omitempty"`
-	Days []int  `json:"days,omitempty"`
+	// Part ("morning", "day", "evening") comes from phones before habits.
+	Part  string `json:"part,omitempty"`
+	Days  []int  `json:"days,omitempty"`
+	Times int    `json:"times,omitempty"`
+	// Pomodoro: done by finishing a pomodoro labelled with the habit's name (habit.go).
+	Pomodoro bool `json:"pomodoro,omitempty"`
+	// Was is the habit's former names, which its older pomodoros carry.
+	Was []string `json:"was,omitempty"`
 }
 
 // Settings are what both devices share about focusing.
@@ -85,9 +91,11 @@ type Settings struct {
 	Label        string `json:"label"`
 	FocusMinutes int    `json:"focusMinutes"`
 	BreakMinutes int    `json:"breakMinutes"`
-	// Routine is the morning checklist, in order. Nil means the device
-	// that sent these settings doesn't know about the routine.
+	// Routine is the habits, in order. Nil means the device that sent these
+	// settings doesn't know about them.
 	Routine *[]RoutineItem `json:"routine,omitempty"`
+	// V says what the device knows of a habit; see habitsVersion.
+	V int `json:"v,omitempty"`
 	// TimeZone is the person's IANA zone, e.g. Asia/Tokyo, so the server
 	// can tell days and times the way they do (MCP).
 	TimeZone  string `json:"timeZone,omitempty"`
@@ -301,12 +309,7 @@ func (s *Store) Zone(ctx context.Context, userID int64) (string, error) {
 }
 
 func (s *Store) PutSettings(ctx context.Context, userID int64, v Settings) (Settings, error) {
-	return putDoc(ctx, s, userID, "settings", v, func(x Settings) int64 { return x.UpdatedAt }, func(have, v Settings) Settings {
-		if v.Routine == nil {
-			v.Routine = have.Routine
-		}
-		return v
-	})
+	return putDoc(ctx, s, userID, "settings", v, func(x Settings) int64 { return x.UpdatedAt }, keepRoutine)
 }
 
 func (s *Store) PutFocus(ctx context.Context, userID int64, v Focus) (Focus, error) {
@@ -554,6 +557,20 @@ func checkRoutine(items *[]RoutineItem) error {
 			}
 			slices.Sort(days)
 			it.Days = slices.Compact(days)
+		}
+		if it.Times < 0 || it.Times > 6 {
+			return httpx.Errorf(http.StatusBadRequest, "times a week must be 1 to 6")
+		}
+		if it.Times > 0 {
+			it.Days = nil
+		}
+		if len(it.Was) > maxWas {
+			return httpx.Errorf(http.StatusBadRequest, "at most %d former names", maxWas)
+		}
+		for _, name := range it.Was {
+			if len(name) > maxRoutineName {
+				return httpx.Errorf(http.StatusBadRequest, "routine item names must be 1 to %d characters", maxRoutineName)
+			}
 		}
 	}
 	return nil

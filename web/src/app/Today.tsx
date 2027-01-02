@@ -1,8 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
-import { counts, pomodoroLabel, type Morning, type Settings } from './api.ts';
+import { counts, pomodoroLabel, type Habit, type Morning, type Settings } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
-import { written } from './journal.ts';
-import { Routine } from './Routine.tsx';
+import { Habits } from './Habits.tsx';
 import type { Data } from './store.ts';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf } from './timeline.ts';
@@ -15,10 +14,13 @@ type Props = {
   onStart: () => void;
   onSettings: (change: Partial<Settings>) => void;
   onTick: (id: string, done: boolean) => void;
-  onJournal: () => void;
+  /** Starts a pomodoro on a habit. */
+  onStartHabit: (habit: Habit) => void;
+  /** Opens a habit's history. */
+  onOpenHabit: (habit: Habit) => void;
 };
 
-export function Today({ today, data, onStart, onSettings, onTick, onJournal }: Props) {
+export function Today({ today, data, onStart, onSettings, onTick, onStartHabit, onOpenHabit }: Props) {
   const m = data.mornings[today];
   const s = data.settings;
   const [picking, setPicking] = useState(false);
@@ -50,17 +52,18 @@ export function Today({ today, data, onStart, onSettings, onTick, onJournal }: P
       </section>
 
       <aside>
-        <Routine
+        <Habits
           key={today}
           today={today}
-          items={s.routine ?? []}
-          m={m}
-          yesterday={data.mornings[addDays(today, -1)]}
+          habits={s.routine ?? []}
+          mornings={data.mornings}
           onTick={onTick}
+          onStart={onStartHabit}
+          onOpen={onOpenHabit}
           onChange={(routine) => onSettings({ routine })}
         />
         <section>
-          <h2>{w.thisMorning}</h2>
+          <h2>{w.pomodoros}</h2>
           <MorningRows m={m} />
         </section>
         <section>
@@ -75,12 +78,6 @@ export function Today({ today, data, onStart, onSettings, onTick, onJournal }: P
               <Timeline m={data.mornings[d]} window={win} />
             </div>
           ))}
-        </section>
-        <section>
-          <a className="open" href="/app/journal" onClick={(e) => (e.preventDefault(), onJournal())}>
-            <h2>{w.journal}</h2>
-            <span>{written(m?.journal) ? w.edit : w.write}</span>
-          </a>
         </section>
       </aside>
     </main>

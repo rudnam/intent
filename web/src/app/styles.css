@@ -79,20 +79,14 @@ button.primary:active, .buttons button:active, .chip:active { transform: scale(.
 aside { flex: 1 1 320px; display: flex; flex-direction: column; gap: 28px; }
 aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .line { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
-/* The routine: a tick fills the circle from its middle, then draws the mark, then strikes the
-   name through left to right (line by line when it wraps); unticking runs back quicker.
-   Done, the list folds away under its heading. */
+/* Habits: a tick fills the circle from its middle and draws the mark, then today's dot pops in;
+   transitions, so a second tap turns either back from wherever it is. All under .3s: it's done daily. */
 .rhead { display: flex; align-items: center; justify-content: space-between; gap: 12px; min-height: 28px; margin-bottom: 4px; }
 .rhead h2 { margin: 0; }
 .rhead-actions { display: flex; align-items: center; gap: 10px; }
 .rbtn { background: none; border: 0; padding: 2px 0; font-size: 13px; font-weight: 500; color: var(--dim); transition: color .18s; }
 .rbtn:hover { color: var(--ink); }
 .rbtn.accent { color: var(--accent); }
-.tag { min-height: 26px; padding: 0 10px; border-radius: 999px; background: none; border: 1px solid rgba(156,201,180,.35); color: var(--done); font-size: 12px; font-weight: 500; transition: border-color .2s; }
-.tag:hover { border-color: var(--done); }
-.rbody { display: grid; grid-template-rows: 1fr; transition: grid-template-rows .32s var(--settle), opacity .26s; }
-.rbody > div { overflow: hidden; }
-.folded .rbody { grid-template-rows: 0fr; opacity: 0; transition: grid-template-rows .16s ease-in, opacity .12s; }
 .ritem { display: flex; align-items: center; gap: 12px; width: 100%; min-height: 44px; padding: 8px 0; background: none; border: 0; border-bottom: 1px solid var(--line); text-align: left; font-size: 15px; }
 .ritem:last-child { border-bottom: 0; }
 .erow { display: flex; align-items: center; gap: 6px; min-height: 44px; border-bottom: 1px solid var(--line); background: var(--ground); transition: background-color .15s; }
@@ -114,17 +108,43 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .check .ring { fill: none; stroke: var(--edge); stroke-width: 1.5; transition: stroke .24s; }
 .check .fill { fill: var(--done); transform-origin: 10px 10px; transform: scale(0); transition: transform .14s ease-in; }
 .check .mark { fill: none; stroke: var(--ground); stroke-width: 1.8; stroke-linecap: round; stroke-linejoin: round; stroke-dasharray: 13; stroke-dashoffset: 13; transition: stroke-dashoffset .1s; }
-.ritem:hover .ring { stroke: var(--dim); }
-.ritem.on .ring { stroke: var(--done); }
-.ritem.on .fill { transform: scale(1); transition: transform .24s var(--settle); }
-.ritem.on .mark { stroke-dashoffset: 0; transition: stroke-dashoffset .26s var(--settle) .11s; }
-.ritem .name { color: var(--ink); background: linear-gradient(var(--dim), var(--dim)) 0 58% / 0% 1.4px no-repeat; transition: color .26s, background-size .14s; }
-.ritem.on .name { color: var(--dim); background-size: 100% 1.4px; transition: color .26s, background-size .32s var(--settle) .2s; }
-.ritem:active .check { transform: scale(.92); }
+.on .ring { stroke: var(--done); }
+.on .fill { transform: scale(1); transition: transform .24s var(--settle); }
+.on .mark { stroke-dashoffset: 0; transition: stroke-dashoffset .26s var(--settle) .11s; }
+.hcheck { background: none; border: 0; }
+.hcheck:hover:enabled .ring { stroke: var(--dim); }
+.hcheck:disabled { cursor: default; color: inherit; }
+.hcheck:active:enabled .check { transform: scale(.88); }
+.check .tri { fill: var(--accent); transition: opacity .12s; }
+.play:not(.on) .ring, .play:not(.on):hover .ring { stroke: var(--accent); }
+.on .tri { opacity: 0; }
+.hrow { display: flex; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); }
+.hrow:last-child { border-bottom: 0; }
+.hrow .hcheck { flex: none; width: 44px; height: 48px; margin-left: -11px; padding: 0; display: grid; place-items: center; }
+.hname { flex: 1; min-height: 48px; padding: 4px 8px 4px 4px; display: flex; flex-direction: column; justify-content: center; align-items: flex-start; background: none; border: 0; text-align: left; font-size: 15px; line-height: 20px; transition: color .15s; }
+.hname > span:first-child { max-width: 100%; overflow-wrap: anywhere; }
+.hname .dim { font-size: 13px; }
+.hname:hover > span:first-child { text-decoration: underline; text-decoration-color: var(--edge); text-underline-offset: 4px; }
+.wk { flex: none; display: grid; grid-template-columns: repeat(7, 19px); place-items: center; }
+.wkhead { justify-content: end; font-size: 11px; font-weight: 500; color: var(--faint); min-height: 20px; }
+.wkhead .now { color: var(--ink); }
+.ehow { display: flex; gap: 6px; padding: 0 0 10px 28px; }
+.ehow .epart { flex: 1; height: 34px; }
+
+/* A habit's twelve weeks. */
+.habit { max-width: 560px; padding-block: 28px 40px; }
+.habit h1 { margin: 4px 0 16px; font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.025em; overflow-wrap: anywhere; }
+.hbig { margin: 0 0 20px; font-size: 40px; line-height: 44px; font-weight: 500; letter-spacing: -0.03em; }
+.hbig span { font-size: 16px; font-weight: 400; letter-spacing: 0; }
+.grid12 { display: grid; grid-template-columns: 24px repeat(12, minmax(0, 1fr)); gap: 5px; margin-bottom: 20px; font-size: 12px; color: var(--dim); }
+.gdays, .gweek { display: grid; grid-template-rows: 18px repeat(7, minmax(0, 1fr)); gap: 5px; }
+.gdays span { display: flex; align-items: center; }
+.gweek { animation: enter .2s ease-out both; }
+.gweek span { width: 0; white-space: nowrap; }
+.gweek i { aspect-ratio: 1; border-radius: 6px; background: var(--card); }
+.gweek i.done { background: var(--done); }
+.gweek i.later { visibility: hidden; }
 .check { transition: transform .2s var(--settle); }
-@media (prefers-reduced-motion: reduce) {
-  .routine *, .routine *::before { transition-duration: 0s !important; transition-delay: 0s !important; animation: none !important; }
-}
 .weekaxis { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; font-size: 11px; color: var(--faint); margin-bottom: 4px; }
 .weekrow { display: grid; grid-template-columns: 52px minmax(0, 1fr); align-items: center; gap: 10px; min-height: 40px; border-bottom: 1px solid var(--line); font-size: 14px; font-weight: 600; }
 
@@ -202,25 +222,13 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .log h1 { margin: 0 0 12px; font-size: 26px; line-height: 32px; font-weight: 600; letter-spacing: -0.025em; }
 .log section + section { margin-top: 40px; }
 .table { overflow-x: auto; }
-.rbucket { border-bottom: 1px solid var(--line); }
-.rbucket:last-child { border-bottom: 0; }
-.rbhead { display: flex; align-items: center; justify-content: space-between; width: 100%; min-height: 36px; padding: 6px 0; background: none; border: 0; font-size: 12px; font-weight: 500; color: var(--dim); text-align: left; }
-.rbhead:hover { color: var(--ink); }
-.bdone { color: var(--done); }
-.missed-dot { flex: none; width: 6px; height: 6px; border-radius: 50%; background: var(--accent); opacity: 0.8; margin-left: auto; }
-.rcadence { font-size: 12px; margin-left: auto; white-space: nowrap; }
-.missed-dot + .rcadence { margin-left: 8px; }
-.epart { flex: none; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--edge); background: var(--card); color: var(--dim); font-size: 12px; }
+.epart { flex: none; font-family: inherit; height: 30px; padding: 0 6px; border-radius: 8px; border: 1px solid var(--edge); background: var(--card); color: var(--dim); font-size: 12px; }
 .erow-wrap { border-bottom: 1px solid var(--line); }
 .erow-wrap .erow { border-bottom: 0; }
 .edays { display: flex; gap: 4px; padding: 0 0 10px 28px; }
 .edays button { width: 28px; height: 24px; padding: 0; border-radius: 6px; border: 1px solid var(--line); background: none; color: var(--faint); font-size: 11px; font-weight: 500; }
-.edays button.all { color: var(--dim); border-color: var(--edge); }
 .edays button.on { background: rgba(156, 201, 180, 0.16); border-color: rgba(156, 201, 180, 0.45); color: var(--done); }
-.jsummary { display: flex; flex-wrap: wrap; gap: 6px 16px; font-size: 12px; padding: 10px 0 12px; border-bottom: 1px solid var(--line); }
-
-.tr { display: grid; grid-template-columns: 72px minmax(160px, 2fr) minmax(120px, 1.3fr) minmax(100px, 1fr) 28px; gap: 20px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); font-size: 14px; min-width: 640px; }
-.mood-col { display: flex; justify-content: flex-end; }
+.tr { display: grid; grid-template-columns: 72px minmax(160px, 2fr) minmax(120px, 1.3fr) minmax(100px, 1fr); gap: 20px; align-items: center; min-height: 52px; border-bottom: 1px solid var(--line); font-size: 14px; min-width: 640px; }
 .label-col { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 
 /* Review */
@@ -241,39 +249,31 @@ aside h2 { margin: 0 0 8px; font-size: 13px; font-weight: 500; color: var(--dim)
 .rev-label-name { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .rev-label-name span:last-child { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .rev-dot { display: inline-block; width: 8px; height: 8px; border-radius: 50%; flex: none; }
-.rev-dot.empty { background: transparent; border: 1px solid var(--line); }
 .habit-week-head, .habit-week-row { display: grid; grid-template-columns: minmax(0, 1fr) 154px 40px; align-items: center; gap: 12px; }
 .habit-week-head { padding-bottom: 8px; font-size: 12px; color: var(--faint); }
 .habit-week-head .today-col { color: var(--ink); font-weight: 600; }
 .habit-week-row { padding: 14px 0; border-bottom: 1px solid var(--line); font-size: 15px; }
 .habit-name { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .habit-dots { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); place-items: center; }
-.hdot { width: 10px; height: 10px; border-radius: 50%; border: 1px solid var(--edge); }
-.hdot.done { background: var(--done); border-color: var(--done); }
-.hdot.off { width: 4px; height: 4px; border: 0; background: var(--faint); opacity: 0.45; }
+/* Done, still to do or missed (a ring), to come (a fainter one), or not asked for (a speck). */
+.hdot { position: relative; width: 11px; height: 11px; border-radius: 50%; border: 1.5px solid var(--edge); transition: border-color .2s .08s; }
+.hdot::after { content: ''; position: absolute; inset: -1.5px; border-radius: 50%; background: var(--done); transform: scale(0); transition: transform .12s ease-in; }
+.hdot.done { border-color: var(--done); }
+.hdot.done::after { transform: none; transition: transform .22s var(--settle) .08s; }
+.hdot.later { opacity: .45; }
+.hdot.off { border-color: transparent; }
+.hdot.off::before { content: ''; position: absolute; inset: 2px; border-radius: 50%; background: var(--edge); }
 .habit-frac { text-align: right; font-size: 12px; }
 .habit-month-row { padding: 14px 0; border-bottom: 1px solid var(--line); display: flex; flex-direction: column; gap: 8px; }
 .habit-month-row > div:first-child { display: flex; justify-content: space-between; gap: 12px; font-size: 15px; }
 .habit-month-row .dim { font-size: 12px; }
-.mood-week { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; padding-top: 8px; }
-.mood-col { display: flex; flex-direction: column; align-items: center; gap: 10px; padding: 10px 0; font-size: 12px; }
-.mood-col .today-col { color: var(--ink); font-weight: 600; }
-.mood-empty { width: 24px; height: 24px; border-radius: 50%; border: 1px dashed var(--line); }
-.mood-word { font-size: 12px; }
-.mood-month { display: flex; flex-direction: column; gap: 16px; }
-.mood-grid-head, .mood-grid { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 4px; text-align: center; }
-.mood-grid-head { font-size: 12px; color: var(--faint); }
-.mood-cell { display: flex; flex-direction: column; align-items: center; gap: 6px; padding: 8px 0; background: none; border: 0; border-radius: 12px; font-size: 12px; color: var(--dim); }
-.mood-cell.active { background: var(--card); color: var(--ink); font-weight: 600; }
-.mood-caption { padding-top: 10px; border-top: 1px solid var(--line); font-size: 14px; }
-.mood-caption strong { color: var(--ink); font-weight: 600; }
 .tr.th { min-height: 32px; border: 0; font-size: 12px; color: var(--dim); }
 .tr .day { font-weight: 600; }
 .axis { display: flex; justify-content: space-between; }
 button.tr { width: 100%; padding: 0; background: none; border-width: 0 0 1px; text-align: left; transition: background-color .2s; }
 button.tr:hover { background: #10181C; }
 
-/* A day's details: its journal entry, pomodoros and routine. */
+/* A day's details: its pomodoros and habits. */
 .edit { width: min(400px, calc(100vw - 32px)); max-height: calc(100dvh - 32px); padding: 0; border: 0; border-radius: 24px; background: var(--card-high); color: var(--ink); overflow: hidden; }
 .edit[open] { animation: pop .18s var(--settle) both; }
 .edit::backdrop { background: rgba(0,0,0,.6); }
@@ -282,13 +282,8 @@ button.tr:hover { background: #10181C; }
 .sheet p { margin: 0; font-size: 14px; }
 .sheet h3 { margin: 16px 0 2px; font-size: 13px; font-weight: 500; color: var(--dim); }
 .sheet .body { overflow-y: auto; }
-.sheet .sh { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-top: 12px; }
-.sheet .sh h3 { margin: 0; }
-.sheet .sh .quiet { min-height: 36px; font-weight: 500; }
 .sheet .ritem { border-color: #2A373E; }
 .sheet .check .mark { stroke: var(--card-high); }
-.sheet .entry { font-size: 15px; line-height: 23px; white-space: pre-wrap; overflow-wrap: anywhere; }
-.sheet .entry + .entry { margin-top: 8px; font-size: 14px; }
 .sheet ul { margin: 0; padding: 0; list-style: none; }
 .sheet li { display: flex; align-items: center; min-height: 44px; font-size: 15px; border-bottom: 1px solid #2A373E; }
 .sheet li span { transition: color .2s, opacity .2s; }
@@ -320,28 +315,6 @@ a.back.more:hover svg { translate: 2px 0; }
 .total .bar { background: var(--card); }
 .total .bar i { transition: width .5s var(--settle); }
 
-/* Journal: the way in on Today, and the page itself. */
-a.open { display: flex; align-items: center; justify-content: space-between; min-height: 44px; margin-block: -10px; text-decoration: none; color: var(--dim); font-size: 13px; font-weight: 500; transition: color .18s; }
-a.open:hover { color: var(--ink); }
-a.open h2 { margin: 0; }
-.journal { box-sizing: border-box; min-height: 100dvh; max-width: 728px; margin: 0 auto; padding: 32px 24px 28px; display: flex; flex-direction: column; }
-.journal .head { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
-.journal h1 { margin: 0; font-size: 20px; line-height: 28px; font-weight: 600; letter-spacing: -0.02em; }
-.journal .quiet { min-height: 44px; }
-.journal textarea { flex: 1; field-sizing: content; min-height: 240px; margin: 20px 0; padding: 0; resize: none; background: none; border: 0; outline: none; color: var(--ink); caret-color: var(--accent); font: inherit; font-size: 18px; line-height: 30px; }
-.mood { display: flex; align-items: center; gap: 2px; min-height: 64px; border-top: 1px solid var(--line); }
-.mood span { flex: 1; font-size: 14px; color: var(--dim); }
-.mood button { width: 44px; height: 44px; padding: 0; display: grid; place-items: center; background: none; border: 0; border-radius: 50%; color: #7C919B; transition: color .2s; }
-.mood button:last-child { margin-right: -7px; }
-.mood button:hover { color: var(--ink); }
-.face { display: block; flex: none; fill: none; stroke: currentColor; stroke-width: 1.35; stroke-linecap: round; transition: transform .3s var(--settle); }
-.face .eye { fill: currentColor; stroke: none; }
-.face .disc { fill: transparent; transition: fill .2s, stroke .2s; }
-.face.on { color: var(--ground); }
-.face.on .disc { fill: var(--mood); stroke: var(--mood); }
-.mood .face.on { transform: scale(1.06); }
-.sheet .felt { display: flex; align-items: center; gap: 9px; margin-top: 12px; font-size: 15px; font-weight: 500; color: var(--ink); }
-
 /* Sign in and Connect */
 .signin { min-height: 100%; display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 32px; padding: 24px; text-align: center; }
 .signin h1 { margin: 0; font-size: 40px; line-height: 44px; font-weight: 600; letter-spacing: -0.03em; }
@@ -356,12 +329,11 @@ a.open h2 { margin: 0; }
   .card.focus { padding: 24px; }
   .wrap { padding-inline: 16px; }
   /* The log as the phone app shows it: day and bars, then the times and label under them. */
-  .tr { min-width: 0; grid-template-columns: 52px max-content minmax(0, 1fr) 22px; grid-template-areas: 'day line line mood' '. pom label label'; gap: 6px 10px; padding-block: 12px; font-size: 13px; }
+  .tr { min-width: 0; grid-template-columns: 52px max-content minmax(0, 1fr); grid-template-areas: 'day line line' '. pom label'; gap: 6px 10px; padding-block: 12px; font-size: 13px; }
   .tr > :nth-child(1) { grid-area: day; }
   .tr > :nth-child(2) { grid-area: line; }
   .tr > :nth-child(3) { grid-area: pom; color: var(--dim); }
   .tr > :nth-child(4) { grid-area: label; justify-self: end; text-align: right; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 100%; }
-  .tr > :nth-child(5) { grid-area: mood; justify-self: end; }
   .tr.th { padding-block: 0; min-height: 0; }
   .tr.th > :nth-child(n+3) { display: none; }
   .tr .faint { color: var(--faint); }
