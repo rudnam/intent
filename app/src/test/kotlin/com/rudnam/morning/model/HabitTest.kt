@@ -49,6 +49,20 @@ class HabitTest {
         assertEquals(false, on(full("Exam")).delete(setOf(0)).done(h))
     }
 
+    @Test fun aSkippedDayAsksForNothingButWhatWasDoneCounts() {
+        val today = LocalDate.of(2026, 12, 30) // a Wednesday
+        val skip = Tick(true, 1)
+        val anki = Habit("a", "Anki")
+        val mornings = listOf(Morning("2026-12-27", skip = skip).tick("a", true, 1), Morning("2026-12-28", skip = skip), Morning("2026-12-31", skip = skip))
+        val days = HabitDays(today, mornings)
+        assertEquals(listOf(Mark.Done, Mark.Off, Mark.Open, Mark.Open, Mark.Off, Mark.Later, Mark.Later), days.marks(anki))
+        val h = History.of(anki, mornings, today)
+        assertEquals(1 to 29, h.n to h.of)
+        assertEquals(listOf(true, true, false), h.weeks.last().skipped.take(3))
+        assertEquals(1 to 2, days.tally(anki, (1L..3L).map(today::minusDays)))
+        assertEquals(Mark.Open, HabitDays(today, listOf(mornings[1].copy(skip = Tick(false, 2)))).mark(anki, LocalDate.of(2026, 12, 28)))
+    }
+
     @Test fun marksHistoryAndTallies() {
         val today = LocalDate.of(2026, 12, 30) // a Wednesday
         fun ticked(day: String, vararg ids: String) = ids.fold(Morning(day)) { m, id -> m.tick(id, true, 1) }

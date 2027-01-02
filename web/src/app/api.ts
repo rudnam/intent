@@ -19,6 +19,8 @@ export type Morning = {
   deleted?: number[];
   /** Routine ticks by item id; the later change to an item wins. */
   routine?: Record<string, Tick>;
+  /** Whether the day is skipped: no habit is due on it. The later change wins. */
+  skip?: Tick;
 };
 
 export type Tick = { done: boolean; at: number };

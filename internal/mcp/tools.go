@@ -46,7 +46,7 @@ func init() {
 		"Today's pomodoros, the user's habits (routine) with what's done, and how often this week for habits that are a number of times a week, what the focus is on, and the pomodoro running now on the phone or the web, if any.",
 		true, map[string]any{"today": todayProp}, []string{"today"}, getToday)
 	add("get_history", "Recent mornings",
-		"One entry per day for the last days, newest first: pomodoros, their label and the habits due that day and not done (routine_left). A day with nothing recorded says so. Also the habits missed most on past days, and week by week (Sunday to Saturday) how often each habit that is a number of times a week was done.",
+		"One entry per day for the last days, newest first: pomodoros, their label and the habits due that day and not done (routine_left). On a skipped day nothing was due. A day with nothing recorded says so. Also the habits missed most on past days, and week by week (Sunday to Saturday) how often each habit that is a number of times a week was done.",
 		true, map[string]any{"today": todayProp, "days": map[string]any{"type": "integer", "minimum": 1, "maximum": 90, "description": "How many days back, today included (default 14)."}},
 		[]string{"today"}, getHistory)
 	add("set_focus_label", "Set what to focus on",
@@ -59,6 +59,12 @@ func init() {
 			"items": map[string]any{"type": "array", "items": map[string]any{"type": "string"}, "minItems": 1, "description": "Habit names."},
 			"done":  map[string]any{"type": "boolean", "description": "true to tick (the default), false to untick."},
 		}, []string{"today", "items"}, setRoutineDone)
+	add("set_day_skipped", "Skip a day",
+		"Skips a day, such as one the user spent out or resting: no habit is due on it, so none counts as missed. What they did that day still counts, and a habit that is a number of times a week still asks for as many. With skipped false the day counts again. Use it only when the user asks.",
+		false, map[string]any{
+			"day":     map[string]any{"type": "string", "description": "The local date to skip, YYYY-MM-DD (days start at 04:00)."},
+			"skipped": map[string]any{"type": "boolean", "description": "true to skip it (the default), false to take that back."},
+		}, []string{"day"}, setDaySkipped)
 	add("stop_pomodoro", "Stop the timer",
 		"Stops the pomodoro or break running now, on the phone or the web; a pomodoro cut short stays in the log for the time it ran. The device itself stops once it has synced: a web tab within about a minute, the phone at its next phase at the latest.",
 		false, map[string]any{}, nil, stopPomodoro)
@@ -116,16 +122,17 @@ type routineOut struct {
 type dayOut struct {
 	Day         string        `json:"day"`
 	Recorded    bool          `json:"recorded"`
+	Skipped     bool          `json:"skipped,omitempty"`
 	Label       string        `json:"label,omitempty"`
 	Finished    int           `json:"finished_pomodoros"`
 	Pomodoros   []pomodoroOut `json:"pomodoros,omitempty"`
 	RoutineLeft []string      `json:"routine_left,omitempty"`
 }
 
-// recorded is whether anything but the journal is on m: an evening's entry
-// doesn't make a morning of the day.
+// recorded is whether anything but the journal or a skip is on m: an evening's
+// entry doesn't make a morning of the day.
 func recorded(m *sync.Morning) bool {
-	return m.Label != nil || len(m.Pomodoros) > 0 || len(m.Deleted) > 0 || len(m.Routine) > 0 || m.AlarmAt != nil || m.DismissedAt != nil || m.Journal == nil
+	return m.Label != nil || len(m.Pomodoros) > 0 || len(m.Deleted) > 0 || len(m.Routine) > 0 || m.AlarmAt != nil || m.DismissedAt != nil || (m.Journal == nil && m.Skip == nil)
 }
 
 // routine is the user's checklist, empty when they have none.
@@ -173,13 +180,15 @@ func left(items []sync.RoutineItem, m *sync.Morning) []string {
 }
 
 func describe(day string, m *sync.Morning, s sync.Settings, loc *time.Location) dayOut {
-	out := dayOut{Day: day}
+	out := dayOut{Day: day, Skipped: m.Skipped()}
 	if m == nil || !recorded(m) {
 		return out
 	}
 	clock := func(ms int64) string { return time.UnixMilli(ms).In(loc).Format("15:04") }
 	out.Recorded = true
-	out.RoutineLeft = left(routine(s), m)
+	if !out.Skipped {
+		out.RoutineLeft = left(routine(s), m)
+	}
 	if m.Label != nil {
 		out.Label = *m.Label
 	}
@@ -297,7 +306,7 @@ func getHistory(ctx context.Context, h *Handler, userID int64, args json.RawMess
 		out.Day = d.Format("Mon ") + day
 		days = append(days, out)
 		// Today isn't over, so only past mornings count as missed.
-		if i > 0 && out.Recorded {
+		if i > 0 && out.Recorded && !out.Skipped {
 			for _, it := range items {
 				if isDue(it, day) {
 					due[it.Name]++
@@ -418,6 +427,29 @@ func setRoutineDone(ctx context.Context, h *Handler, userID int64, args json.Raw
 		return nil, err
 	}
 	return getToday(ctx, h, userID, json.RawMessage(`{"today":"`+in.Today+`"}`))
+}
+
+func setDaySkipped(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {
+	var in struct {
+		Day     string
+		Skipped *bool
+	}
+	if err := json.Unmarshal(args, &in); err != nil {
+		return nil, fail("arguments must be {day, skipped}")
+	}
+	if _, err := time.Parse(dayLayout, in.Day); err != nil {
+		return nil, fail("day must be YYYY-MM-DD")
+	}
+	loc, settings, err := h.zone(ctx, userID)
+	if err != nil {
+		return nil, err
+	}
+	skip := sync.Tick{Done: in.Skipped == nil || *in.Skipped, At: time.Now().UnixMilli()}
+	m, err := h.sync.PutMorning(ctx, userID, sync.Morning{Day: in.Day, Skip: &skip})
+	if err != nil {
+		return nil, err
+	}
+	return describe(in.Day, &m, settings, loc), nil
 }
 
 func setLabel(ctx context.Context, h *Handler, userID int64, args json.RawMessage) (any, error) {

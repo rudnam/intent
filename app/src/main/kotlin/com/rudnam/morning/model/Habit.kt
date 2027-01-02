@@ -64,9 +64,14 @@ class HabitDays(val today: LocalDate, mornings: List<Morning>) {
 
     fun done(h: Habit, day: LocalDate): Boolean = byDay[day.toString()]?.done(h) == true
 
+    fun skipped(day: LocalDate): Boolean = byDay[day.toString()]?.skipped == true
+
+    /** Whether [day] goes into the count: it was due, and not skipped unless it was done anyway. */
+    fun counted(h: Habit, day: LocalDate): Boolean = h.isOwedOn(day) && (!skipped(day) || done(h, day))
+
     fun mark(h: Habit, day: LocalDate): Mark = when {
         done(h, day) -> Mark.Done
-        !h.isOwedOn(day) -> Mark.Off
+        !h.isOwedOn(day) || skipped(day) -> Mark.Off
         day > today -> Mark.Later
         else -> Mark.Open
     }
@@ -82,7 +87,7 @@ class HabitDays(val today: LocalDate, mornings: List<Morning>) {
     /** Done and due over [days], for Review. */
     fun tally(h: Habit, days: List<LocalDate>): Pair<Int, Int> =
         if (h.times > 0) days.count { done(h, it) } to maxOf(1, Math.round(days.size * h.times / 7f))
-        else days.filter(h::isOwedOn).let { due -> due.count { done(h, it) } to due.size }
+        else days.filter { counted(h, it) }.let { due -> due.count { done(h, it) } to due.size }
 }
 
 /** A habit's last twelve weeks. */
@@ -99,7 +104,7 @@ data class History(
     /** Time spent on it in pomodoros, ever. */
     val minutes: Long,
 ) {
-    data class Week(val days: List<LocalDate>, val done: List<Boolean>)
+    data class Week(val days: List<LocalDate>, val done: List<Boolean>, val skipped: List<Boolean>)
 
     companion object {
         const val WEEKS = 12
@@ -108,10 +113,10 @@ data class History(
             val all = HabitDays(today, mornings)
             val weeks = (WEEKS - 1 downTo 0).map { back ->
                 val days = weekOf(today.minus(back.toLong(), ChronoUnit.WEEKS))
-                Week(days, days.map { it <= today && all.done(h, it) })
+                Week(days, days.map { it <= today && all.done(h, it) }, days.map(all::skipped))
             }
             val counts = weeks.map { w -> w.done.count { it } }
-            val due = (0L until 30L).map(today::minusDays).filter(h::isOwedOn)
+            val due = (0L until 30L).map(today::minusDays).filter { all.counted(h, it) }
             return History(
                 weeks,
                 n = if (h.times > 0) counts.count { it >= h.times } else due.count { all.done(h, it) },

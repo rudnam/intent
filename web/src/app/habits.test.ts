@@ -17,6 +17,7 @@ import {
   tally,
   updateHabit,
 } from './habits.ts';
+import { mergeLocal } from './store.ts';
 
 test('newHabitId generates 10 alphanumeric chars and avoids collisions', () => {
   const id = newHabitId();
@@ -115,6 +116,23 @@ test('a full pomodoro on a habit does it, under its former names too', () => {
   // A habit that is ticked isn't done by its name on a pomodoro; ticks count either way.
   assert.equal(isDone({ id: 'e', name: 'Exam' }, on(full('Exam'))), false);
   assert.equal(isDone(h, { day: '2026-12-29', pomodoros: [], routine: { e: { done: true, at: 1 } } }), true);
+});
+
+test('a skipped day asks for nothing and leaves the count, but what was done on it counts', () => {
+  const today = '2026-12-30'; // a Wednesday
+  const skip = { done: true, at: 1 };
+  const day = (d: string, done: boolean): Morning => ({ day: d, pomodoros: [], skip, routine: { a: { done, at: 1 } } });
+  const mornings = { '2026-12-27': day('2026-12-27', true), '2026-12-28': day('2026-12-28', false), '2026-12-31': day('2026-12-31', false) };
+  const anki: Habit = { id: 'a', name: 'Anki' };
+  assert.deepEqual(Object.values(mornings).map((m) => markOn(anki, m.day, today, m)), ['done', 'off', 'off']);
+  const h = historyOf(anki, mornings, today);
+  assert.deepEqual([h.n, h.of], [1, 29]);
+  assert.deepEqual(h.weeks[11].skipped.slice(0, 3), [true, true, false]);
+  assert.deepEqual(tally(anki, mornings, ['2026-12-27', '2026-12-28', '2026-12-29']), { done: 1, of: 2 });
+  // Taken back, it's due again; the later change wins.
+  const back = mergeLocal(mornings['2026-12-28'], { day: '2026-12-28', pomodoros: [], skip: { done: false, at: 2 } });
+  assert.equal(markOn(anki, back.day, today, back), 'open');
+  assert.equal(mergeLocal(back, { day: back.day, pomodoros: [], skip }).skip?.done, false);
 });
 
 test('marks, history and tallies', () => {

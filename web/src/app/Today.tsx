@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
-import { counts, pomodoroLabel, type Habit, type Morning, type Settings } from './api.ts';
+import { EditDay } from './EditDay.tsx';
+import { counts, pomodoroLabel, type Habit, type Morning, type Settings, type Tick } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
 import { Habits } from './Habits.tsx';
 import type { Data } from './store.ts';
@@ -14,15 +15,19 @@ type Props = {
   onStart: () => void;
   onSettings: (change: Partial<Settings>) => void;
   onTick: (id: string, done: boolean) => void;
+  /** Skips day, or takes that back. */
+  onSkip: (day: string, skip?: Tick) => void;
   /** Starts a pomodoro on a habit. */
   onStartHabit: (habit: Habit) => void;
   /** Opens a habit's history. */
   onOpenHabit: (habit: Habit) => void;
 };
 
-export function Today({ today, data, onStart, onSettings, onTick, onStartHabit, onOpenHabit }: Props) {
+export function Today({ today, data, onStart, onSettings, onTick, onSkip, onStartHabit, onOpenHabit }: Props) {
   const m = data.mornings[today];
   const s = data.settings;
+  // The day whose skip sheet is open.
+  const [skipping, setSkipping] = useState<string>();
   const [picking, setPicking] = useState(false);
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart(today), i)).filter((d) => d <= today);
   const win = windowOf(week.map((d) => data.mornings[d]));
@@ -31,7 +36,11 @@ export function Today({ today, data, onStart, onSettings, onTick, onStartHabit, 
     <main className="wrap today enter">
       <section className="card focus">
         <div className="head">
-          <h1>{label(today)}</h1>
+          <h1>
+            <button aria-haspopup="dialog" onClick={() => setSkipping(today)}>
+              {label(today)}
+            </button>
+          </h1>
           <div className="anchor">
             <button className="chip" aria-expanded={picking} onClick={() => setPicking((p) => !p)}>
               {s.label || w.whatAreYouOn}
@@ -80,6 +89,15 @@ export function Today({ today, data, onStart, onSettings, onTick, onStartHabit, 
           ))}
         </section>
       </aside>
+      {skipping && (
+        <EditDay
+          day={skipping}
+          m={{ day: skipping, pomodoros: [], skip: data.mornings[skipping]?.skip }}
+          items={[]}
+          onSave={(_ticks, _deleted, skip) => onSkip(skipping, skip)}
+          onClose={() => setSkipping(undefined)}
+        />
+      )}
     </main>
   );
 }

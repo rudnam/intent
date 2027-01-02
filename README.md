@@ -12,7 +12,9 @@ phone works without signing in.
   the log, so deleting the pomodoro takes it back; a renamed habit keeps its former
   names for its older ones). Today lists them, each with its week, Su to Sa: filled
   when done, a ring when it was due, a speck when it wasn't asked for. A name opens the
-  last twelve weeks; the play button starts a pomodoro on that habit. Add, change and
+  last twelve weeks; the play button starts a pomodoro on that habit. A day out can be
+  skipped (tap the date on Today, or the day in the Log): nothing is due on it, it
+  leaves the counts, and what was done anyway still counts. Add, change and
   reorder them in Settings (on the web, under Edit).
 - **Widgets** (`widget/Widgets.kt`, plain RemoteViews): today's habits with their week
   (4×3; the names alone when made narrow), and the next one only (4×1), which counts down
@@ -68,7 +70,7 @@ pomodoro runs (the tab title counts down; Space pauses) and the Log.
   carries the start of its `run`, and the server refuses more from a stopped one).
 - **MCP:** `https://intent.rudnam.com/mcp` (Streamable HTTP, OAuth with dynamic
   client registration), for Claude: `get_today`, `get_history` (with the habits
-  missed most, and week by week those that are a number of times a week), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label` and `set_routine_done`.
+  missed most, and week by week those that are a number of times a week), `stop_pomodoro`, `delete_pomodoros`, `set_focus_label`, `set_routine_done` and `set_day_skipped`.
   Journal entries are never included.
 
 ```sh

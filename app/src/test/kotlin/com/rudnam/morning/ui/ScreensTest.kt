@@ -191,14 +191,14 @@ class ScreensTest {
 
     @Test fun editDetails() = shot("15-edit-details") {
         fun p(h: Int, m: Int) = Pomodoro(t(15, h, m), t(15, h, m) + 25 * 60_000, true)
-        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30))).ticked(2), items, { _, _ -> }, {})
+        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30))).ticked(2), items, { _, _, _ -> }, {})
     }
 
     /** A habit done by a pomodoro is taken back by deleting that, not by its check. */
     @Test fun aDaysHabitsFollowItsPomodoros() {
         var saved: Pair<Map<String, Tick>, Set<Long>>? = null
         val p = Pomodoro(t(15, 5, 30), t(15, 5, 55), true, "FE exam")
-        compose.setContent { MorningTheme { EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p)), items, { a, b -> saved = a to b }, {}) } }
+        compose.setContent { MorningTheme { EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p)), items, { a, b, _ -> saved = a to b }, {}) } }
         compose.onNodeWithText("FE exam").assertIsOn().assertIsNotEnabled()
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("FE exam").assertIsOff().assertIsEnabled()
@@ -235,6 +235,29 @@ class ScreensTest {
         assertEquals(Habit("", "Gym", times = 4, pomodoro = true), saved?.copy(id = ""))
     }
 
+    @Test fun aDayIsSkippedAndBack() {
+        val saved = mutableListOf<Boolean?>()
+        var m by mutableStateOf<Morning?>(null)
+        compose.setContent { MorningTheme { androidx.compose.runtime.key(m) { EditDay(editDay, m, emptyList(), { _, _, s -> saved += s?.done; m = Morning(editDay.toString(), skip = s) }, {}) } } }
+        compose.onNodeWithText("Skip day").assertIsOff().performClick()
+        compose.onNodeWithText("Save").performClick()
+        compose.onNodeWithText("Skip day").assertIsOn().performClick()
+        compose.onNodeWithText("Save").performClick()
+        // Left as it was, nothing is sent.
+        compose.onNodeWithText("Save").performClick()
+        assertEquals(listOf(true, false, null), saved)
+    }
+
+    private fun Morning.skip() = copy(skip = Tick(true, 1))
+
+    @Test fun todaySkipped() = shot("2c-today-skipped") { today(Morning("2026-12-15").skip()) }
+
+    @Test fun skipToday() = shot("15b-skip-day") { EditDay(today, Morning("2026-12-15").skip(), emptyList(), { _, _, _ -> }, {}) }
+
+    @Test fun habitHistorySkipped() = shot("16c-habit-skipped") {
+        HabitScreen(items[0], past.map { if (it.day in listOf("2026-12-12", "2026-12-05", "2026-12-04")) Morning(it.day).skip() else it }, today, {}, {})
+    }
+
     @Test fun habitHistory() = shot("16-habit") { HabitScreen(items[1], past, today, {}, {}) }
 
     @Test fun habitHistoryWeekly() = shot("16b-habit-weekly") { HabitScreen(items[2], past, today, {}, {}) }
@@ -252,7 +275,7 @@ class ScreensTest {
     @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
 
     @Test fun jaEditDetails() = shotJa("ja-4-edit-details") {
-        EditDay(editDay, Morning(editDay.toString()), items, { _, _ -> }, {})
+        EditDay(editDay, Morning(editDay.toString()), items, { _, _, _ -> }, {})
     }
 
     @Composable

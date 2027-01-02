@@ -60,7 +60,10 @@ private val DayWidth = 20.dp
 fun HabitsCard(habits: List<Habit>, days: HabitDays, onTick: (String, Boolean) -> Unit, onStart: (Habit) -> Unit, onOpen: (Habit) -> Unit, onAdd: () -> Unit) {
     Panel(contentPadding = PaddingValues(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 6.dp)) {
         Row(Modifier.fillMaxWidth().heightIn(min = 26.dp), verticalAlignment = Alignment.CenterVertically) {
-            Text(words.habits, style = MaterialTheme.typography.titleMedium, modifier = Modifier.weight(1f))
+            Row(Modifier.weight(1f), verticalAlignment = Alignment.CenterVertically) {
+                Text(words.habits, style = MaterialTheme.typography.titleMedium)
+                if (days.skipped(days.today)) Text(" · ${words.skipped}", style = MaterialTheme.typography.bodySmall, color = Palette.Done, maxLines = 1)
+            }
             if (habits.isNotEmpty()) {
                 Row(Modifier.clearAndSetSemantics {}) {
                     days.week.forEachIndexed { i, d ->

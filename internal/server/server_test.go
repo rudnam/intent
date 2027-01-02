@@ -268,6 +268,27 @@ func TestMCPConnectAndTools(t *testing.T) {
 		t.Errorf("habits in the history: %s", got)
 	}
 
+	// Skipping a day: nothing on it is missed, a device that doesn't know of it
+	// keeps it, the later change wins, and it can be taken back.
+	if got := tool("set_day_skipped", `{"day":"2027-01-06"}`); !strings.Contains(got, `\"skipped\":true`) || strings.Contains(got, "routine_left") {
+		t.Errorf("set_day_skipped: %s", got)
+	}
+	call(t, c, srv, "PUT", "/api/mornings/2027-01-06", `{"pomodoros":[]}`, nil)
+	call(t, c, srv, "PUT", "/api/mornings/2027-01-06", `{"pomodoros":[],"skip":{"done":false,"at":5}}`, nil)
+	if got := tool("get_history", `{"today":"2027-01-07","days":7}`); strings.Contains(got, `\"missed\":`) || !strings.Contains(got, `\"skipped\":true`) ||
+		!strings.Contains(got, `{\"week_of\":\"2027-01-03\",\"done\":2}`) {
+		t.Errorf("the history with a skipped day: %s", got)
+	}
+	if got := tool("set_day_skipped", `{"day":"2027-01-06","skipped":false}`); strings.Contains(got, "skipped") || !strings.Contains(got, `\"routine_left\":[\"Exam\"]`) {
+		t.Errorf("a day no longer skipped: %s", got)
+	}
+	if got := tool("set_day_skipped", `{"day":"2027-01-04"}`); !strings.Contains(got, `\"recorded\":false,\"skipped\":true`) {
+		t.Errorf("skipping a day with nothing on it: %s", got)
+	}
+	if got := tool("set_day_skipped", `{"day":"yesterday"}`); !strings.Contains(got, "YYYY-MM-DD") {
+		t.Errorf("skipping no date: %s", got)
+	}
+
 	// The journal: kept by a device that doesn't know it, and never shown to Claude,
 	// even when a phone not yet updated still sends the switch that allowed it.
 	entry := `{"pomodoros":[],"journal":{"text":"Forms finally work.","tomorrow":"Exercise 2.6","at":5,"base":0,"by":"phone"}}`

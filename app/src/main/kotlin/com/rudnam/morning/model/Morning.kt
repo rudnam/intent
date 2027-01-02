@@ -32,9 +32,13 @@ data class Morning(
     val routine: Map<String, Tick> = emptyMap(),
     /** Start times of the pomodoros deleted from this day, so another device can't bring them back. */
     val deleted: List<Long> = emptyList(),
+    /** Whether the day is skipped, so no habit is due on it, and when that last changed. */
+    val skip: Tick? = null,
     /** What was once written about the day. No longer shown; kept as it came. */
     val journal: JsonObject? = null,
 ) {
+    val skipped: Boolean get() = skip?.done == true
+
     /** Pomodoros that ended and count, stopped-early ones included. */
     val finished: Int get() = pomodoros.count { it.end != null && it.counts }
 

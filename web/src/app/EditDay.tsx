@@ -2,21 +2,22 @@ import { useEffect, useRef, useState } from 'react';
 import { counts, type Morning, type Habit, type Tick } from './api.ts';
 import { clock, label } from './days.ts';
 import { HabitTick } from './Habits.tsx';
-import { finishedOn } from './habits.ts';
+import { finishedOn, isSkipped } from './habits.ts';
 import { w } from './words.ts';
 
 type Props = {
   day: string;
   m?: Morning;
   items: Habit[];
-  onSave: (ticks: Record<string, Tick>, deleted: number[]) => void;
+  onSave: (ticks: Record<string, Tick>, deleted: number[], skip?: Tick) => void;
   onClose: () => void;
 };
 
-/** A day's details, as on the phone: pomodoros to delete and the habits to fix. Nothing changes until Save. */
+/** A day's details, as on the phone: whether it's skipped, pomodoros to delete and the habits to fix. Nothing changes until Save. */
 export function EditDay({ day, m, items, onSave, onClose }: Props) {
   const [gone, setGone] = useState<number[]>([]);
   const [ticks, setTicks] = useState<Record<string, Tick>>({});
+  const [skip, setSkip] = useState(isSkipped(m));
   const pomodoros = (m?.pomodoros ?? []).filter(counts);
   const dialog = useRef<HTMLDialogElement>(null);
   useEffect(() => dialog.current?.showModal(), []);
@@ -31,6 +32,10 @@ export function EditDay({ day, m, items, onSave, onClose }: Props) {
       <div className="sheet">
         <h2 id="edit-title">{label(day)}</h2>
         <div className="body">
+          <button type="button" className="skip" role="switch" aria-checked={skip} onClick={() => setSkip(!skip)}>
+            {w.skipDay}
+            <i className="switch" />
+          </button>
           {pomodoros.length > 0 && <h3>{w.pomodoros}</h3>}
           <ul>
             {pomodoros.map((p) => {
@@ -69,7 +74,7 @@ export function EditDay({ day, m, items, onSave, onClose }: Props) {
           <button className="quiet" onClick={() => dialog.current?.close()}>
             {w.cancel}
           </button>
-          <button className="quiet save" onClick={() => (onSave(ticks, gone), dialog.current?.close())}>
+          <button className="quiet save" onClick={() => (onSave(ticks, gone, skip === isSkipped(m) ? undefined : { done: skip, at: Date.now() }), dialog.current?.close())}>
             {w.save}
           </button>
         </div>

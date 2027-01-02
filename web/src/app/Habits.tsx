@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import type { Habit, Morning } from './api.ts';
-import { addHabit, finishedOn, isDone, isDueOn, markOn, MAX_HABIT_NAME, MAX_HABITS, moveHabit, removeHabit, updateHabit, weekOf } from './habits.ts';
+import { addHabit, finishedOn, isDone, isDueOn, isSkipped, markOn, MAX_HABIT_NAME, MAX_HABITS, moveHabit, removeHabit, updateHabit, weekOf } from './habits.ts';
 import { Rolling } from './Rolling.tsx';
 import { w } from './words.ts';
 
@@ -28,7 +28,10 @@ export function Habits({ habits, today, mornings, onTick, onStart, onOpen, onCha
   return (
     <section className="habits">
       <div className="rhead">
-        <h2>{w.habits}</h2>
+        <h2>
+          {w.habits}
+          {isSkipped(m) && <span className="tag"> · {w.skipped}</span>}
+        </h2>
         <div className="rhead-actions">
           <button type="button" className={`rbtn${editing ? ' accent' : ''}`} aria-label={editing ? w.doneEditing : w.editHabits} onClick={() => setEditing((e) => !e)}>
             {editing ? w.done : habits.length ? w.edit : w.add}

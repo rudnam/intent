@@ -1,5 +1,6 @@
 import { EditDay } from './EditDay.tsx';
 import { counts, pomodoroLabel, type Morning, type Habit, type Tick } from './api.ts';
+import { isSkipped } from './habits.ts';
 import { addDays, clock, parseDay, short } from './days.ts';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf, type Window } from './timeline.ts';
@@ -37,12 +38,13 @@ type Props = {
   open?: string;
   onOpen: (day?: string) => void;
   onTimeSpent: () => void;
-  onSave: (day: string, ticks: Record<string, Tick>, deleted: number[]) => void;
+  onSave: (day: string, ticks: Record<string, Tick>, deleted: number[], skip?: Tick) => void;
 };
 
 /** The columns of a row, which opens the day. */
 function Day({ r, win, onOpen }: { r: Row; win: Window; onOpen: () => void }) {
-  const text = focus(r.m);
+  const pomodoros = focus(r.m);
+  const text = pomodoros === '—' && isSkipped(r.m) ? w.skipped : pomodoros;
   return (
     <button className="tr" aria-haspopup="dialog" onClick={onOpen}>
       <span className="day">{short(r.day)}</span>
@@ -105,7 +107,7 @@ export function Log({ mornings, today, items, open, onOpen, onTimeSpent, onSave 
           day={open}
           m={mornings[open]}
           items={items}
-          onSave={(ticks, deleted) => onSave(open, ticks, deleted)}
+          onSave={(...changes) => onSave(open, ...changes)}
           onClose={() => onOpen(undefined)}
         />
       )}
