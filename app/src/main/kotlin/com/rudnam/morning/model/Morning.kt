@@ -50,6 +50,10 @@ data class Morning(
 
     fun done(habit: Habit): Boolean = routine[habit.id]?.done == true || finished(habit)
 
+    /** Whole minutes of pomodoros on [habit]: those that count, for as long as they ran. */
+    fun minutesOn(habit: Habit): Long =
+        pomodoros.filter { it.end != null && it.counts && habit.isNamed(pomodoroLabel(it)) }.sumOf { it.end!! - it.start } / 60_000
+
     /** The morning without the pomodoros that started at [starts]. */
     fun delete(starts: Set<Long>): Morning =
         if (starts.isEmpty()) this

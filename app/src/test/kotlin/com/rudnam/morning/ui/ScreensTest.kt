@@ -29,7 +29,6 @@ import com.github.takahirom.roborazzi.captureScreenRoboImage
 import com.rudnam.morning.R
 import com.rudnam.morning.focus.FocusState
 import com.rudnam.morning.focus.Phase
-import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.HabitDays
 import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.Morning
@@ -41,6 +40,8 @@ import androidx.compose.ui.test.assertIsEnabled
 import androidx.compose.ui.test.assertIsNotEnabled
 import androidx.compose.ui.test.assertIsOff
 import androidx.compose.ui.test.assertIsOn
+import androidx.compose.ui.test.hasText
+import androidx.compose.ui.test.isToggleable
 import androidx.compose.ui.test.performScrollTo
 import androidx.compose.runtime.setValue
 import com.rudnam.morning.model.Settings
@@ -185,26 +186,53 @@ class ScreensTest {
         today(Morning("2026-12-15", pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 56), true))), now = t(15, 6, 2), update = "1.4")
     }
 
-    @Test fun log() = shot("6-log") { logScreen() }
+    private val withPomodoros = listOf(
+        Pomodoro(t(15, 5, 30), t(15, 5, 55), true, "FE exam"),
+        Pomodoro(t(15, 6, 0), t(15, 6, 25), true, "Full Stack Open"),
+    )
 
-    private val editDay = LocalDate.of(2026, 12, 15)
+    @Composable
+    private fun progress(mornings: List<Morning> = past + Morning("2026-12-15", pomodoros = withPomodoros).ticked(1)) =
+        ProgressScreen(mornings.map { if (it.day in listOf("2026-12-05", "2026-12-06")) Morning(it.day).skip() else it }, items, today, { _, _, _ -> }, { _, _ -> }, { _, _ -> })
 
-    @Test fun editDetails() = shot("15-edit-details") {
-        fun p(h: Int, m: Int) = Pomodoro(t(15, h, m), t(15, h, m) + 25 * 60_000, true)
-        EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p(5, 30), p(6, 0), p(6, 30))).ticked(2), items, { _, _, _ -> }, {})
-    }
+    @Test fun progressMonth() = shot("6-progress") { progress() }
 
-    /** A habit done by a pomodoro is taken back by deleting that, not by its check. */
-    @Test fun aDaysHabitsFollowItsPomodoros() {
-        var saved: Pair<Map<String, Tick>, Set<Long>>? = null
-        val p = Pomodoro(t(15, 5, 30), t(15, 5, 55), true, "FE exam")
-        compose.setContent { MorningTheme { EditDay(editDay, Morning(editDay.toString(), pomodoros = listOf(p)), items, { a, b, _ -> saved = a to b }, {}) } }
-        compose.onNodeWithText("FE exam").assertIsOn().assertIsNotEnabled()
+    @Test fun progressEmpty() = shot("6b-progress-empty") { ProgressScreen(emptyList(), emptyList(), today, { _, _, _ -> }, { _, _ -> }, { _, _ -> }) }
+
+    @Test fun jaProgress() = shotJa("ja-2-progress") { progress() }
+
+    /** A day's habits are ticked there and then; one done by a pomodoro is taken back by deleting that. */
+    @Test fun aDayIsPutRight() {
+        val p = withPomodoros[0]
+        var m by mutableStateOf(Morning("2026-12-15", pomodoros = listOf(p)))
+        val did = mutableListOf<String>()
+        compose.setContent {
+            MorningTheme {
+                ProgressScreen(
+                    past + m, items, today,
+                    onTick = { d, id, on -> did += "$d $id $on"; m = m.tick(id, on, 1) },
+                    onSkip = { d, on -> did += "$d skip $on"; m = m.copy(skip = Tick(on, 1)) },
+                    onDelete = { d, q -> did += "$d delete ${q.start == p.start}"; m = m.delete(setOf(q.start)) },
+                )
+            }
+        }
+        compose.onNodeWithText("Anki").performScrollTo().performClick()
+        compose.onNodeWithText("Anki").assertIsOn()
+        compose.onNode(hasText("FE exam") and isToggleable()).assertIsOn().assertIsNotEnabled()
+        compose.onNodeWithText("5:30–5:55").performScrollTo().performClick()
         compose.onNodeWithText("Delete").performClick()
         compose.onNodeWithText("FE exam").assertIsOff().assertIsEnabled()
-        compose.onNodeWithText("Anki").performClick()
-        compose.onNodeWithText("Save").performClick()
-        assertEquals(mapOf("anki" to true) to setOf(p.start), saved?.let { (a, b) -> a.mapValues { it.value.done } to b })
+        compose.onNodeWithText("Skip day").performScrollTo().performClick()
+        compose.onNodeWithText("Undo skip").performClick()
+        // Another day, then another month.
+        compose.onNodeWithContentDescription("Mo 14 Dec", substring = true).performScrollTo().performClick()
+        compose.onNodeWithText("Gym").performScrollTo().performClick()
+        compose.onNodeWithContentDescription("Earlier month").performScrollTo().performClick()
+        compose.onNodeWithText("November").assertExists()
+        compose.onNodeWithText("Mo 30").assertExists()
+        assertEquals(
+            listOf("2026-12-15 anki true", "2026-12-15 delete true", "2026-12-15 skip true", "2026-12-15 skip false", "2026-12-14 gym false"), did,
+        )
     }
 
     @Test fun todaysHabitsAreTickedStartedAndOpened() {
@@ -235,24 +263,11 @@ class ScreensTest {
         assertEquals(Habit("", "Gym", times = 4, pomodoro = true), saved?.copy(id = ""))
     }
 
-    @Test fun aDayIsSkippedAndBack() {
-        val saved = mutableListOf<Boolean?>()
-        var m by mutableStateOf<Morning?>(null)
-        compose.setContent { MorningTheme { androidx.compose.runtime.key(m) { EditDay(editDay, m, emptyList(), { _, _, s -> saved += s?.done; m = Morning(editDay.toString(), skip = s) }, {}) } } }
-        compose.onNodeWithText("Skip day").assertIsOff().performClick()
-        compose.onNodeWithText("Save").performClick()
-        compose.onNodeWithText("Skip day").assertIsOn().performClick()
-        compose.onNodeWithText("Save").performClick()
-        // Left as it was, nothing is sent.
-        compose.onNodeWithText("Save").performClick()
-        assertEquals(listOf(true, false, null), saved)
-    }
-
     private fun Morning.skip() = copy(skip = Tick(true, 1))
 
     @Test fun todaySkipped() = shot("2c-today-skipped") { today(Morning("2026-12-15").skip()) }
 
-    @Test fun skipToday() = shot("15b-skip-day") { EditDay(today, Morning("2026-12-15").skip(), emptyList(), { _, _, _ -> }, {}) }
+    @Test fun skipToday() = shot("15-skip-day") { Ask("Tu 15 Dec", null, "Skip day", {}, {}) }
 
     @Test fun habitHistorySkipped() = shot("16c-habit-skipped") {
         HabitScreen(items[0], past.map { if (it.day in listOf("2026-12-12", "2026-12-05", "2026-12-04")) Morning(it.day).skip() else it }, today, {}, {})
@@ -270,43 +285,7 @@ class ScreensTest {
 
     @Test fun jaHabitSheet() = shotJa("ja-6-habit-sheet") { HabitSheet(items[2], {}, {}, {}) }
 
-    @Test fun review() = shot("18-review") { ReviewScreen(past + Morning("2026-12-15").ticked(1), items, today) }
-
-    @Test fun jaLog() = shotJa("ja-2-log") { logScreen() }
-
-    @Test fun jaEditDetails() = shotJa("ja-4-edit-details") {
-        EditDay(editDay, Morning(editDay.toString()), items, { _, _, _ -> }, {})
-    }
-
-    @Composable
-    private fun logScreen() {
-        fun p(d: Int, h: Int, m: Int, done: Boolean = true) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, done)
-        val mornings = listOf(
-            Morning("2026-11-27", label = "CS50 AI", pomodoros = listOf(p(27, 5, 35))),
-            Morning("2026-11-30", label = "CS50 AI", pomodoros = listOf(p(30, 5, 30), p(30, 6, 0))),
-            Morning("2026-12-10", label = "Full Stack Open", pomodoros = listOf(p(10, 5, 36), p(10, 6, 6), p(10, 6, 36))),
-            Morning("2026-12-11", label = "Full Stack Open", pomodoros = listOf(p(11, 5, 12))),
-            Morning("2026-12-13").ticked(5),
-            Morning("2026-12-14", label = "Full Stack Open", pomodoros = listOf(p(14, 5, 33), p(14, 6, 3, done = false))),
-            Morning("2026-12-15", label = "Full Stack Open", pomodoros = listOf(p(15, 5, 31))),
-        ) // the log shows times only (H:mm), so November rows can borrow December timestamps
-        LogScreen(LogRows.build(mornings, today, zone), today) {}
-    }
-
     @Test fun settings() = shot("7-settings") { SettingsScreen(settings, a = SettingsActions(), email = "you@example.com") }
-
-    @Test fun timeSpent() = shot("14-time-spent") {
-        fun p(d: Int, h: Int, m: Int) = Pomodoro(t(d, h, m), t(d, h, m) + 25 * 60_000, true)
-        TimeSpentScreen(
-            listOf(
-                Morning("2026-12-10", label = "Full Stack Open", pomodoros = listOf(p(10, 5, 36), p(10, 6, 6), p(10, 6, 36))),
-                Morning("2026-12-11", label = "CS50x", pomodoros = listOf(p(11, 5, 12))),
-                Morning("2026-12-14", label = "Full Stack Open", pomodoros = listOf(p(14, 5, 33), p(14, 6, 3))),
-                Morning("2026-12-15", label = "Anki", pomodoros = listOf(Pomodoro(t(15, 5, 31), t(15, 5, 46), false))),
-            ),
-            today,
-        ) {}
-    }
 
     @Test fun focusing() = shot("11-focusing") {
         val start = t(15, 6, 12)

@@ -4,7 +4,7 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
   <title>Intent</title>
-  <meta name="description" content="A few habits and pomodoros on one thing at a time, kept in a plain log." data-ja-content="いくつかの習慣と、ひとつのことに取り組むポモドーロ。すべてシンプルな記録に。">
+  <meta name="description" content="A few habits and pomodoros on one thing at a time." data-ja-content="いくつかの習慣と、ひとつのことに取り組むポモドーロ。">
   <meta name="theme-color" content="#0E1840">
   <link rel="icon" href="/icon.svg" type="image/svg+xml">
   <link rel="preload" href="/fonts/inter_regular.ttf" as="font" type="font/ttf" crossorigin>
@@ -42,7 +42,7 @@
     </header>
     <div class="lead">
       <h1>Intent</h1>
-      <p data-ja="いくつかの習慣と、ひとつのことに取り組むポモドーロ。すべてシンプルな記録に。">A few habits and pomodoros on one thing at a time, kept in a plain log.</p>
+      <p data-ja="いくつかの習慣と、ひとつのことに取り組むポモドーロ。">A few habits and pomodoros on one thing at a time.</p>
       <div class="actions">
         <a class="btn light" href="https://play.google.com/store/apps/details?id=com.rudnam.morning" data-ja="Androidアプリを入手">Get the Android app</a>
         <a class="btn ghost" href="/app/" data-ja="Webで開く">Open on the web</a>
@@ -53,56 +53,62 @@
   <main>
     <section class="stage" aria-label="How Intent works" data-ja-aria-label="Intentの流れ">
       <div class="stage-nav" role="tablist" aria-orientation="vertical">
-        <button type="button" class="stage-tab" role="tab" id="tab-routine" aria-controls="scene-routine" aria-selected="true" data-stage="routine">
-          <span class="t routine">5:04</span>
-          <span class="tab-title" data-ja="習慣">Habits</span>
-          <span class="tab-copy" data-ja="毎日、曜日ごと、または週に数回。自分でチェックするか、ポモドーロで完了。今週の様子が、スマホでも、Webでも、ホーム画面のウィジェットでも見えます。">Every day, on set days or a few times a week, ticked or done by a pomodoro. See your week on your phone, the web or a home-screen widget.</span>
+        <button type="button" class="stage-tab" role="tab" id="tab-habits" aria-controls="scene-habits" aria-selected="true" data-stage="habits">
+          <span class="tab-title habits" data-ja="習慣">Habits</span>
+          <span class="tab-copy" data-ja="毎日、曜日ごと、または週に数回。自分でチェックするか、ポモドーロで完了。出かける日はスキップできます。">Every day, on set days or a few times a week. Tick one, or let a pomodoro do it. Skip the days you’re out.</span>
         </button>
         <button type="button" class="stage-tab" role="tab" id="tab-focus" aria-controls="scene-focus" aria-selected="false" data-stage="focus">
-          <span class="t focus">6:12</span>
-          <span class="tab-title" data-ja="集中">Focus</span>
-          <span class="tab-copy" data-ja="自分で決めたことにポモドーロで取り組む。スマホからでも、パソコンからでも。">Pomodoros on whatever you've chosen to focus on, from your phone or your laptop.</span>
+          <span class="tab-title focus" data-ja="集中">Focus</span>
+          <span class="tab-copy" data-ja="ひとつのことにポモドーロで取り組む。スマホからでも、パソコンからでも、ホーム画面のウィジェットからでも。">Pomodoros on one thing at a time, from your phone, your laptop or a home-screen widget.</span>
+        </button>
+        <button type="button" class="stage-tab" role="tab" id="tab-progress" aria-controls="scene-progress" aria-selected="false" data-stage="progress">
+          <span class="tab-title progress" data-ja="これまで">Progress</span>
+          <span class="tab-copy" data-ja="その日の習慣をこなすほど、輪が埋まっていきます。途切れて困る連続記録はありません。">Each day is a ring that fills as you do its habits. No streaks to lose.</span>
         </button>
       </div>
 
       <div class="stage-frame">
-        <div class="scene scene-routine is-active" id="scene-routine" role="tabpanel" aria-labelledby="tab-routine">
+        <div class="scene scene-habits is-active" id="scene-habits" role="tabpanel" aria-labelledby="tab-habits">
           <div class="rhead">
             <span class="rtitle" data-ja="習慣">Habits</span>
-            <span class="done-badge" id="demo-routine-badge" hidden data-ja="完了">Done</span>
+            <span class="week names" aria-hidden="true"></span>
           </div>
           <div class="rlist" role="group" aria-label="Habits preview" data-ja-aria-label="習慣のプレビュー">
-            <button type="button" class="ritem on" aria-pressed="true">
-              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <circle class="ring" cx="10" cy="10" r="8.5"/>
-                <circle class="fill" cx="10" cy="10" r="8.5"/>
-                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+            <button type="button" class="ritem" data-habit="stretch">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
               </svg>
-              <span class="name" data-ja="ストレッチ">Stretch</span>
+              <span class="name"><span data-ja="ストレッチ">Stretch</span></span>
+              <span class="week" aria-hidden="true"></span>
             </button>
-            <button type="button" class="ritem" aria-pressed="false">
-              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <circle class="ring" cx="10" cy="10" r="8.5"/>
-                <circle class="fill" cx="10" cy="10" r="8.5"/>
-                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+            <button type="button" class="ritem play" data-habit="reading">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/><path class="tri" d="M8 6.6v6.8l5.4-3.4z"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
               </svg>
-              <span class="name" data-ja="シャワー">Shower</span>
+              <span class="name"><span data-ja="読書">Reading</span></span>
+              <span class="week" aria-hidden="true"></span>
             </button>
-            <button type="button" class="ritem" aria-pressed="false">
-              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <circle class="ring" cx="10" cy="10" r="8.5"/>
-                <circle class="fill" cx="10" cy="10" r="8.5"/>
-                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+            <button type="button" class="ritem" data-habit="gym">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
               </svg>
-              <span class="name" data-ja="コーヒーを淹れる">Make coffee</span>
+              <span class="name"><span data-ja="ジム">Gym</span><span class="often" data-often></span></span>
+              <span class="week" aria-hidden="true"></span>
             </button>
-            <button type="button" class="ritem" aria-pressed="false">
-              <svg class="check" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true">
-                <circle class="ring" cx="10" cy="10" r="8.5"/>
-                <circle class="fill" cx="10" cy="10" r="8.5"/>
-                <path class="mark-path" d="M6.2 10.3L8.8 12.8L13.8 7.6"/>
+            <button type="button" class="ritem" data-habit="guitar">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
               </svg>
-              <span class="name" data-ja="今日の予定を確認">Review today</span>
+              <span class="name"><span data-ja="ギター">Guitar</span></span>
+              <span class="week" aria-hidden="true"></span>
             </button>
           </div>
         </div>
@@ -141,14 +147,71 @@
             <button type="button" class="focus-reset" id="demo-focus-reset" hidden data-ja="リセット">Reset</button>
           </div>
         </div>
+
+        <div class="scene scene-progress" id="scene-progress" role="tabpanel" aria-labelledby="tab-progress" hidden>
+          <span class="rtitle" data-ja="12月">December</span>
+          <div class="cal" id="demo-cal" aria-hidden="true"></div>
+        </div>
       </div>
     </section>
 
-    <section class="log">
-      <div class="panel">
-        <h2 data-ja="記録">The log</h2>
-        <div class="axis"><span></span><div><span>5:00</span><span>6:00</span><span>7:00</span><span>7:30</span></div></div>
-        <div id="rows"></div>
+    <section class="home">
+      <div class="home-screen">
+        <div class="widget next-widget">
+          <button type="button" id="demo-next">
+            <span class="next-text"><span class="often" id="demo-next-meta"></span><span id="demo-next-name"></span></span>
+            <span class="next-time" id="demo-next-time" hidden></span>
+            <svg class="check" id="demo-next-icon" width="24" height="24" viewBox="0 0 20 20" aria-hidden="true">
+              <circle class="ring" cx="10" cy="10" r="9.25"/><path class="tri" d="M8 6.6v6.8l5.4-3.4z"/>
+            </svg>
+          </button>
+        </div>
+        <div class="widget list-widget" role="group" aria-label="Habits widget preview" data-ja-aria-label="習慣ウィジェットのプレビュー">
+          <div class="rhead">
+            <span class="rtitle" data-ja="習慣">Habits</span>
+            <span class="week names" aria-hidden="true"></span>
+          </div>
+            <button type="button" class="ritem" data-habit="stretch">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
+              </svg>
+              <span class="name"><span data-ja="ストレッチ">Stretch</span></span>
+              <span class="week" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="ritem play" data-habit="reading">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/><path class="tri" d="M8 6.6v6.8l5.4-3.4z"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
+              </svg>
+              <span class="name"><span data-ja="読書">Reading</span></span>
+              <span class="week" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="ritem" data-habit="gym">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
+              </svg>
+              <span class="name"><span data-ja="ジム">Gym</span><span class="often" data-often></span></span>
+              <span class="week" aria-hidden="true"></span>
+            </button>
+            <button type="button" class="ritem" data-habit="guitar">
+              <svg class="check" width="22" height="22" viewBox="0 0 20 20" aria-hidden="true">
+                <circle class="ring" cx="10" cy="10" r="9.25"/>
+                <circle class="fill" cx="10" cy="10" r="10"/>
+                <path class="mark-path" d="M5.8 10.4l3 3 5.5-6"/>
+              </svg>
+              <span class="name"><span data-ja="ギター">Guitar</span></span>
+              <span class="week" aria-hidden="true"></span>
+            </button>
+        </div>
+      </div>
+      <div class="home-text">
+        <h2 data-ja="ホーム画面に">On your home screen</h2>
+        <p data-ja="アプリを開かずに、チェックしたりポモドーロを始めたり。残り時間もそのまま見えます。">Tick a habit or start its pomodoro without opening the app, and watch the time count down.</p>
       </div>
     </section>
   </main>

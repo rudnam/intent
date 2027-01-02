@@ -1,8 +1,7 @@
 import { useEffect } from 'react';
-import { counts, pomodoroLabel, type Habit, type Morning } from './api.ts';
+import type { Habit, Morning } from './api.ts';
 import { parseDay } from './days.ts';
-import { historyOf } from './habits.ts';
-import { format } from './timeSpent.ts';
+import { historyOf, minutesOn } from './habits.ts';
 import { w } from './words.ts';
 
 /** A habit's last twelve weeks, a column each, and how the last six compare with the six before. */
@@ -13,10 +12,7 @@ export function HabitPage({ habit, mornings, today, onBack }: { habit: Habit; mo
     addEventListener('keydown', esc);
     return () => removeEventListener('keydown', esc);
   });
-  const names = [habit.name, ...(habit.was ?? [])].map((n) => n.trim().toLowerCase());
-  const minutes = Object.values(mornings)
-    .flatMap((m) => m.pomodoros.filter((p) => p.end && counts(p) && names.includes((pomodoroLabel(p, m) ?? '').toLowerCase())))
-    .reduce((sum, p) => sum + (p.end! - p.start) / 60_000, 0);
+  const minutes = Object.values(mornings).reduce((sum, m) => sum + minutesOn(habit, m), 0);
   // A month is named over the first column that starts in it, unless the next one is too close.
   const month = (i: number) => parseDay(h.weeks[i].days[0]).getMonth();
   const named = h.weeks.map((_, i) => (i === 0 ? month(0) === month(2) : month(i) !== month(i - 1)));
@@ -25,7 +21,7 @@ export function HabitPage({ habit, mornings, today, onBack }: { habit: Habit; mo
     [w.the6Before, w.nDays(h.before)],
     habit.times ? [w.thisWeek, w.nOf(h.thisWeek, habit.times)] : [w.thisWeek, w.nDays(h.thisWeek)],
   ];
-  if (habit.pomodoro) rows.push([w.focusTime, format(Math.floor(minutes))]);
+  if (habit.pomodoro) rows.push([w.focusTime, w.minutesLong(minutes)]);
 
   return (
     <main className="wrap habit enter">

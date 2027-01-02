@@ -14,10 +14,12 @@ import {
   moveHabit,
   newHabitId,
   removeHabit,
-  tally,
+  dayShare,
+  minutesOn,
   updateHabit,
 } from './habits.ts';
 import { mergeLocal } from './store.ts';
+import { en } from './words.ts';
 
 test('newHabitId generates 10 alphanumeric chars and avoids collisions', () => {
   const id = newHabitId();
@@ -128,7 +130,6 @@ test('a skipped day asks for nothing and leaves the count, but what was done on 
   const h = historyOf(anki, mornings, today);
   assert.deepEqual([h.n, h.of], [1, 29]);
   assert.deepEqual(h.weeks[11].skipped.slice(0, 3), [true, true, false]);
-  assert.deepEqual(tally(anki, mornings, ['2026-12-27', '2026-12-28', '2026-12-29']), { done: 1, of: 2 });
   // Taken back, it's due again; the later change wins.
   const back = mergeLocal(mornings['2026-12-28'], { day: '2026-12-28', pomodoros: [], skip: { done: false, at: 2 } });
   assert.equal(markOn(anki, back.day, today, back), 'open');
@@ -153,6 +154,38 @@ test('marks, history and tallies', () => {
   assert.deepEqual([g.n, g.of, g.thisWeek], [1, 12, 3]);
 
   const week = ['2026-12-24', '2026-12-25', '2026-12-26', '2026-12-27', '2026-12-28', '2026-12-29', '2026-12-30'];
-  assert.deepEqual(tally(anki, mornings, week), { done: 1, of: 7 });
-  assert.deepEqual(tally(gym, mornings, week), { done: 3, of: 3 });
+});
+
+test("a day's share counts what was due or done anyway", () => {
+  const habits: Habit[] = [{ id: 'a', name: 'Anki' }, { id: 'g', name: 'Gym', times: 3 }, { id: 'm', name: 'Guitar', days: [1] }];
+  const on = (...ids: string[]): Morning => ({ day: '2026-12-29', pomodoros: [], routine: Object.fromEntries(ids.map((id) => [id, { done: true, at: 1 }])) });
+  // A Tuesday: Guitar isn't due, and Gym never is.
+  assert.deepEqual(dayShare(habits, '2026-12-29', undefined), { done: 0, of: 1 });
+  assert.deepEqual(dayShare(habits, '2026-12-29', on('g')), { done: 1, of: 2 });
+  assert.deepEqual(dayShare(habits, '2026-12-29', on('a', 'g', 'm')), { done: 3, of: 3 });
+  assert.deepEqual(dayShare(habits, '2026-12-28', on('a')), { done: 1, of: 2 });
+});
+
+test('minutes on a habit: pomodoros that count, under its names or the day\'s label', () => {
+  const M = 60_000;
+  const exam: Habit = { id: 'e', name: 'FE exam', was: ['Exam'] };
+  const m: Morning = {
+    day: '2026-12-29',
+    label: 'exam',
+    pomodoros: [
+      { start: 0, end: 25 * M, done: true },
+      { start: 30 * M, end: 40 * M, label: 'FE exam' },
+      { start: 50 * M, end: 75 * M, done: true, label: 'Japanese' },
+      // A slip and the one running.
+      { start: 80 * M, end: 80 * M + 30_000 },
+      { start: 90 * M },
+    ],
+  };
+  assert.equal(minutesOn(exam, m), 35);
+  assert.equal(minutesOn(exam, undefined), 0);
+});
+
+test('minutes read as hours and minutes', () => {
+  assert.equal(en.minutesLong(545), '9 h 05');
+  assert.equal(en.minutesLong(45), '45 min');
 });

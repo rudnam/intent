@@ -1,9 +1,10 @@
 import { useEffect, useRef, useState } from 'react';
-import { EditDay } from './EditDay.tsx';
 import { counts, pomodoroLabel, type Habit, type Morning, type Settings, type Tick } from './api.ts';
 import { addDays, clock, label, short, weekStart } from './days.ts';
 import { Habits } from './Habits.tsx';
+import { isSkipped } from './habits.ts';
 import type { Data } from './store.ts';
+import { Ask } from './Progress.tsx';
 import { Timeline, TimelineAxis } from './Timeline.tsx';
 import { windowOf } from './timeline.ts';
 import { w } from './words.ts';
@@ -16,7 +17,7 @@ type Props = {
   onSettings: (change: Partial<Settings>) => void;
   onTick: (id: string, done: boolean) => void;
   /** Skips day, or takes that back. */
-  onSkip: (day: string, skip?: Tick) => void;
+  onSkip: (day: string, skip: Tick) => void;
   /** Starts a pomodoro on a habit. */
   onStartHabit: (habit: Habit) => void;
   /** Opens a habit's history. */
@@ -26,7 +27,7 @@ type Props = {
 export function Today({ today, data, onStart, onSettings, onTick, onSkip, onStartHabit, onOpenHabit }: Props) {
   const m = data.mornings[today];
   const s = data.settings;
-  // The day whose skip sheet is open.
+  // The day asked about skipping.
   const [skipping, setSkipping] = useState<string>();
   const [picking, setPicking] = useState(false);
   const week = Array.from({ length: 7 }, (_, i) => addDays(weekStart(today), i)).filter((d) => d <= today);
@@ -90,11 +91,11 @@ export function Today({ today, data, onStart, onSettings, onTick, onSkip, onStar
         </section>
       </aside>
       {skipping && (
-        <EditDay
-          day={skipping}
-          m={{ day: skipping, pomodoros: [], skip: data.mornings[skipping]?.skip }}
-          items={[]}
-          onSave={(_ticks, _deleted, skip) => onSkip(skipping, skip)}
+        <Ask
+          title={label(skipping)}
+          body={isSkipped(data.mornings[skipping]) ? w.skipped : undefined}
+          action={isSkipped(data.mornings[skipping]) ? w.undoSkip : w.skipDay}
+          onYes={() => onSkip(skipping, { done: !isSkipped(data.mornings[skipping]), at: Date.now() })}
           onClose={() => setSkipping(undefined)}
         />
       )}

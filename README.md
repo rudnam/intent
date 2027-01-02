@@ -1,7 +1,7 @@
 # Intent
 
-A few habits of your own and pomodoros on one thing at a time, with a plain
-log of what happened. No streaks. An Android app (the Play
+A few habits of your own and pomodoros on one thing at a time, with your
+progress to look back on. No streaks. An Android app (the Play
 package stays `com.rudnam.morning`) and a web app at https://intent.rudnam.com
 for pomodoros at the laptop, kept in step when you sign in with Google. The
 phone works without signing in.
@@ -13,7 +13,7 @@ phone works without signing in.
   names for its older ones). Today lists them, each with its week, Su to Sa: filled
   when done, a ring when it was due, a speck when it wasn't asked for. A name opens the
   last twelve weeks; the play button starts a pomodoro on that habit. A day out can be
-  skipped (tap the date on Today, or the day in the Log): nothing is due on it, it
+  skipped (tap the date on Today, or the day in Progress): nothing is due on it, it
   leaves the counts, and what was done anyway still counts. Add, change and
   reorder them in Settings (on the web, under Edit).
 - **Widgets** (`widget/Widgets.kt`, plain RemoteViews): today's habits with their week
@@ -30,9 +30,10 @@ phone works without signing in.
   lock-screen notice (`sounds/make.py` makes both; the channels "Pomodoro
   starts" and "Pomodoro ends" set their volume). On Android 16 the countdown is
   a Live Update: a chip in the status bar.
-- **Log:** one row per morning, newest first, with an adaptive timeline of its
-  pomodoros. A day with nothing shows a dash. Tap a row, on the phone or the web, to fix its
-  habits or delete pomodoros (a timer left running, say).
+- **Progress:** a month of days, each a ring that fills with the share of its habits done
+  (those due, or done anyway) and is filled in when all were; none on a skipped day. The
+  chosen day is under it, on the phone and the web: tick its habits, skip it, or tap a
+  pomodoro to delete it (a timer left running, say).
 - **Updates:** when Play has a newer version, a card under the morning offers it
   (Update opens Play's own update screen; Later waits for the next version). It
   stays away during a pomodoro, which an update would end. `update/Updates.kt`.
@@ -50,7 +51,7 @@ on the host also streams it to S3). Releases before it kept `intent.db` in the
 `intent_data` volume, which the app copies across on its first start; the React app (`web/`) is built into
 the binary. `/` is the landing page and `/app/` the app: Today (the label, the
 length, Start, the habits, today's pomodoros and this week), a bare full-screen timer while a
-pomodoro runs (the tab title counts down; Space pauses) and the Log.
+pomodoro runs (the tab title counts down; Space pauses) and Progress.
 
 - **Sign-in:** Google. The web gets a cookie; the phone opens the browser and
   comes back through `com.rudnam.morning://auth` with a one-time code it trades
@@ -96,11 +97,11 @@ JDK 21 and the Android SDK (`local.properties` gives `sdk.dir`).
 
 ```sh
 ./gradlew assembleDebug                 # app/build/outputs/apk/debug
-./gradlew testDebugUnitTest             # the 04:00 day, the log rows
+./gradlew testDebugUnitTest             # the 04:00 day, habits, the screens
 ./gradlew recordRoborazziDebug          # every screen as a PNG in app/build/outputs/roborazzi
 ```
 
-The code: `model/` (days, log rows: plain Kotlin, unit tested),
+The code: `model/` (days, habits: plain Kotlin, unit tested),
 `data/Store.kt` (DataStore), `focus/` (the pomodoro
 timer, a foreground service) and `ui/` (Compose).
 
