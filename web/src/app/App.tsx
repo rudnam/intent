@@ -4,21 +4,19 @@ import { clock, countdown, dayOf } from './days.ts';
 import { Connect } from './Connect.tsx';
 import { Focusing } from './Focusing.tsx';
 import { HabitPage } from './HabitPage.tsx';
-import { Log } from './Log.tsx';
+import { Progress } from './Progress.tsx';
 import { SignIn } from './SignIn.tsx';
 import { useStore } from './store.ts';
 import { advance, pause, remaining, resume, running, start, stop, stoppedElsewhere, type Step } from './timer.ts';
 import { askToNotify, notify, play, prime } from './sound.ts';
-import { Review } from './Review.tsx';
 import { Today } from './Today.tsx';
 import { w } from './words.ts';
 
-type Route = 'today' | 'log' | 'review' | 'time' | 'habit' | 'connect';
+type Route = 'today' | 'progress' | 'habit' | 'connect';
 
 function routeOf(path: string): Route {
-  if (path.startsWith('/app/log')) return 'log';
-  if (path.startsWith('/app/review')) return 'review';
-  if (path.startsWith('/app/time')) return 'time';
+  // The last three are its old addresses.
+  if (/^\/app\/(progress|log|review|time)/.test(path)) return 'progress';
   if (path.startsWith('/app/habit/')) return 'habit';
   if (path.startsWith('/app/connect')) return 'connect';
   return 'today';
@@ -39,8 +37,6 @@ export function App() {
   const { data, setFocus, writeMornings } = store;
   const [route, setRoute] = useState<Route>(routeOf(location.pathname));
   const now = useNow();
-  // The day open in the Log.
-  const [opened, setOpened] = useState<string>();
 
   useEffect(() => {
     const onPop = () => setRoute(routeOf(location.pathname));
@@ -119,11 +115,8 @@ export function App() {
             <a href="/app/" aria-current={route === 'today' || route === 'habit' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('today'))}>
               {w.today}
             </a>
-            <a href="/app/log" aria-current={route === 'log' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), setOpened(undefined), go('log'))}>
-              {w.log}
-            </a>
-            <a href="/app/review" aria-current={route === 'review' || route === 'time' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('review'))}>
-              {w.review}
+            <a href="/app/progress" aria-current={route === 'progress' ? 'page' : undefined} onClick={(e) => (e.preventDefault(), go('progress'))}>
+              {w.progress}
             </a>
           </nav>
           {store.offline && <span className="offline">{w.offline}</span>}
@@ -134,24 +127,8 @@ export function App() {
       </header>
       {habit ? (
         <HabitPage habit={habit} mornings={data.mornings} today={today} onBack={() => go('today')} />
-      ) : route === 'review' || route === 'time' ? (
-        <Review
-          mornings={data.mornings}
-          items={data.settings.routine ?? []}
-          today={today}
-          initialTab={route === 'time' ? 'focus' : 'habits'}
-          onBack={route === 'time' ? () => go('log') : undefined}
-        />
-      ) : route === 'log' ? (
-        <Log
-          mornings={data.mornings}
-          today={today}
-          items={data.settings.routine ?? []}
-          open={opened}
-          onOpen={setOpened}
-          onTimeSpent={() => go('review')}
-          onSave={store.fixDay}
-        />
+      ) : route === 'progress' ? (
+        <Progress mornings={data.mornings} today={today} habits={data.settings.routine ?? []} onSave={store.fixDay} />
       ) : (
         <Today
           today={today}

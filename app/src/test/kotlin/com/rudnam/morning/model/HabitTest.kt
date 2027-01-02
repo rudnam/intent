@@ -59,11 +59,10 @@ class HabitTest {
         val h = History.of(anki, mornings, today)
         assertEquals(1 to 29, h.n to h.of)
         assertEquals(listOf(true, true, false), h.weeks.last().skipped.take(3))
-        assertEquals(1 to 2, days.tally(anki, (1L..3L).map(today::minusDays)))
         assertEquals(Mark.Open, HabitDays(today, listOf(mornings[1].copy(skip = Tick(false, 2)))).mark(anki, LocalDate.of(2026, 12, 28)))
     }
 
-    @Test fun marksHistoryAndTallies() {
+    @Test fun marksAndHistory() {
         val today = LocalDate.of(2026, 12, 30) // a Wednesday
         fun ticked(day: String, vararg ids: String) = ids.fold(Morning(day)) { m, id -> m.tick(id, true, 1) }
         val mornings = listOf(ticked("2026-11-01", "a"), ticked("2026-12-28", "a", "g"), ticked("2026-12-29", "g"), ticked("2026-12-30", "g"))
@@ -80,9 +79,37 @@ class HabitTest {
         assertEquals(listOf(1, 30, 1, 1, 1), listOf(a.n, a.of, a.recent, a.before, a.thisWeek))
         val g = History.of(gym, mornings, today)
         assertEquals(listOf(1, 12, 3), listOf(g.n, g.of, g.thisWeek))
+    }
 
-        val week = (6L downTo 0L).map(today::minusDays)
-        assertEquals(1 to 7, days.tally(anki, week))
-        assertEquals(3 to 3, days.tally(gym, week))
+    @Test fun aDaysShareCountsWhatWasDueOrDoneAnyway() {
+        val habits = listOf(Habit("a", "Anki"), Habit("g", "Gym", times = 3), Habit("m", "Guitar", days = listOf(1)))
+        fun share(day: LocalDate, vararg ids: String) =
+            HabitDays(tuesday, listOf(ids.fold(Morning(day.toString())) { m, id -> m.tick(id, true, 1) })).share(habits, day)
+        // A Tuesday: Guitar isn't due, and Gym never is.
+        assertEquals(0 to 1, share(tuesday))
+        assertEquals(1 to 2, share(tuesday, "g"))
+        assertEquals(3 to 3, share(tuesday, "a", "g", "m"))
+        assertEquals(1 to 2, share(monday, "a"))
+        assertEquals(monday, HabitDays(tuesday, listOf(Morning("2026-12-29"), Morning("2026-12-28"))).first)
+        assertEquals(tuesday, HabitDays(tuesday, emptyList()).first)
+    }
+
+    @Test fun minutesOnAHabitFollowItsNamesAndTheDaysLabel() {
+        val exam = Habit("e", "FE exam", was = listOf("Exam"))
+        // One stopped at 10 minutes counts; another label, a 30-second slip and the running one don't.
+        val m = Morning(
+            tuesday.toString(), label = "exam",
+            pomodoros = listOf(
+                Pomodoro(0, 25 * min, true), Pomodoro(30 * min, 40 * min, label = "FE exam"), Pomodoro(50 * min, 75 * min, true, "Japanese"),
+                Pomodoro(80 * min, 80 * min + 30_000), Pomodoro(90 * min),
+            ),
+        )
+        assertEquals(35L, m.minutesOn(exam))
+        assertEquals(35L, History.of(exam, listOf(m), tuesday).minutes)
+    }
+
+    @Test fun minutesReadAsHoursAndMinutes() {
+        assertEquals("45 min", En.minutesLong(45))
+        assertEquals("9 h 05", En.minutesLong(545))
     }
 }

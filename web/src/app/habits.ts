@@ -1,4 +1,4 @@
-import { pomodoroLabel, type Habit, type Morning } from './api.ts';
+import { counts, pomodoroLabel, type Habit, type Morning } from './api.ts';
 import { addDays, parseDay, weekStart } from './days.ts';
 
 export const MAX_HABITS = 50;
@@ -15,11 +15,13 @@ export const isOwedOn = (habit: Habit, day: string): boolean => !habit.times && 
 
 const same = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
 
+/** Whether label is habit's name, or was. */
+const isNamed = (habit: Habit, label?: string): boolean => [habit.name, ...(habit.was ?? [])].some((n) => same(n, label ?? ''));
+
 /** Whether a pomodoro on habit ran its full length that day. */
 export function finishedOn(habit: Habit, m?: Morning): boolean {
   if (!habit.pomodoro || !m) return false;
-  const names = [habit.name, ...(habit.was ?? [])];
-  return m.pomodoros.some((p) => !!p.done && !!p.end && names.some((n) => same(n, pomodoroLabel(p, m) ?? '')));
+  return m.pomodoros.some((p) => !!p.done && !!p.end && isNamed(habit, pomodoroLabel(p, m)));
 }
 
 /** Whether habit was done that day: ticked, or by a full pomodoro on it. */
@@ -63,25 +65,31 @@ export function historyOf(habit: Habit, mornings: Record<string, Morning>, today
     const days = weekOf(addDays(first, 7 * w));
     return { days, done: days.map((d) => d <= today && isDone(habit, mornings[d])), skipped: days.map((d) => isSkipped(mornings[d])) };
   });
-  const counts = weeks.map((w) => w.done.filter(Boolean).length);
+  const perWeek = weeks.map((w) => w.done.filter(Boolean).length);
   const sum = (a: number[]) => a.reduce((x, y) => x + y, 0);
   let n: number;
   let of: number;
   if (habit.times) {
-    n = counts.filter((c) => c >= habit.times!).length;
+    n = perWeek.filter((c) => c >= habit.times!).length;
     of = WEEKS;
   } else {
     const due = Array.from({ length: 30 }, (_, i) => addDays(today, -i)).filter((d) => isCounted(habit, d, mornings[d]));
     n = due.filter((d) => isDone(habit, mornings[d])).length;
     of = due.length;
   }
-  return { weeks, n, of, recent: sum(counts.slice(WEEKS / 2)), before: sum(counts.slice(0, WEEKS / 2)), thisWeek: counts[WEEKS - 1] };
+  return { weeks, n, of, recent: sum(perWeek.slice(WEEKS / 2)), before: sum(perWeek.slice(0, WEEKS / 2)), thisWeek: perWeek[WEEKS - 1] };
 }
 
-/** Done and due from the first of days to the last, for Review. */
-export function tally(habit: Habit, mornings: Record<string, Morning>, days: string[]): { done: number; of: number } {
-  const done = days.filter((d) => (habit.times || isOwedOn(habit, d)) && isDone(habit, mornings[d])).length;
-  return { done, of: habit.times ? Math.max(1, Math.round((days.length * habit.times) / 7)) : days.filter((d) => isCounted(habit, d, mornings[d])).length };
+/** How many of day's habits were done, of those that were due or done anyway. */
+export function dayShare(habits: Habit[], day: string, m?: Morning): { done: number; of: number } {
+  const done = habits.filter((h) => isDone(h, m)).length;
+  return { done, of: habits.filter((h) => isDone(h, m) || isOwedOn(h, day)).length };
+}
+
+/** Whole minutes of pomodoros on habit that day: those that count, for as long as they ran. */
+export function minutesOn(habit: Habit, m?: Morning): number {
+  const ms = (m?.pomodoros ?? []).filter((p) => p.end && counts(p) && isNamed(habit, pomodoroLabel(p, m))).reduce((sum, p) => sum + p.end! - p.start, 0);
+  return Math.floor(ms / 60_000);
 }
 
 const ID_CHARS = '0123456789abcdefghijklmnopqrstuvwxyzABCDEFGHIJKLMNOPQRSTUVWXYZ';

@@ -21,7 +21,6 @@ import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.lazy.rememberLazyListState
 import androidx.compose.material3.Scaffold
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
@@ -46,8 +45,8 @@ import com.rudnam.morning.model.Days
 import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.HabitDays
 import com.rudnam.morning.model.Morning
-import com.rudnam.morning.model.LogRows
 import com.rudnam.morning.model.Settings
+import com.rudnam.morning.model.Tick
 import com.rudnam.morning.model.words
 import com.rudnam.morning.update.Updates
 import java.time.LocalDate
@@ -91,9 +90,9 @@ class MainActivity : ComponentActivity() {
 }
 
 private enum class Tab {
-    Today, Log, Review, Settings;
+    Today, Progress, Settings;
 
-    val title: String get() = when (this) { Today -> words.today; Log -> words.log; Review -> words.review; Settings -> words.settings }
+    val title: String get() = when (this) { Today -> words.today; Progress -> words.progress; Settings -> words.settings }
 }
 
 private sealed interface RootView {
@@ -104,6 +103,10 @@ private sealed interface RootView {
 
 private fun IntentApp.saveSettings(change: (Settings) -> Settings) {
     scope.launch { store.updateSettings(change) }
+}
+
+private fun IntentApp.skip(day: LocalDate, skipped: Boolean) {
+    scope.launch { store.updateMorning(day.toString()) { it.copy(skip = Tick(skipped, System.currentTimeMillis())) } }
 }
 
 @Composable
@@ -117,14 +120,10 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     val weather by app.weather.state.collectAsStateWithLifecycle()
     var tab by rememberSaveable { mutableIntStateOf(0) }
     var choosing by remember { mutableStateOf(false) }
-    var timeSpent by rememberSaveable { mutableStateOf(false) }
     // The running pomodoro opens full screen; back (or "Today") goes to the tabs, the card opens it again.
     var focusOpen by rememberSaveable { mutableStateOf(false) }
-    // The day open in the log.
-    var editing by remember { mutableStateOf<LocalDate?>(null) }
-    // The day opened by the date on Today, to skip it.
+    // The day asked about skipping, by the date on Today.
     var skipping by remember { mutableStateOf<LocalDate?>(null) }
-    val logList = rememberLazyListState()
     // The habit whose history is open, and the one being changed.
     var history by rememberSaveable { mutableStateOf<String?>(null) }
     var changing by remember { mutableStateOf<Habit?>(null) }
@@ -220,15 +219,17 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
                                 ),
                                 actions,
                             )
-                            Tab.Log -> AnimatedContent(
-                                timeSpent,
-                                transitionSpec = { (fadeIn(Motion.effects()) + slideInHorizontally(Motion.slide) { (if (targetState) 1 else -1) * it / 12 }) togetherWith fadeOut(Motion.effectsFast()) },
-                                label = "timeSpent",
-                            ) { open ->
-                                if (open) TimeSpentScreen(days, today) { timeSpent = false }
-                                else LogScreen(LogRows.build(days, today), today, logList, onTimeSpent = { tab = Tab.Review.ordinal }) { editing = it }
-                            }
-                            Tab.Review -> ReviewScreen(days, settings.routine, today)
+                            Tab.Progress -> ProgressScreen(
+                                days, settings.routine, today,
+                                onTick = { day, id, done -> app.scope.launch { app.store.tick(day.toString(), id, done) } },
+                                onSkip = app::skip,
+                                onDelete = { day, p ->
+                                    app.scope.launch { app.store.updateMorning(day.toString()) { it.delete(setOf(p.start)) } }
+                                    // Deleting the pomodoro that is running stops the timer too.
+                                    val running = FocusService.current.value
+                                    if (running.phase == Phase.Focus && running.startedAt == p.start) FocusService.stop(app)
+                                },
+                            )
                             Tab.Settings -> SettingsScreen(
                                 settings,
                                 a = SettingsActions(
@@ -276,30 +277,8 @@ private fun Main(app: IntentApp, onRequestLocation: () -> Unit) {
     }
 
     skipping?.let { day ->
-        EditDay(
-            day, Morning(day.toString(), skip = days.firstOrNull { it.day == day.toString() }?.skip), emptyList(),
-            onSave = { _, _, skip ->
-                if (skip != null) app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(skip = skip) } }
-                skipping = null
-            },
-            onDismiss = { skipping = null },
-        )
-    }
-
-    editing?.let { day ->
-        EditDay(
-            day, days.firstOrNull { it.day == day.toString() }, settings.routine,
-            onSave = { ticks, deleted, skip ->
-                if (ticks.isNotEmpty() || deleted.isNotEmpty() || skip != null) {
-                    app.scope.launch { app.store.updateMorning(day.toString()) { it.copy(routine = it.routine + ticks, skip = skip ?: it.skip).delete(deleted) } }
-                }
-                // Deleting the pomodoro that is running stops the timer too.
-                val running = FocusService.current.value
-                if (running.phase == Phase.Focus && running.startedAt in deleted) FocusService.stop(app)
-                editing = null
-            },
-            onDismiss = { editing = null },
-        )
+        val skipped = days.any { it.day == day.toString() && it.skipped }
+        Ask(Days.label(day), if (skipped) words.skipped else null, if (skipped) words.undoSkip else words.skipDay, { app.skip(day, !skipped) }) { skipping = null }
     }
 }
 

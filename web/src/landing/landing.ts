@@ -1,12 +1,10 @@
 import { language, setLanguage } from '../language.ts';
 
-// Landing page interactions: minimalist 2-step stage, the log timeline, and
+// Landing page interactions: the stage's three scenes, the widgets, and
 // in-place English / Japanese switching.
-const pom = (a: number): [number, number] => [a, a + 25];
-const clock = (m: number) => `${Math.floor(m / 60)}:${String(m % 60).padStart(2, '0')}`;
 const text = (en: string, jp: string) => (language() === 'ja' ? jp : en);
 
-// 1. Minimalist stage tabs + keyboard navigation
+// 1. Stage tabs + keyboard navigation
 const tabs = Array.from(document.querySelectorAll<HTMLButtonElement>('.stage-tab'));
 const scenes = Array.from(document.querySelectorAll<HTMLElement>('.scene'));
 const focusChip = document.getElementById('demo-focus-chip') as HTMLButtonElement | null;
@@ -47,25 +45,122 @@ for (const [index, tab] of tabs.entries()) {
   });
 }
 
-// 2. Routine scene checklist
-const routineScene = document.getElementById('scene-routine');
-const routineBadge = document.getElementById('demo-routine-badge');
-if (routineScene) {
-  const items = Array.from(routineScene.querySelectorAll<HTMLButtonElement>('.ritem'));
-  const syncBadge = () => {
-    if (!routineBadge) return;
-    const allDone = items.length > 0 && items.every((item) => item.classList.contains('on'));
-    routineBadge.hidden = !allDone;
-  };
-  for (const item of items) {
-    item.addEventListener('click', () => {
-      const on = item.classList.toggle('on');
-      item.setAttribute('aria-pressed', String(on));
-      syncBadge();
-    });
+// 2. Habits and their weeks, as the app shows them. Made up; it is Wednesday. The widgets show the same ones.
+const TODAY = 3;
+const weekdays = () => (language() === 'ja' ? ['日', '月', '火', '水', '木', '金', '土'] : ['Su', 'Mo', 'Tu', 'We', 'Th', 'Fr', 'Sa']);
+type DemoHabit = { done: boolean[]; days?: number[]; times?: number };
+const habits: Record<string, DemoHabit> = {
+  stretch: { done: [true, true, true, true] },
+  reading: { done: [true, false, true, false] },
+  gym: { done: [false, true, false, false], times: 3 },
+  guitar: { done: [false, true, false, false], days: [1, 3, 5] },
+};
+let startFocusOn = (_label: string) => {};
+// What the demo timer is on and shows, once it has been started.
+let running: { label: string; time: string } | undefined;
+
+const dueToday = (h: DemoHabit) => !h.days || h.days.includes(TODAY);
+
+/** The small widget: the next habit, or the timer while it runs. */
+const renderNext = () => {
+  const due = Object.entries(habits).filter(([, h]) => dueToday(h));
+  const next = due.find(([, h]) => !h.done[TODAY]);
+  const part = (id: string) => document.getElementById(id)!;
+  const name = next && document.querySelector(`[data-habit=${next[0]}] .name > span`)?.textContent;
+  part('demo-next-meta').textContent = running ? text('Focus', '集中') : `${text('Habits', '習慣')} · ${due.filter(([, h]) => h.done[TODAY]).length}/${due.length}`;
+  part('demo-next-name').textContent = running?.label ?? name ?? text('Done', '完了');
+  const time = part('demo-next-time');
+  time.hidden = !running;
+  time.textContent = running?.time ?? '';
+  part('demo-next-icon').classList.toggle('gone', !!running || !next);
+  part('demo-next-icon').classList.toggle('play', next?.[0] === 'reading');
+};
+
+const renderHabits = () => {
+  document.querySelectorAll('.week.names').forEach((names) => names.replaceChildren(
+    ...weekdays().map((d, i) => {
+      const el = document.createElement('span');
+      el.textContent = d;
+      if (i === TODAY) el.className = 'now';
+      return el;
+    }),
+  ));
+  document.querySelectorAll<HTMLButtonElement>('[data-habit]').forEach((row) => {
+    const h = habits[row.dataset.habit!];
+    const on = h.done[TODAY];
+    const play = row.classList.contains('play');
+    row.classList.toggle('on', on);
+    if (!play) row.setAttribute('aria-pressed', String(on));
+    const week = row.querySelector('.week')!;
+    for (let i = 0; i < 7; i++) {
+      const dot = week.children[i] ?? week.appendChild(document.createElement('i'));
+      const due = !h.times && (!h.days || h.days.includes(i));
+      dot.className = `hdot ${h.done[i] ? 'done' : !due ? 'off' : i > TODAY ? 'later' : ''}`;
+    }
+    const often = row.querySelector('[data-often]');
+    if (often) {
+      const n = h.done.filter(Boolean).length;
+      often.textContent = text(`${n} of ${h.times}`, `${n}/${h.times}`);
+    }
+  });
+  renderNext();
+  renderProgress();
+};
+const act = (id: string) => {
+  if (id === 'reading') {
+    startFocusOn(text('Reading', '読書'));
+    return;
   }
-  syncBadge();
-}
+  habits[id].done[TODAY] = !habits[id].done[TODAY];
+  renderHabits();
+};
+document.querySelectorAll<HTMLButtonElement>('[data-habit]').forEach((row) =>
+  row.addEventListener('click', () => {
+    const focus = tabs.find((t) => t.dataset.stage === 'focus');
+    if (focus && row.classList.contains('play') && row.closest('.scene')) activateTab(focus);
+    act(row.dataset.habit!);
+  }),
+);
+document.getElementById('demo-next')?.addEventListener('click', () => {
+  const next = Object.entries(habits).find(([, h]) => dueToday(h) && !h.done[TODAY]);
+  if (next && !running) act(next[0]);
+});
+
+// The month as rings, each filled by the share of its habits done: the 1st is a Tuesday, and this
+// week's days are the ones above.
+const FIRST = 2;
+const DAYS = 31;
+const TODAY_DATE = 16;
+const SKIPPED = [5, 6];
+const EARLIER = [0.5, 1, 0.5, 0.75, 0, 0, 0.5, 1, 0.67, 1, 0.75, 1];
+const AROUND = 2 * Math.PI * 17;
+const share = (i: number) => {
+  const due = Object.values(habits).filter((h) => h.done[i] || (!h.times && (!h.days || h.days.includes(i))));
+  return due.filter((h) => h.done[i]).length / due.length;
+};
+const ring = (d: number, full: number) => {
+  const cell = document.createElement('div');
+  cell.className = `day${full === 1 ? ' all' : ''}${d === TODAY_DATE ? ' now' : ''}`;
+  cell.innerHTML = `<svg width="38" height="38" viewBox="0 0 40 40"><circle cx="20" cy="20" r="17"/><circle class="arc" cx="20" cy="20" r="17" stroke-dasharray="${AROUND}" stroke-dashoffset="${AROUND * (1 - full)}" opacity="${full ? 1 : 0}"/></svg><b>${d}</b>`;
+  return cell;
+};
+const renderProgress = () => {
+  const names = weekdays().map((name) => {
+    const el = document.createElement('span');
+    el.textContent = name;
+    return el;
+  });
+  const days = Array.from({ length: DAYS }, (_, i) => {
+    const d = i + 1;
+    if (d <= TODAY_DATE && !SKIPPED.includes(d)) return ring(d, d <= EARLIER.length ? EARLIER[i] : share(TODAY - TODAY_DATE + d));
+    const el = document.createElement('div');
+    el.className = `day none${d > TODAY_DATE ? ' later' : ''}`;
+    el.textContent = String(d);
+    return el;
+  });
+  days[0].style.gridColumnStart = String(FIRST + 1);
+  document.getElementById('demo-cal')?.replaceChildren(...names, ...days);
+};
 
 // 3. Focus scene timer + category/length picker
 const focusBtn = document.getElementById('demo-focus-btn') as HTMLButtonElement | null;
@@ -89,6 +184,8 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
     focusTime.textContent = `${String(mins).padStart(2, '0')}:${String(secs).padStart(2, '0')}`;
     focusBar.style.transform = `scaleX(${(total - remaining) / total})`;
     focusResetBtn.hidden = remaining === total;
+    running = timer === undefined ? undefined : { label: focusLabel?.textContent ?? '', time: focusTime.textContent };
+    renderNext();
   };
 
   const syncFocusBtn = () => {
@@ -101,6 +198,7 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
       timer = undefined;
     }
     syncFocusBtn();
+    renderFocus();
   };
 
   focusBtn.addEventListener('click', () => {
@@ -115,6 +213,7 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
       if (remaining === 0) stopTimer();
     }, 1000);
     syncFocusBtn();
+    renderFocus();
   });
 
   focusResetBtn.addEventListener('click', () => {
@@ -143,6 +242,11 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
       const next = active.textContent ?? '';
       focusLabel.textContent = next;
       focusInput.value = next;
+    };
+
+    startFocusOn = (label) => {
+      applyLabel(label);
+      if (timer === undefined) focusBtn.click();
     };
 
     const openPicker = () => {
@@ -212,54 +316,7 @@ if (focusBtn && focusResetBtn && focusTime && focusBar) {
   renderFocus();
 }
 
-// 4. The log timeline: made-up mornings drawn the same way the app's log draws them (5:00–7:30).
-const renderRows = () => {
-  const el = document.getElementById('rows');
-  if (!el) return;
-  const rows: [string, [number, number][]][] = [
-    [text('We 16', '16(水)'), [pom(332), pom(362), pom(392)]],
-    [text('Tu 15', '15(火)'), [pom(320), pom(350), pom(380), pom(410)]],
-    [text('Mo 14', '14(月)'), [pom(330), pom(360)]],
-    [text('Su 13', '13(日)'), []],
-    [text('Sa 12', '12(土)'), [pom(400)]],
-  ];
-
-  el.replaceChildren();
-  for (const [name, bars] of rows) {
-    const row = document.createElement('div');
-    row.className = 'row';
-    const label = document.createElement('span');
-    label.textContent = name;
-    const track = document.createElement('div');
-    track.className = 'track';
-
-    if (bars.length === 0) {
-      const dash = document.createElement('span');
-      dash.className = 'empty-dash';
-      dash.textContent = '—';
-      dash.setAttribute('aria-label', text('No pomodoros', 'ポモドーロなし'));
-      track.append(dash);
-    } else {
-      let n = 0;
-      for (const [from, to] of bars) {
-        const b = document.createElement('button');
-        b.type = 'button';
-        b.className = 'pom';
-        const tip = `${text('Pomodoro', 'ポモドーロ')} ${++n} · ${clock(from)}–${clock(to)}`;
-        b.dataset.tip = tip;
-        b.setAttribute('aria-label', tip);
-        b.style.left = `${((from - 300) / 150) * 100}%`;
-        b.style.width = `${((to - from) / 150) * 100}%`;
-        track.append(b);
-      }
-    }
-
-    row.append(label, track);
-    el.append(row);
-  }
-};
-
-// 5. In-place English / Japanese translation (the HTML is English; Japanese
+// 4. In-place English / Japanese translation (the HTML is English; Japanese
 // lives in data-ja* attributes, and English is cached in data-en* to switch back).
 const translate = () => {
   const ja = language() === 'ja';
@@ -284,7 +341,7 @@ const translate = () => {
   const toggle = document.querySelector<HTMLElement>('#language-toggle');
   if (toggle) toggle.lang = ja ? 'en' : 'ja';
   syncFocusLanguage();
-  renderRows();
+  renderHabits();
 };
 
 translate();

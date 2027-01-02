@@ -44,7 +44,6 @@ import androidx.compose.ui.unit.dp
 import com.rudnam.morning.model.Habit
 import com.rudnam.morning.model.History
 import com.rudnam.morning.model.Morning
-import com.rudnam.morning.model.TimeSpent
 import com.rudnam.morning.model.words
 import java.time.LocalDate
 
@@ -78,7 +77,7 @@ fun HabitScreen(habit: Habit, mornings: List<Morning>, today: LocalDate, onEdit:
         Fact(words.last6Weeks, words.nDays(h.recent))
         Fact(words.the6Before, words.nDays(h.before))
         Fact(words.thisWeek, if (habit.times > 0) words.nOf(h.thisWeek, habit.times) else words.nDays(h.thisWeek))
-        if (habit.pomodoro) Fact(words.focusTime, TimeSpent.format(h.minutes))
+        if (habit.pomodoro) Fact(words.focusTime, words.minutesLong(h.minutes))
     }
 }
 

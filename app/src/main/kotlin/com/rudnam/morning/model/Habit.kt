@@ -84,10 +84,11 @@ class HabitDays(val today: LocalDate, mornings: List<Morning>) {
     /** Whether there is nothing left to do of it today: done, or done often enough this week. */
     fun settled(h: Habit): Boolean = done(h, today) || (h.times > 0 && thisWeek(h) >= h.times)
 
-    /** Done and due over [days], for Review. */
-    fun tally(h: Habit, days: List<LocalDate>): Pair<Int, Int> =
-        if (h.times > 0) days.count { done(h, it) } to maxOf(1, Math.round(days.size * h.times / 7f))
-        else days.filter { counted(h, it) }.let { due -> due.count { done(h, it) } to due.size }
+    /** The first day on record, or today: nothing was asked before it. */
+    val first: LocalDate = minOf(today, mornings.minOfOrNull { it.day }?.let(LocalDate::parse) ?: today)
+
+    /** How many of [habits] were done on [day], of those that were due or done anyway. */
+    fun share(habits: List<Habit>, day: LocalDate): Pair<Int, Int> = habits.count { done(it, day) } to habits.count { done(it, day) || it.isOwedOn(day) }
 }
 
 /** A habit's last twelve weeks. */
@@ -124,9 +125,7 @@ data class History(
                 recent = counts.takeLast(WEEKS / 2).sum(),
                 before = counts.take(WEEKS / 2).sum(),
                 thisWeek = counts.last(),
-                minutes = mornings.sumOf { m ->
-                    m.pomodoros.filter { it.end != null && it.counts && h.isNamed(m.pomodoroLabel(it)) }.sumOf { it.end!! - it.start }
-                } / 60_000,
+                minutes = mornings.sumOf { it.minutesOn(h) },
             )
         }
     }

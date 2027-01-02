@@ -13,7 +13,7 @@ interface Words {
     // Dates and times
     val weekdays: List<String>
     fun dayLabel(date: LocalDate): String
-    /** A day in the log: "Tu 15", "15(火)". */
+    /** A day of the month: "Tu 15", "15(火)". */
     fun logDay(date: LocalDate): String
     fun month(date: LocalDate, withYear: Boolean): String
     fun minutesLong(minutes: Long): String
@@ -23,12 +23,12 @@ interface Words {
 
     // Tabs and shared
     val today: String
-    val log: String
-    val review: String
+    val progress: String
     val habits: String
     val settings: String
     val done: String
     val skipDay: String
+    val undoSkip: String
     val skipped: String
     val cancel: String
     val save: String
@@ -39,7 +39,6 @@ interface Words {
     val holdToStop: String
     val later: String
     val set: String
-    val undo: String
     val delete: String
 
     // Habits
@@ -89,7 +88,6 @@ interface Words {
     fun pausedLeft(left: String): String
     fun nextPomodoroAt(n: Int, time: String): String
     fun pomodoroUntil(n: Int, time: String): String
-    fun focusSpan(from: String, to: String, finished: Int): String
     fun doneToday(n: Int): String
     fun lengths(focus: Int, brk: Int): String
 
@@ -101,18 +99,14 @@ interface Words {
     val other: String
     fun startMinutes(minutes: Int): String
 
-    // Log & Review
-    val timeSpent: String
+    // Progress
+    val earlierMonth: String
+    val laterMonth: String
+    val deletePomodoro: String
     val thisWeek: String
-    val thisMonth: String
-    val allTime: String
-    fun activeDaysOf(n: Int, of: Int): String
     val noHabitsYet: String
-    val noLabel: String
-    val noPomodorosYet: String
     val pomodoros: String
     val edit: String
-    val logEmpty: String
 
     // Settings
     val pomodoroSetting: String
@@ -167,12 +161,12 @@ object En : Words {
     override fun duration(minutes: Long) = if (minutes < 60) "$minutes min" else "${minutes / 60} h ${minutes % 60} min"
 
     override val today = "Today"
-    override val log = "Log"
-    override val review = "Review"
+    override val progress = "Progress"
     override val habits = "Habits"
     override val settings = "Settings"
     override val done = "Done"
     override val skipDay = "Skip day"
+    override val undoSkip = "Undo skip"
     override val skipped = "Skipped"
     override val cancel = "Cancel"
     override val save = "Save"
@@ -183,7 +177,6 @@ object En : Words {
     override val holdToStop = "Hold to stop"
     override val later = "Later"
     override val set = "Set"
-    override val undo = "Undo"
     override val delete = "Delete"
 
     override val everyDay = "Every day"
@@ -230,7 +223,6 @@ object En : Words {
     override fun pausedLeft(left: String) = "Paused · $left left"
     override fun nextPomodoroAt(n: Int, time: String) = "Pomodoro $n at $time"
     override fun pomodoroUntil(n: Int, time: String) = "Pomodoro $n · until $time"
-    override fun focusSpan(from: String, to: String, finished: Int) = "Focus $from–$to · $finished"
     override fun doneToday(n: Int) = "$n done today"
     override fun lengths(focus: Int, brk: Int) = "$focus min · $brk min break"
 
@@ -241,17 +233,13 @@ object En : Words {
     override val other = "Other"
     override fun startMinutes(minutes: Int) = "Start $minutes min"
 
-    override val timeSpent = "Time spent"
+    override val earlierMonth = "Earlier month"
+    override val laterMonth = "Later month"
+    override val deletePomodoro = "Delete this pomodoro?"
     override val thisWeek = "This week"
-    override val thisMonth = "This month"
-    override val allTime = "All time"
-    override fun activeDaysOf(n: Int, of: Int) = "$n of $of days"
     override val noHabitsYet = "No habits yet."
-    override val noLabel = "No label"
-    override val noPomodorosYet = "No pomodoros yet."
     override val pomodoros = "Pomodoros"
     override val edit = "Edit"
-    override val logEmpty = "Each day gets one row here, starting with your first pomodoro or tick."
 
     override val pomodoroSetting = "Pomodoro"
     override val focusOnExample = "e.g. Full Stack Open"
@@ -311,12 +299,12 @@ object Ja : Words {
     override fun duration(minutes: Long) = if (minutes < 60) "${minutes}分" else "${minutes / 60}時間${minutes % 60}分"
 
     override val today = "今日"
-    override val log = "記録"
-    override val review = "振り返り"
+    override val progress = "これまで"
     override val habits = "習慣"
     override val settings = "設定"
     override val done = "完了"
     override val skipDay = "この日をスキップ"
+    override val undoSkip = "スキップを取り消す"
     override val skipped = "スキップ"
     override val cancel = "キャンセル"
     override val save = "保存"
@@ -327,7 +315,6 @@ object Ja : Words {
     override val holdToStop = "長押しで停止"
     override val later = "あとで"
     override val set = "未設定"
-    override val undo = "取り消す"
     override val delete = "削除"
 
     override val everyDay = "毎日"
@@ -374,7 +361,6 @@ object Ja : Words {
     override fun pausedLeft(left: String) = "一時停止中 · 残り $left"
     override fun nextPomodoroAt(n: Int, time: String) = "ポモドーロ $n は $time から"
     override fun pomodoroUntil(n: Int, time: String) = "ポモドーロ $n · $time まで"
-    override fun focusSpan(from: String, to: String, finished: Int) = "集中 $from–$to · $finished"
     override fun doneToday(n: Int) = "今日は $n 回完了"
     override fun lengths(focus: Int, brk: Int) = "${focus}分 · 休憩${brk}分"
 
@@ -385,17 +371,13 @@ object Ja : Words {
     override val other = "その他"
     override fun startMinutes(minutes: Int) = "${minutes}分で始める"
 
-    override val timeSpent = "使った時間"
+    override val earlierMonth = "前の月"
+    override val laterMonth = "次の月"
+    override val deletePomodoro = "このポモドーロを削除しますか？"
     override val thisWeek = "今週"
-    override val thisMonth = "今月"
-    override val allTime = "すべて"
-    override fun activeDaysOf(n: Int, of: Int) = "${of}日中 ${n}日"
     override val noHabitsYet = "まだ習慣はありません。"
-    override val noLabel = "ラベルなし"
-    override val noPomodorosYet = "まだポモドーロはありません。"
     override val pomodoros = "ポモドーロ"
     override val edit = "編集"
-    override val logEmpty = "最初のポモドーロかチェックから、一日一行ずつ記録されます。"
 
     override val pomodoroSetting = "ポモドーロ"
     override val focusOnExample = "例: Full Stack Open"
